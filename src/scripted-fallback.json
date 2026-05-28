@@ -1,6 +1,80 @@
 {
-  "_comment": "Scripted-mode corpus. Ninja B authors. Should cover the canonical demo path end-to-end (greeting → field round-trip → pirate slider → push to pipeline → 'what's hot?').",
-  "greeting": "",
-  "responses": {},
-  "pretending_prefix": ""
+  "_comment": "Scripted-mode corpus for spectra-demo. Covers the canonical path end-to-end. References to substrate fields are resolved at render time by chat.js — see {{slot}} placeholders.",
+  "pretending_prefix": "pretending to do this now — ",
+  "greeting": "Hi, I'm cue-vox. Here's what to do.",
+  "onboarding_lines": [
+    "I'm the chat surface for this chassis. On the left is the pipeline — today, projects, routines, bands, horizon. That whole thing is substrate.",
+    "Try the slider above. It's a real input wired to a thermal token — every reply I write reads from that token before it goes out.",
+    "When you're ready, tell me a project name. I'll mint a token for it and push it onto the pipeline as a new track."
+  ],
+  "field_round_trip": {
+    "prompt": "What's the project name you'd like to drop onto the pipeline?",
+    "ack_template": "Got it — \"{{name}}\". Minting a token at hex {{hex}} and pushing it onto the pipeline now. You'll see it land in the Projects card."
+  },
+  "responses": {
+    "whats_hot": "Hottest right now: {{hottest_track_name}} ({{hottest_track_completion}}% in motion). Heat histogram says today is the peak so far this week.",
+    "whats_drifting": "{{drifting_track_name}} is the band that's drifting — its weekly heat curve cooled over the last two days. Worth a check-in.",
+    "what_should_i_push_on": "I'd push on {{hottest_track_name}} today — it's hot, it's mid-completion, and the routine surface is holding. The bands card has {{this_week_count}} item(s) anchored this week if you want a different angle.",
+    "today_summary": "Today is {{today_label}}. Ambient read: {{ambient_line}} Weather is {{weather_desc}}, high {{weather_high}}.",
+    "tracks_list": "Active tracks: {{tracks_list}}. Each one carries its own heat curve and notes.",
+    "routines_summary": "Routines today: {{routines_summary}}.",
+    "horizon": "Horizon: {{horizon_summary}}.",
+    "help": "Try: \"what's hot\", \"what's drifting\", \"what should I push on\", \"today\", \"tracks\", \"routines\", \"horizon\". Or just give me a project name and I'll add it.",
+    "unknown": "I don't have a scripted answer for that one, but the pipeline on the left has the full state. Try \"help\" for the canonical questions."
+  },
+  "cap_messages": {
+    "session_reset": "Five minutes elapsed — session timer reset. State held, model warmed down.",
+    "session_cap": "Hit the 10-message session cap. Switching to scripted-only for this session — the chassis stays honest about which mode it's in.",
+    "daily_cap": "Hit the 200-call daily ceiling. Scripted-only until tomorrow. The substrate is still live; only the model is gated.",
+    "model_unavailable": "Model didn't come up in this browser. Scripted-only mode — same demo, no inference."
+  },
+  "pirate_modulation": {
+    "_comment": "Stupid-decoder approach: a small lookup table and a token-temperature gate. Intensity scales with the slider's currentTemp / baseTemp ratio.",
+    "low_threshold": 25,
+    "mid_threshold": 55,
+    "lexicon": {
+      "hello": "ahoy",
+      "hi": "ahoy",
+      "hey": "oi",
+      "yes": "aye",
+      "yeah": "aye",
+      "yep": "aye",
+      "no": "nay",
+      "nope": "nay",
+      "friend": "matey",
+      "friends": "mateys",
+      "you": "ye",
+      "your": "yer",
+      "you're": "ye be",
+      "is": "be",
+      "are": "be",
+      "am": "be",
+      "my": "me",
+      "the": "th'",
+      "for": "fer",
+      "of": "o'",
+      "and": "an'",
+      "between": "betwixt",
+      "very": "mighty",
+      "really": "truly",
+      "treasure": "booty",
+      "money": "doubloons",
+      "ship": "vessel",
+      "boss": "cap'n",
+      "leader": "cap'n",
+      "captain": "cap'n",
+      "manager": "cap'n",
+      "today": "this fine day",
+      "drink": "grog",
+      "alcohol": "grog",
+      "fast": "swift",
+      "stop": "belay",
+      "drifting": "adrift",
+      "hot": "burnin'",
+      "cold": "frozen as the bilge"
+    },
+    "interjections_low": ["", "", "", "well now,"],
+    "interjections_mid": ["arr,", "well now,", "aye,", "by me beard,"],
+    "interjections_high": ["arrrr!", "shiver me timbers,", "by Davy Jones' locker,", "yo ho,", "hoist the colors —"]
+  }
 }
