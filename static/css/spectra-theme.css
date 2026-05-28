@@ -1,0 +1,110 @@
+/* Spectra theme snapshot — captured from AWS d1_hsl=200,100,6 / d2_lab=95,-8,-15 / d3_lab=98,-2,-3 / d4_lab=55,-5,-8 */
+/* Source: https://zf8klzvd4k.execute-api.us-east-2.amazonaws.com/prod */
+
+:root {
+  --primary: #7fd4ff;
+  --primary-hover: #b2e5ff;
+  --primary-light: #e5f6ff;
+  --secondary: #7f94ff;
+  --secondary-hover: #b2bfff;
+  --background: #0f2d3d;
+  --surface: #0f3e56;
+  --surface-light: #134e6c;
+  --surface-lighter: #165e82;
+  --text: #dbdbdb;
+  --text-heading: #e5e5e5;
+  --text-body: #dbdbdb;
+  --text-secondary: #adadad;
+  --color-white: #0c0c0c;
+  --border: rgba(15, 96, 137, 0.30);
+  --border-light: rgba(15, 96, 137, 0.21);
+  --border-focus: #7fd4ff;
+  --success: #32cc66;
+  --warning: #f3bf24;
+  --error: #dc3b3b;
+  --info: #3ba7dc;
+  --border-width: 2.0px;
+  --border-width-sm: 2.0px;
+  --border-width-md: 3.0px;
+  --border-width-lg: 4.0px;
+  --border-width-xl: 5.0px;
+  --border-opacity: 0.30;
+  --radius-sm: 7.5px;
+  --radius-md: 15.0px;
+  --radius-lg: 22.5px;
+  --radius-xl: 30.0px;
+  --radius-full: 9999px;
+  --shadow-blur: 15.0px;
+  --shadow-sm: 0 1px 15.0px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0 4px 22.5px rgba(0, 0, 0, 0.15);
+  --shadow-lg: 0 8px 30.0px rgba(0, 0, 0, 0.2);
+  --shadow-xl: 0 12px 45.0px rgba(0, 0, 0, 0.25);
+  --shadow-focus: 0 0 0 3px rgba(var(--color-primary-rgb), 0.3);
+  --space-unit: 1.000rem;
+  --space-xs: calc(var(--space-unit) * 0.25);
+  --space-sm: calc(var(--space-unit) * 0.5);
+  --space-md: calc(var(--space-unit) * 0.75);
+  --space-lg: var(--space-unit);
+  --space-xl: calc(var(--space-unit) * 1.5);
+  --space-2xl: calc(var(--space-unit) * 2);
+  --space-3xl: calc(var(--space-unit) * 3);
+  --space-4xl: calc(var(--space-unit) * 4);
+  --padding-scale: 1.19;
+  --gap-scale: 1.19;
+  --type-step: 0.237rem;
+  --font-size-xs: max(0.75rem, calc(1rem - var(--type-step) * 1));
+  --font-size-sm: max(0.875rem, calc(1rem - var(--type-step) * 0.5));
+  --font-size-base: 1rem;
+  --font-size-md: 1rem;
+  --font-size-lg: calc(1rem + var(--type-step));
+  --font-size-xl: calc(1rem + var(--type-step) * 2);
+  --font-size-2xl: calc(1rem + var(--type-step) * 3);
+  --font-size-3xl: calc(1rem + var(--type-step) * 4);
+  --font-size-h1: calc(1rem + var(--type-step) * 4);
+  --font-size-h2: calc(1rem + var(--type-step) * 3);
+  --font-size-h3: calc(1rem + var(--type-step) * 2);
+  --font-size-h4: calc(1rem + var(--type-step) * 1.5);
+  --font-size-h5: calc(1rem + var(--type-step));
+  --font-size-h6: calc(1rem + var(--type-step) * 0.5);
+  --font-weight-heading: 600;
+  --font-weight-body: 400;
+  --font-weight-bold: 700;
+  --font-weight-light: 300;
+  --line-height-body: 2.18;
+  --line-height-heading: 1.20;
+  --line-height-tight: 1.20;
+  --line-height-normal: 2.18;
+  --line-height-relaxed: 2.00;
+  --line-height-loose: 2.20;
+  --letter-spacing-body: 0.000em;
+  --letter-spacing-heading: 0.000em;
+  --min-touch-target: 44px;
+  --min-font-size: 14px;
+  --min-contrast-ratio: 4.5;
+  --transition-fast: 150ms ease;
+  --transition-base: 200ms ease;
+  --transition-slow: 300ms ease;
+  --transition-slower: 500ms ease;
+  --z-base: 1;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-overlay: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+  --theme-mode: dark;
+  --f1-hue-variance: 10;
+  --f2-chroma-variance: 0.14;
+  --f3-lightness-variance: 0.098;
+  --f4-combined-variance: 0.07;
+  --f4-lightness-variance: 0.05;
+  --f4-chroma-variance: 0.08;
+}
+
+body {
+    letter-spacing: var(--letter-spacing-body);
+}
+
+h1, h2, h3, h4, h5, h6 {
+    letter-spacing: var(--letter-spacing-heading);
+}
