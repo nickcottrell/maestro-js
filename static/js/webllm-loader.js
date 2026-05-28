@@ -124,23 +124,34 @@ export async function loadModel(variant, onProgress) {
   await unloadModel();
 
   try {
-    const engine = new mod.MLCEngine();
-    engine.setInitProgressCallback((report) => {
-      const text =
-        (report && (report.text || report.progress)) || "loading…";
+    const initProgressCallback = (report) => {
+      const text = (report && (report.text || report.progress)) || "loading…";
       setStatus(text);
       if (typeof onProgress === "function") onProgress(report);
-    });
-    await engine.reload(v.id);
+    };
+    let engine;
+    if (typeof mod.CreateMLCEngine === "function") {
+      // Modern API (factory).
+      engine = await mod.CreateMLCEngine(v.id, { initProgressCallback });
+    } else if (typeof mod.MLCEngine === "function") {
+      // Legacy API (constructor + setInitProgressCallback + reload).
+      engine = new mod.MLCEngine();
+      if (typeof engine.setInitProgressCallback === "function") {
+        engine.setInitProgressCallback(initProgressCallback);
+      }
+      await engine.reload(v.id);
+    } else {
+      throw new Error("WebLLM module has no MLCEngine or CreateMLCEngine export");
+    }
     activeEngine = engine;
     activeVariant = key;
     rememberVariant(key);
     setStatus("ready — " + v.label);
     return liveHandle(engine, key);
   } catch (e) {
-    console.warn("[webllm-loader] reload failed for", v.id, e);
-    setStatus("scripted mode — model load failed");
-    return scriptedOnlyHandle("reload failed");
+    console.warn("[webllm-loader] load failed for", v.id, e);
+    setStatus("scripted mode — model load failed (" + (e && e.message ? e.message : "unknown") + ")");
+    return scriptedOnlyHandle("load failed: " + (e && e.message ? e.message : ""));
   }
 }
 
