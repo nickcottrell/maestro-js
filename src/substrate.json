@@ -1,13 +1,202 @@
 {
-  "_comment": "Synthetic substrate. Ninja C fills this in. Schema lives in CONTRACTS.md §1.",
-  "today": { "iso": "", "label": "", "weather": null },
-  "ambient_line": "",
-  "today_notes": [],
-  "active_tracks": [],
+  "today": {
+    "iso": "2026-05-27",
+    "label": "Wednesday, May 27",
+    "weather": { "emoji": "⛅", "high_f": 72, "low_f": 54, "desc": "partly cloudy" }
+  },
+  "ambient_line": "Mid-week mid-state — three projects warm, routines holding, one band drifting.",
+  "today_notes": [
+    { "id": "td-001", "body": "Woke up early. Tea on the porch before email.", "author": "synthetic" },
+    { "id": "td-002", "body": "Planner says deep work block 9-11, then catch-up after lunch.", "author": "synthetic" },
+    { "id": "td-003", "body": "Dinner with sister tonight — she's picking the place.", "author": "synthetic" }
+  ],
+  "active_tracks": [
+    {
+      "tag": "deep-work",
+      "name": "Deep Work",
+      "hex": "#268FD8",
+      "completion": 55,
+      "heat_histogram": [
+        { "weekday": "Mon", "iso": "2026-05-25", "heat": 40, "is_today": false },
+        { "weekday": "Tue", "iso": "2026-05-26", "heat": 65, "is_today": false },
+        { "weekday": "Wed", "iso": "2026-05-27", "heat": 80, "is_today": true },
+        { "weekday": "Thu", "iso": "2026-05-28", "heat": 0, "is_today": false },
+        { "weekday": "Fri", "iso": "2026-05-29", "heat": 0, "is_today": false },
+        { "weekday": "Sat", "iso": "2026-05-30", "heat": 0, "is_today": false },
+        { "weekday": "Sun", "iso": "2026-05-31", "heat": 0, "is_today": false }
+      ],
+      "notes": [
+        { "id": "n-101", "body": "Closed the doc-review thread that's been hanging since Friday.", "author": "synthetic" },
+        { "id": "n-102", "body": "Stuck on the spec section about edge cases — sleep on it.", "author": "synthetic" }
+      ]
+    },
+    {
+      "tag": "garden-rebuild",
+      "name": "Garden Rebuild",
+      "hex": "#7CC242",
+      "completion": 35,
+      "heat_histogram": [
+        { "weekday": "Mon", "iso": "2026-05-25", "heat": 70, "is_today": false },
+        { "weekday": "Tue", "iso": "2026-05-26", "heat": 25, "is_today": false },
+        { "weekday": "Wed", "iso": "2026-05-27", "heat": 35, "is_today": true },
+        { "weekday": "Thu", "iso": "2026-05-28", "heat": 0, "is_today": false },
+        { "weekday": "Fri", "iso": "2026-05-29", "heat": 0, "is_today": false },
+        { "weekday": "Sat", "iso": "2026-05-30", "heat": 0, "is_today": false },
+        { "weekday": "Sun", "iso": "2026-05-31", "heat": 0, "is_today": false }
+      ],
+      "notes": [
+        { "id": "n-201", "body": "Bed frame is square. Soil delivery still hasn't shown.", "author": "synthetic" },
+        { "id": "n-202", "body": "Need to call the nursery about the tomato starts — they said two weeks, it's been three.", "author": "synthetic" }
+      ]
+    },
+    {
+      "tag": "novella-draft",
+      "name": "Novella Draft",
+      "hex": "#E8A33B",
+      "completion": 72,
+      "heat_histogram": [
+        { "weekday": "Mon", "iso": "2026-05-25", "heat": 60, "is_today": false },
+        { "weekday": "Tue", "iso": "2026-05-26", "heat": 75, "is_today": false },
+        { "weekday": "Wed", "iso": "2026-05-27", "heat": 50, "is_today": true },
+        { "weekday": "Thu", "iso": "2026-05-28", "heat": 0, "is_today": false },
+        { "weekday": "Fri", "iso": "2026-05-29", "heat": 0, "is_today": false },
+        { "weekday": "Sat", "iso": "2026-05-30", "heat": 0, "is_today": false },
+        { "weekday": "Sun", "iso": "2026-05-31", "heat": 0, "is_today": false }
+      ],
+      "notes": [
+        { "id": "n-301", "body": "Chapter 11 cracked open this morning — the lighthouse scene works.", "author": "synthetic" },
+        { "id": "n-302", "body": "Need to reread chapter 6 before the next draft pass; the timeline feels off.", "author": "synthetic" },
+        { "id": "n-303", "body": "Print pages on Friday for the weekend edit.", "author": "synthetic" }
+      ]
+    },
+    {
+      "tag": "book-club",
+      "name": "Book Club Host",
+      "hex": "#B85FD6",
+      "completion": 28,
+      "heat_histogram": [
+        { "weekday": "Mon", "iso": "2026-05-25", "heat": 15, "is_today": false },
+        { "weekday": "Tue", "iso": "2026-05-26", "heat": 10, "is_today": false },
+        { "weekday": "Wed", "iso": "2026-05-27", "heat": 20, "is_today": true },
+        { "weekday": "Thu", "iso": "2026-05-28", "heat": 0, "is_today": false },
+        { "weekday": "Fri", "iso": "2026-05-29", "heat": 0, "is_today": false },
+        { "weekday": "Sat", "iso": "2026-05-30", "heat": 0, "is_today": false },
+        { "weekday": "Sun", "iso": "2026-05-31", "heat": 0, "is_today": false }
+      ],
+      "notes": [
+        { "id": "n-401", "body": "Sent the book list draft to the group, no replies yet — drifting.", "author": "synthetic" }
+      ]
+    }
+  ],
   "muted_tracks": [],
-  "routines": [],
+  "routines": [
+    {
+      "id": "r-yoga",
+      "name": "Yoga",
+      "hex": "#51D682",
+      "today_state": "committed",
+      "done_count": 2,
+      "committed_count": 1,
+      "potential_count": 2,
+      "days": [
+        { "weekday": "Mon", "day_num": 25, "iso": "2026-05-25", "state": "done", "is_today": false },
+        { "weekday": "Tue", "day_num": 26, "iso": "2026-05-26", "state": "done", "is_today": false },
+        { "weekday": "Wed", "day_num": 27, "iso": "2026-05-27", "state": "committed", "is_today": true },
+        { "weekday": "Thu", "day_num": 28, "iso": "2026-05-28", "state": "potential", "is_today": false },
+        { "weekday": "Fri", "day_num": 29, "iso": "2026-05-29", "state": null, "is_today": false },
+        { "weekday": "Sat", "day_num": 30, "iso": "2026-05-30", "state": "potential", "is_today": false },
+        { "weekday": "Sun", "day_num": 31, "iso": "2026-05-31", "state": null, "is_today": false }
+      ],
+      "notes": [
+        { "id": "ry-01", "body": "Tuesday's class was the good teacher again — worth the longer walk.", "author": "synthetic" }
+      ]
+    },
+    {
+      "id": "r-walk",
+      "name": "Morning Walk",
+      "hex": "#3DA8B0",
+      "today_state": "done",
+      "done_count": 3,
+      "committed_count": 0,
+      "potential_count": 2,
+      "days": [
+        { "weekday": "Mon", "day_num": 25, "iso": "2026-05-25", "state": "done", "is_today": false },
+        { "weekday": "Tue", "day_num": 26, "iso": "2026-05-26", "state": "done", "is_today": false },
+        { "weekday": "Wed", "day_num": 27, "iso": "2026-05-27", "state": "done", "is_today": true },
+        { "weekday": "Thu", "day_num": 28, "iso": "2026-05-28", "state": "potential", "is_today": false },
+        { "weekday": "Fri", "day_num": 29, "iso": "2026-05-29", "state": "potential", "is_today": false },
+        { "weekday": "Sat", "day_num": 30, "iso": "2026-05-30", "state": null, "is_today": false },
+        { "weekday": "Sun", "day_num": 31, "iso": "2026-05-31", "state": null, "is_today": false }
+      ],
+      "notes": []
+    },
+    {
+      "id": "r-family-dinner",
+      "name": "Family Dinner",
+      "hex": "#E8A33B",
+      "today_state": "committed",
+      "done_count": 0,
+      "committed_count": 1,
+      "potential_count": 1,
+      "days": [
+        { "weekday": "Mon", "day_num": 25, "iso": "2026-05-25", "state": null, "is_today": false },
+        { "weekday": "Tue", "day_num": 26, "iso": "2026-05-26", "state": null, "is_today": false },
+        { "weekday": "Wed", "day_num": 27, "iso": "2026-05-27", "state": "committed", "is_today": true },
+        { "weekday": "Thu", "day_num": 28, "iso": "2026-05-28", "state": null, "is_today": false },
+        { "weekday": "Fri", "day_num": 29, "iso": "2026-05-29", "state": null, "is_today": false },
+        { "weekday": "Sat", "day_num": 30, "iso": "2026-05-30", "state": null, "is_today": false },
+        { "weekday": "Sun", "day_num": 31, "iso": "2026-05-31", "state": "potential", "is_today": false }
+      ],
+      "notes": [
+        { "id": "rfd-01", "body": "Sister's pick tonight. Last week was the noodle place — anywhere else is fine.", "author": "synthetic" }
+      ]
+    }
+  ],
   "muted_routines": [],
-  "bands": { "this_week": [], "next_week": [], "sooner": [], "later": [] },
+  "bands": {
+    "this_week": [
+      { "id": "b-tw-01", "title": "Dinner with sister", "iso": "2026-05-27" },
+      { "id": "b-tw-02", "title": "Print novella pages", "iso": "2026-05-29" },
+      { "id": "b-tw-03", "title": "Weekend edit pass on chapters 6-11", "iso": "2026-05-30" }
+    ],
+    "next_week": [
+      { "id": "b-nw-01", "title": "Soil delivery (rescheduled)", "iso": "2026-06-02" },
+      { "id": "b-nw-02", "title": "Book club kickoff dinner", "iso": "2026-06-04" },
+      { "id": "b-nw-03", "title": "Doctor checkup", "iso": "2026-06-03" },
+      { "id": "b-nw-04", "title": "Pick up tomato starts", "iso": "2026-06-05" },
+      { "id": "b-nw-05", "title": "Friend visiting from out of town", "iso": "2026-06-06" }
+    ],
+    "sooner": [
+      { "id": "b-s-01", "title": "Renew library card" },
+      { "id": "b-s-02", "title": "Finish reading the Le Guin essays" },
+      { "id": "b-s-03", "title": "Replace the porch light bulb" },
+      { "id": "b-s-04", "title": "Send thank-you note for the housewarming gift" },
+      { "id": "b-s-05", "title": "Schedule dental cleaning" },
+      { "id": "b-s-06", "title": "Try the new bakery on Linden" },
+      { "id": "b-s-07", "title": "Sort spring closet" }
+    ],
+    "later": [
+      { "id": "b-l-01", "title": "Camping trip in August" },
+      { "id": "b-l-02", "title": "Repaint the back fence" },
+      { "id": "b-l-03", "title": "Apply for the autumn workshop" },
+      { "id": "b-l-04", "title": "Visit grandparents in October" },
+      { "id": "b-l-05", "title": "Write up novella query letter" },
+      { "id": "b-l-06", "title": "Solar panels: get a second quote" },
+      { "id": "b-l-07", "title": "Renew passport before next year" },
+      { "id": "b-l-08", "title": "Big garden replant in spring" },
+      { "id": "b-l-09", "title": "Long weekend at the coast" },
+      { "id": "b-l-10", "title": "Take a pottery class" }
+    ]
+  },
   "moved_lines": [],
-  "horizon": []
+  "horizon": [
+    { "title": "Camping trip", "iso": "2026-08-14" },
+    { "title": "Friend's wedding in Vermont", "iso": "2026-09-12" },
+    { "title": "Autumn writing workshop application due", "iso": "2026-10-01" },
+    { "title": "Visit grandparents", "iso": "2026-10-18" },
+    { "title": "Novella draft deadline (self-imposed)", "iso": "2026-11-30" },
+    { "title": "Winter solstice gathering", "iso": "2026-12-21" },
+    { "title": "Passport renewal", "iso": "2027-02-15" },
+    { "title": "Spring garden replant", "iso": "2027-03-20" }
+  ]
 }
