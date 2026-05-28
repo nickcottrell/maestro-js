@@ -1,0 +1,1163 @@
+/* Pipeline layout-only CSS.
+ * All colors, spacing, typography, and radii come from Haberdash tokens.
+ * This file contains ONLY:
+ *   - positioning / flex-grid glue specific to the pipeline surface
+ *   - the per-item proximity color stripe (driven by --item-color data)
+ *
+ * The VRGB proximity color is our semantic signal (time-to-event), not a
+ * visual design choice -- so it lives here, consumed via a custom property
+ * that the template injects per-row.
+ */
+
+.pipeline-layout__header,
+.pipeline-layout__footer {
+    max-width: 52rem;
+    margin-inline: auto;
+}
+
+.pipeline-layout__main {
+    max-width: 52rem;
+    margin-inline: auto;
+    padding: var(--space-lg, 1.25rem);
+    text-wrap: pretty;
+}
+
+/* --- shared row layout: stripe | body | meta --- */
+
+.pipeline-row,
+.pipeline-row__summary {
+    display: grid;
+    grid-template-columns: 4px minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-sm, 0.5rem);
+}
+
+.pipeline-row__stripe {
+    align-self: stretch;
+    background: var(--item-color, currentColor);
+    border-radius: var(--radius-sm, 0.125rem);
+}
+
+.pipeline-row__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xxs, 0.125rem);
+    text-decoration: none;
+    color: inherit;
+    min-width: 0;
+}
+
+.pipeline-row__body .list-card__item-title,
+.pipeline-row__body .list-card__item-subtitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pipeline-row__when {
+    color: var(--item-color, inherit);
+}
+
+.pipeline-row__weather {
+    color: var(--text-tertiary, inherit);
+    font-size: var(--font-size-xs, 0.75rem);
+    white-space: nowrap;
+}
+
+.pipeline-row__project-dots {
+    display: inline-flex;
+    gap: 2px;
+    margin-left: var(--space-xs, 0.25rem);
+    vertical-align: middle;
+}
+
+.pipeline-row__project-dot {
+    width: 0.5em;
+    height: 0.5em;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.pipeline-row__meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs, 0.25rem);
+}
+
+.pipeline-row__form {
+    margin: 0;
+    display: inline;
+}
+
+.pipeline-row__btn {
+    opacity: 0.4;
+    transition: opacity 120ms ease;
+}
+
+.pipeline-row:hover .pipeline-row__btn,
+.pipeline-row--group:hover .pipeline-row__btn {
+    opacity: 1;
+}
+
+/* --- group rows: outer li is display:block so details can span width --- */
+
+.pipeline-row--group {
+    display: block;
+    padding: 0;
+}
+
+.pipeline-rollup {
+    width: 100%;
+}
+
+.pipeline-row__summary {
+    cursor: pointer;
+    list-style: none;
+    /* Match Haberdash .list-card__item padding so group headers align
+       with singleton rows and children flush-left. */
+    padding: var(--space-lg, 1rem);
+}
+
+.pipeline-row__summary::-webkit-details-marker {
+    display: none;
+}
+
+.pipeline-rollup[open] .pipeline-row__summary {
+    border-bottom: var(--border-width-sm, 1px) solid var(--border-light, rgba(255, 255, 255, 0.08));
+}
+
+.pipeline-rollup__children {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+/* --- suppressed rows: dim, but still interactive --- */
+
+.pipeline-row--suppressed {
+    opacity: 0.5;
+}
+
+.pipeline-row--suppressed:hover {
+    opacity: 0.85;
+}
+
+/* --- detail page stripe --- */
+
+.pipeline-detail__header {
+    display: grid;
+    grid-template-columns: 4px 1fr;
+    align-items: start;
+    gap: var(--space-md, 0.75rem);
+}
+
+.pipeline-detail__stripe {
+    background: var(--item-color, currentColor);
+    border-radius: var(--radius-sm, 0.125rem);
+    align-self: stretch;
+}
+
+.pipeline-detail__meta {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-xs, 0.25rem) var(--space-md, 0.75rem);
+    margin: 0;
+}
+
+.pipeline-detail__meta dt {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.pipeline-detail__meta dd {
+    margin: 0;
+}
+
+/* --- notes: second pen on the shared surface ---
+   Notes are SUBSTRATE: rendered into the DOM on every page, but hidden
+   in styled mode. The bottom-of-page style toggle disables this entire
+   stylesheet; when that happens, these hide-rules go away and the
+   substrate (notes + count indicators) becomes visible.
+
+   See docs/policies/shared-surface.md and the style toggle in
+   layout.html + wireStyleToggle() in pipeline.js. */
+
+.pipeline-notes,
+.pipeline-track__notes-count,
+.pipeline-routine__notes-count {
+    display: none;
+}
+
+/* Icon-only button (mute, unmute, delete on rows). Inherits Haberdash
+   button affordances minus the chrome; uses muted color + reveals on hover.
+   The visible glyph is the emoji in the <span aria-hidden>. */
+.pipeline-icon-btn {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    padding: var(--space-xxs, 0.125rem) var(--space-xs, 0.25rem);
+    line-height: 1;
+    font-size: 1rem;
+    color: inherit;
+    opacity: 0.55;
+    transition: opacity 0.1s ease;
+}
+
+.pipeline-icon-btn:hover,
+.pipeline-icon-btn:focus-visible {
+    opacity: 1;
+}
+
+/* --- routines: cadence node type ---
+   Each routine is a row with seven triple-state dots, one per weekday.
+   Layout-only here; colors come from Haberdash tokens so themed/unstyled
+   states stay consistent. See docs/policies/shared-surface.md. */
+
+.pipeline-routines {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.pipeline-routine {
+    padding: var(--space-xs, 0.25rem) var(--space-xs, 0.25rem);
+}
+
+.pipeline-routine__row {
+    display: grid;
+    /* color-dot | name | dots (flex-wide so they breathe) | trailing actions.
+       Matches the project row pattern: dot is its own grid column on the
+       left so it sits at a fixed position regardless of name length, and
+       vertically aligns with notes/sub-content below. */
+    grid-template-columns: auto minmax(0, 2fr) minmax(0, 3fr) 7rem;
+    align-items: center;
+    gap: var(--space-sm, 0.5rem);
+}
+
+.pipeline-routine__actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-xs, 0.25rem);
+}
+
+.pipeline-routine__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: var(--font-weight-medium, 500);
+    color: var(--text-primary, inherit);
+}
+
+.pipeline-routine__dots {
+    display: grid;
+    /* Equal-width columns so day-header strip and dot strip line up
+       exactly, and dots breathe out across the row on wide screens. */
+    grid-template-columns: repeat(7, 1fr);
+    gap: var(--space-sm, 0.5rem);
+    justify-items: center;
+    width: 100%;
+}
+
+.pipeline-routine__dayhead {
+    display: grid;
+    grid-template-rows: auto auto;
+    justify-items: center;
+    line-height: 1;
+}
+
+.pipeline-routine__weekday {
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-size: 0.7em;
+    opacity: 0.7;
+}
+
+.pipeline-routine__daynum {
+    font-weight: 600;
+}
+
+.pipeline-routine__dayhead--today .pipeline-routine__daynum {
+    color: var(--primary);
+}
+
+/* The triple-state dot.
+   empty:     dashed outline, low opacity   ("(none)")
+   potential: ghosted fill, low opacity      ("I might")
+   committed: outlined ring, full opacity    ("I will")
+   done:      solid fill, full opacity       ("I did")
+   All colors derive from --primary so the theme drives the palette. */
+.pipeline-routine__dot {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    width: 1.25rem;
+    height: 1.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pipeline-routine__dot-inner {
+    display: block;
+    width: 1rem;
+    height: 1rem;
+    border-radius: var(--radius-full, 9999px);
+    border: 1px dashed var(--routine-color, var(--primary));
+    background: transparent;
+    opacity: 0.25;
+    transition: opacity 0.1s ease, border-style 0.1s ease, background-color 0.1s ease;
+}
+
+.pipeline-routine__dot[data-state="potential"] .pipeline-routine__dot-inner {
+    border-style: solid;
+    border-color: var(--routine-color, var(--primary));
+    background: var(--routine-color, var(--primary));
+    opacity: 0.35;
+}
+
+.pipeline-routine__dot[data-state="committed"] .pipeline-routine__dot-inner {
+    border-style: solid;
+    border-width: 2px;
+    border-color: var(--routine-color, var(--primary));
+    background: transparent;
+    opacity: 1;
+}
+
+.pipeline-routine__dot[data-state="done"] .pipeline-routine__dot-inner {
+    border-style: solid;
+    border-color: var(--routine-color, var(--primary));
+    background: var(--routine-color, var(--primary));
+    opacity: 1;
+}
+
+.pipeline-routine__dot--today .pipeline-routine__dot-inner {
+    box-shadow: 0 0 0 2px var(--surface, transparent), 0 0 0 3px var(--routine-color, var(--primary));
+}
+
+/* Routine identity dot — same pattern as track__dot, doubles as drag handle.
+   Sits in its own grid column on the left of the row so it stays at a
+   fixed position regardless of name length. Vertically aligns with the
+   note bullet that appears below the row in substrate mode. */
+.pipeline-routine__color-dot {
+    width: 0.75em;
+    height: 0.75em;
+    border-radius: 50%;
+    background: var(--routine-color, currentColor);
+    display: inline-block;
+    flex-shrink: 0;
+}
+.pipeline-routine__drag-handle {
+    cursor: grab;
+}
+.pipeline-routine__drag-handle:active {
+    cursor: grabbing;
+}
+.pipeline-routine--dragging {
+    opacity: 0.4;
+}
+.pipeline-routine--drop-target {
+    outline: 2px dashed var(--routine-color, currentColor);
+    outline-offset: -2px;
+}
+
+.pipeline-routine__dot:hover .pipeline-routine__dot-inner {
+    opacity: 1;
+}
+
+.pipeline-routine--header {
+    /* Day-of-week label strip — no padding bottom so dots sit close. */
+    padding-bottom: 0;
+}
+
+.pipeline-routine--header .pipeline-routine__row {
+    align-items: end;
+}
+
+.pipeline-routine__spacer {
+    /* Reserve space in the grid for the notes-count and delete columns. */
+    width: 1rem;
+}
+
+.pipeline-routine__notes {
+    padding-left: var(--space-md, 0.75rem);
+    margin-top: var(--space-xxs, 0.125rem);
+}
+
+/* Style toggle is positioned via inline style in layout.html so it
+   stays in the same spot when this sheet is disabled. The Haberdash
+   .toggle component handles the visual chrome and stays loaded either way. */
+
+/* --- tracks: hottest-3 bar + per-row chip --- */
+
+.pipeline-tracks {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xxs, 0.125rem);
+}
+
+.pipeline-track {
+    padding: var(--space-xs, 0.25rem) var(--space-xs, 0.25rem);
+    border-radius: var(--radius-sm, 0.125rem);
+}
+
+.pipeline-track__row {
+    /* dot | name | sparkline | slider | actions-cluster */
+    display: grid;
+    grid-template-columns: auto minmax(0, 2.4fr) minmax(3rem, 5rem) minmax(6rem, 1fr) auto;
+    align-items: center;
+    gap: var(--space-sm, 0.5rem);
+}
+
+.pipeline-track__notes-count {
+    white-space: nowrap;
+    user-select: none;
+}
+
+.pipeline-track__slider {
+    margin-inline-start: var(--space-sm, 0.5rem);
+}
+
+.pipeline-track__mute-link,
+.pipeline-track__delete-link {
+    padding: var(--space-xxs, 0.125rem) var(--space-sm, 0.5rem);
+}
+
+.pipeline-track__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pipeline-track__sparkline-slot {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 20px;
+}
+
+/* Shared Mon..Sun header strip above the projects list, aligned with the
+   per-row sparkline columns. Lives once at the top of the projects card
+   so each row's bar chart can be compact. */
+.pipeline-track__header-row {
+    padding: 0 var(--space-xs, 0.25rem);
+    margin-bottom: var(--space-xxs, 0.125rem);
+}
+.pipeline-track__sparkline-header {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    width: 100%;
+    align-items: center;
+    text-align: center;
+}
+.pipeline-track__day-label {
+    font-size: var(--font-size-xxs, 0.625rem);
+    color: var(--text-tertiary, inherit);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    line-height: 1;
+}
+.pipeline-track__day-label--today {
+    color: var(--text-primary, inherit);
+    font-weight: var(--font-weight-medium, 600);
+}
+
+.pipeline-track__sparkline {
+    width: 100%;
+    height: 100%;
+    opacity: 0.85;
+}
+
+
+.pipeline-track__mute-link,
+.pipeline-track__delete-link {
+    background: none;
+    border: 0;
+    padding: var(--space-xxs, 0.125rem) var(--space-xs, 0.25rem);
+    margin: 0;
+    font: inherit;
+    font-size: var(--font-size-xs, 0.75rem);
+    color: var(--text-tertiary, inherit);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    opacity: 0.5;
+    transition: opacity 120ms ease, color 120ms ease;
+}
+
+.pipeline-track__mute-link:hover,
+.pipeline-track__delete-link:hover {
+    color: var(--text-primary, inherit);
+    opacity: 1;
+    text-decoration: underline;
+}
+
+.pipeline-track__delete-link {
+    font-size: var(--font-size-base, 1rem);
+    line-height: 1;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.pipeline-track:hover .pipeline-track__mute-link,
+.pipeline-track:hover .pipeline-track__delete-link {
+    opacity: 0.85;
+}
+
+/* --- drag-reorder feedback (handle is the color dot only) --- */
+
+.pipeline-track__drag-handle {
+    cursor: grab;
+}
+
+.pipeline-track__drag-handle:active {
+    cursor: grabbing;
+}
+
+.pipeline-track--dragging {
+    opacity: 0.4;
+}
+
+.pipeline-track--drop-target {
+    outline: 2px dashed var(--track-color, currentColor);
+    outline-offset: -2px;
+}
+
+.pipeline-track__create .form__input {
+    flex: 1;
+    min-width: 0;
+}
+
+.pipeline-track__dot {
+    width: 0.75em;
+    height: 0.75em;
+    border-radius: 50%;
+    background: var(--track-color, currentColor);
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.pipeline-track__name {
+    font-weight: var(--font-weight-medium, 500);
+    color: var(--text-primary, inherit);
+}
+
+.pipeline-track__slider {
+    display: flex;
+    align-items: center;
+    margin: 0;
+}
+
+.pipeline-track__input {
+    width: 100%;
+    accent-color: var(--track-color, currentColor);
+}
+
+/* Force the thumb to the project color across browsers. accent-color is
+   inconsistent once haberdash skins the input, so we paint the thumb
+   explicitly. Keep the appearance set to none on the thumb only so the
+   track styling Haberdash provides survives. */
+.pipeline-track__input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    background: var(--track-color, currentColor);
+    border: 2px solid var(--track-color, currentColor);
+    width: 14px;
+    height: 14px;
+    border-radius: var(--radius-full, 9999px);
+    cursor: pointer;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+.pipeline-track__input::-moz-range-thumb {
+    background: var(--track-color, currentColor);
+    border: 2px solid var(--track-color, currentColor);
+    width: 14px;
+    height: 14px;
+    border-radius: var(--radius-full, 9999px);
+    cursor: pointer;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+.pipeline-track__edit {
+    /* Pencil button sits in the action cluster. Inherits .pipeline-icon-btn
+       muted-until-hover behavior; only override is the per-row affinity tint. */
+    color: var(--track-color, inherit);
+}
+
+.pipeline-track__name--editing {
+    display: none;
+}
+
+.pipeline-track__name-input {
+    /* Inline rename field — sized to fit, styled to vanish into the row. */
+    appearance: none;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px dashed var(--track-color, currentColor);
+    padding: 0 var(--space-xxs, 0.125rem);
+    margin: 0;
+    font: inherit;
+    font-weight: var(--font-weight-medium, 500);
+    color: var(--text-primary, inherit);
+    width: 100%;
+    min-width: 6rem;
+    outline: none;
+}
+
+.pipeline-track__name-input:focus {
+    border-bottom-style: solid;
+}
+
+.pipeline-track__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xxs, 0.125rem);
+    padding: 0 var(--space-xs, 0.25rem);
+    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+    border-radius: var(--radius-sm, 0.125rem);
+    font-size: var(--font-size-xs, 0.75rem);
+    color: var(--text-secondary, inherit);
+}
+
+.pipeline-track__chip .pipeline-track__dot {
+    width: 0.5em;
+    height: 0.5em;
+}
+
+.pipeline-band__header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-sm, 0.5rem);
+}
+
+.pipeline-projects__header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-sm, 0.5rem);
+}
+
+.pipeline-band__right {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-sm, 0.5rem);
+}
+
+.pipeline-band__report {
+    color: var(--text-tertiary, inherit);
+    text-decoration: none;
+    font-size: var(--font-size-xs, 0.75rem);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.pipeline-band__report:hover {
+    color: var(--text-primary, inherit);
+    text-decoration: underline;
+}
+
+.pipeline-band__weather {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-xxs, 0.125rem);
+    color: var(--text-secondary, inherit);
+    font-size: var(--font-size-xs, 0.75rem);
+    white-space: nowrap;
+}
+
+.pipeline-band__weather-glyph {
+    font-size: var(--font-size-base, 1rem);
+}
+
+/* --- ambient field tint (faint, fixed-position overlay) --- */
+
+.pipeline-ambient {
+    position: fixed;
+    inset: 0;
+    background:
+        radial-gradient(ellipse at 15% 0%, var(--ambient-color, transparent) 0%, transparent 55%),
+        radial-gradient(ellipse at 85% 100%, var(--ambient-color, transparent) 0%, transparent 60%);
+    opacity: 0.06;
+    pointer-events: none;
+    z-index: 0;
+    mix-blend-mode: screen;
+}
+
+.pipeline-layout__main,
+.pipeline-layout__footer,
+.pipeline-today,
+.pipeline-holding,
+.pipeline-moved,
+.pipeline-chord {
+    position: relative;
+    z-index: 1;
+}
+
+/* --- view toggle: list vs day-lanes --- */
+
+.pipeline-today__actions {
+    display: flex;
+    gap: var(--space-xs, 0.25rem);
+    margin-top: var(--space-sm, 0.5rem);
+    flex-wrap: wrap;
+}
+
+.pipeline-lanes {
+    display: block;
+    margin-bottom: var(--space-lg, 1.25rem);
+}
+
+/* Day lanes is the only view for now — bands view is hidden globally.
+   The bands DOM still renders so the data path stays intact. */
+.pipeline-bands {
+    display: none;
+}
+
+.pipeline-lanes__grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--space-xs, 0.25rem);
+}
+
+.pipeline-lane {
+    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+    border-radius: var(--radius-sm, 0.125rem);
+    padding: var(--space-xs, 0.25rem);
+    min-height: 8rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xxs, 0.125rem);
+}
+
+.pipeline-lane--today {
+    border-color: var(--text-primary, #888);
+    box-shadow: inset 0 0 0 1px var(--text-primary, #888);
+}
+
+.pipeline-lane--past {
+    opacity: 0.4;
+}
+
+.pipeline-lane__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-bottom: var(--space-xxs, 0.125rem);
+    border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.pipeline-lane__weekday {
+    font-size: var(--font-size-xs, 0.75rem);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-tertiary, inherit);
+}
+
+.pipeline-lane__daynum {
+    font-size: var(--font-size-sm, 0.875rem);
+    font-weight: var(--font-weight-medium, 500);
+}
+
+.pipeline-lane__items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.pipeline-lane__item {
+    border-left: 3px solid var(--item-color, currentColor);
+    padding: 2px var(--space-xxs, 0.125rem);
+    font-size: var(--font-size-xs, 0.75rem);
+    background: var(--bg-secondary, rgba(255, 255, 255, 0.02));
+    border-radius: 2px;
+}
+
+.pipeline-lane__item-link {
+    color: inherit;
+    text-decoration: none;
+    display: flex;
+    gap: var(--space-xxs, 0.125rem);
+    align-items: baseline;
+    overflow: hidden;
+}
+
+.pipeline-lane__time {
+    color: var(--text-tertiary, inherit);
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.pipeline-lane__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pipeline-lane__project-dot {
+    width: 0.5em;
+    height: 0.5em;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+/* --- what moved strip --- */
+
+.pipeline-moved {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-sm, 0.5rem);
+    padding: var(--space-xs, 0.25rem) var(--space-sm, 0.5rem);
+    border-left: 2px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+    color: var(--text-secondary, inherit);
+    font-size: var(--font-size-xs, 0.75rem);
+}
+
+.pipeline-moved__label {
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-tertiary, inherit);
+    flex-shrink: 0;
+}
+
+.pipeline-moved__list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs, 0.25rem) var(--space-md, 0.75rem);
+}
+
+.pipeline-moved__item {
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- project chord ribbons (fixed right rail) --- */
+
+.pipeline-chord {
+    position: fixed;
+    top: 50%;
+    right: var(--space-md, 0.75rem);
+    transform: translateY(-50%);
+    background: var(--bg-elevated, rgba(255, 255, 255, 0.03));
+    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+    border-radius: var(--radius-md, 0.375rem);
+    padding: var(--space-sm, 0.5rem);
+    z-index: 5;
+    backdrop-filter: blur(4px);
+    max-width: 12rem;
+}
+
+.pipeline-chord__label {
+    display: block;
+    margin-bottom: var(--space-xs, 0.25rem);
+    font-size: var(--font-size-xxs, 0.625rem);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-tertiary, inherit);
+}
+
+.pipeline-chord__list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xxs, 0.125rem);
+}
+
+.pipeline-chord__row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: var(--space-xs, 0.25rem);
+    font-size: var(--font-size-xs, 0.75rem);
+    color: var(--text-secondary, inherit);
+    border-left: 2px solid var(--track-color, currentColor);
+    padding-left: var(--space-xs, 0.25rem);
+}
+
+.pipeline-chord__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pipeline-chord__dots {
+    display: inline-flex;
+    gap: 2px;
+    align-items: center;
+}
+
+.pipeline-chord__dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: transparent;
+    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.15));
+    transition: background 120ms ease;
+}
+
+/* Filled dots get the track color, sized loosely by count via box-shadow ring */
+.pipeline-chord__dot[data-count="1"] {
+    background: var(--track-color, currentColor);
+    border-color: var(--track-color, currentColor);
+    opacity: 0.55;
+}
+
+.pipeline-chord__dot[data-count="2"],
+.pipeline-chord__dot[data-count="3"] {
+    background: var(--track-color, currentColor);
+    border-color: var(--track-color, currentColor);
+    opacity: 0.8;
+}
+
+.pipeline-chord__dot:not([data-count="0"]):not([data-count="1"]):not([data-count="2"]):not([data-count="3"]) {
+    background: var(--track-color, currentColor);
+    border-color: var(--track-color, currentColor);
+    opacity: 1;
+    box-shadow: 0 0 0 2px var(--track-color, currentColor);
+    margin-right: 2px;
+}
+
+/* Hide on narrow screens where a fixed rail would overlap content. */
+@media (max-width: 64rem) {
+    .pipeline-chord {
+        display: none;
+    }
+}
+
+/* --- you're holding band (top-of-page, above the Today card) --- */
+
+.pipeline-holding {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-sm, 0.5rem);
+    margin-bottom: var(--space-md, 0.75rem);
+    flex-wrap: wrap;
+}
+
+.pipeline-holding__label {
+    font-size: var(--font-size-xs, 0.75rem);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-tertiary, inherit);
+}
+
+.pipeline-holding__list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    gap: var(--space-xs, 0.25rem);
+    flex-wrap: wrap;
+}
+
+.pipeline-holding__chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-xxs, 0.125rem);
+    padding: var(--space-xxs, 0.125rem) var(--space-xs, 0.25rem);
+    border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
+    border-radius: var(--radius-sm, 0.125rem);
+    font-size: var(--font-size-xs, 0.75rem);
+    color: var(--text-secondary, inherit);
+    cursor: default;
+}
+
+.pipeline-holding__temp {
+    color: var(--text-tertiary, inherit);
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- today's weather, inside the top summary card --- */
+
+.pipeline-today__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-md, 0.75rem);
+}
+
+.pipeline-today__heading {
+    min-width: 0;
+    flex: 1;
+}
+
+.pipeline-today__ambient {
+    margin: var(--space-xs, 0.25rem) 0 0;
+    color: var(--text-secondary, inherit);
+    font-size: var(--font-size-sm, 0.875rem);
+    font-style: italic;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pipeline-today__right {
+    /* Weather + canonical Push, stacked at the right edge of the header.
+       Push is the single capture action for the whole surface, so it
+       lives at the top of the page where the user's eye lands. */
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-xs, 0.25rem);
+    flex-shrink: 0;
+}
+
+.pipeline-today__push {
+    /* Quiet primary — read as "the action of this surface" without
+       shouting. Width hugs content. */
+    align-self: flex-end;
+}
+
+.pipeline-today__weather {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-xs, 0.25rem);
+    color: var(--text-secondary, inherit);
+    font-size: var(--font-size-sm, 0.875rem);
+    flex-shrink: 0;
+}
+
+.pipeline-today__weather-glyph {
+    font-size: var(--font-size-xl, 1.25rem);
+}
+
+.pipeline-today__weather-temp {
+    font-weight: var(--font-weight-medium, 500);
+    color: var(--text-primary, inherit);
+}
+
+.pipeline-today__weather-desc {
+    color: var(--text-tertiary, inherit);
+}
+
+/* --- horizon long-tail strip ---
+   Lives between the 14-day calendar and the holding band. Mirrors the
+   .pipeline-holding muted treatment so the bottom of the dashboard reads
+   as a layered fade: calendar → horizon → holding → muted. */
+
+.pipeline-horizon {
+    /* Header on its own line, body below. The label needs the visual
+       weight of a section header now that the body is C2D2 narrative
+       rather than a one-line fragment list. */
+    display: block;
+    margin-bottom: var(--space-md, 0.75rem);
+}
+
+.pipeline-horizon__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm, 0.5rem);
+    margin-bottom: var(--space-xs, 0.25rem);
+}
+
+.pipeline-horizon__label {
+    font-size: var(--font-size-xs, 0.75rem);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-tertiary, inherit);
+    flex-shrink: 0;
+}
+
+.pipeline-horizon__body {
+    margin: 0;
+    color: var(--text-secondary, inherit);
+    font-size: var(--font-size-sm, 0.875rem);
+    line-height: 1.5;
+    text-wrap: pretty;
+}
+
+/* Steerable-prompt form styling lives in the always-loaded inline
+   <style id="substrateMode"> block in layout.html. That keeps the form
+   functional in substrate mode (where pipeline.css is disabled) — see
+   .slot-prompt-form rules over there. */
+
+/* --- muted tracks as a long-tail muted paragraph ---
+   Same family as .pipeline-horizon; sits at the bottom of the fade. */
+
+.pipeline-muted-paragraph {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-sm, 0.5rem);
+    margin-top: var(--space-lg, 1.25rem);
+    flex-wrap: wrap;
+}
+
+.pipeline-muted-paragraph__label {
+    font-size: var(--font-size-xs, 0.75rem);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-tertiary, inherit);
+    flex-shrink: 0;
+}
+
+.pipeline-muted-paragraph__body {
+    margin: 0;
+    line-height: 1.6;
+}
+
+.pipeline-muted-paragraph__name {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-xxs, 0.125rem);
+    color: var(--text-tertiary, inherit);
+}
+
+.pipeline-muted-paragraph__name .pipeline-track__dot {
+    width: 0.45em;
+    height: 0.45em;
+    opacity: 0.5;
+}
+
+.pipeline-muted-paragraph__unmute {
+    appearance: none;
+    background: none;
+    border: 0;
+    padding: 0 var(--space-xxs, 0.125rem);
+    margin-left: var(--space-xxs, 0.125rem);
+    font: inherit;
+    font-size: var(--font-size-xs, 0.75rem);
+    color: var(--text-tertiary, inherit);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    opacity: 0.5;
+    transition: opacity 120ms ease, color 120ms ease;
+}
+
+.pipeline-muted-paragraph__unmute:hover,
+.pipeline-muted-paragraph__unmute:focus-visible {
+    color: var(--text-primary, inherit);
+    opacity: 1;
+    text-decoration: underline;
+}
+
+.pipeline-muted-paragraph .pipeline-row__form {
+    display: inline;
+}
+
+/* --- misc positioning --- */
+
+.pipeline-code {
+    white-space: pre-wrap;
+    overflow-x: auto;
+}
