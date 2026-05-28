@@ -207,6 +207,23 @@ Scripted fallback corpus: `src/scripted-fallback.json`. Ninja B authors. Should 
 
 ---
 
+## Model size: tunable, not picked
+
+Ninja B implements **both** Qwen variants and exposes a picker in the chat surface:
+
+| Variant | Approx download | Approx wait on 50 Mbps |
+|---|---|---|
+| Qwen 0.5B (q4) | ~350 MB | ~60 s |
+| Qwen 1.5B (q4) | ~1.0 GB | ~3 min |
+
+UI: a small selector near `[data-cue-slot="model-state"]`. Default to **0.5B** (faster onramp). User can switch — switch triggers a fresh download with a visible progress indicator. Stored choice in `localStorage` so reload remembers.
+
+Principle: **faster ≠ better**. The chassis surfaces the tradeoff, the user decides. Same posture as the talk-like-a-pirate slider — the input IS the dispatch, not a hidden tuning knob.
+
+The "pretending to do this now" declaration applies in both modes — the lesser model is intentionally obvious; the bigger model is honest about its own limits.
+
+---
+
 ## Governance compact mirror (Ninja A)
 
 `docs/policies/` carries a compact version of the maestro doctrine ladder:
