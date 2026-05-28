@@ -1,0 +1,630 @@
+{
+  "today": "2026-05-27",
+  "today_label": "Wednesday, May 27",
+  "weather_today": {
+    "high_f": 72,
+    "low_f": 54,
+    "desc": "partly cloudy"
+  },
+  "ambient": "Mid-week mid-state — three projects warm, routines holding, one band drifting.",
+  "what_moved": [],
+  "youre_holding": [
+    {
+      "label": "pipeline_view",
+      "summary": "Wednesday mid-state — Deep Work and Garden Rebuild carrying the week.",
+      "temperature": 85.0,
+      "token_id": "ctx_pipeline_view"
+    },
+    {
+      "label": "slider:focus",
+      "summary": "Focus slider set to high earlier this morning; still warm.",
+      "temperature": 62.0,
+      "token_id": "ctx_slider_focus_1779990504"
+    }
+  ],
+  "projects": [
+    {
+      "tag": "deep-work",
+      "name": "Deep Work",
+      "completion": 45,
+      "muted": false,
+      "hex": "#268FD8",
+      "heat_histogram": [
+        { "iso": "2026-05-25", "weekday": "Mon", "heat": 120.0, "is_today": false },
+        { "iso": "2026-05-26", "weekday": "Tue", "heat": 80.0, "is_today": false },
+        { "iso": "2026-05-27", "weekday": "Wed", "heat": 200.0, "is_today": true },
+        { "iso": "2026-05-28", "weekday": "Thu", "heat": 0.0, "is_today": false },
+        { "iso": "2026-05-29", "weekday": "Fri", "heat": 0.0, "is_today": false },
+        { "iso": "2026-05-30", "weekday": "Sat", "heat": 0.0, "is_today": false },
+        { "iso": "2026-05-31", "weekday": "Sun", "heat": 0.0, "is_today": false }
+      ],
+      "notes": [
+        {
+          "id": "a1b2c3d4e5f60001",
+          "node_type": "project",
+          "node_id": "deep-work",
+          "author": "cue-vox",
+          "body": "Focused block held this morning — three hours uninterrupted on the writing project.",
+          "created_at": "2026-05-27T10:00:00+00:00",
+          "updated_at": "2026-05-27T10:00:00+00:00"
+        },
+        {
+          "id": "a1b2c3d4e5f60002",
+          "node_type": "project",
+          "node_id": "deep-work",
+          "author": "user",
+          "body": "block out 9-12 tomorrow for the same",
+          "created_at": "2026-05-27T11:14:22+00:00",
+          "updated_at": "2026-05-27T11:14:22+00:00"
+        }
+      ]
+    },
+    {
+      "tag": "garden-rebuild",
+      "name": "Garden Rebuild",
+      "completion": 30,
+      "muted": false,
+      "hex": "#7CC242",
+      "heat_histogram": [
+        { "iso": "2026-05-25", "weekday": "Mon", "heat": 90.0, "is_today": false },
+        { "iso": "2026-05-26", "weekday": "Tue", "heat": 150.0, "is_today": false },
+        { "iso": "2026-05-27", "weekday": "Wed", "heat": 60.0, "is_today": true },
+        { "iso": "2026-05-28", "weekday": "Thu", "heat": 0.0, "is_today": false },
+        { "iso": "2026-05-29", "weekday": "Fri", "heat": 0.0, "is_today": false },
+        { "iso": "2026-05-30", "weekday": "Sat", "heat": 0.0, "is_today": false },
+        { "iso": "2026-05-31", "weekday": "Sun", "heat": 0.0, "is_today": false }
+      ],
+      "notes": [
+        {
+          "id": "b2c3d4e5f6a70001",
+          "node_type": "project",
+          "node_id": "garden-rebuild",
+          "author": "cue-vox",
+          "body": "Soil amended in the east bed yesterday — Tuesday's heat shows the work landed.",
+          "created_at": "2026-05-26T19:30:00+00:00",
+          "updated_at": "2026-05-26T19:30:00+00:00"
+        },
+        {
+          "id": "b2c3d4e5f6a70002",
+          "node_type": "project",
+          "node_id": "garden-rebuild",
+          "author": "user",
+          "body": "tomato starts ready to go in this weekend if the weather holds",
+          "created_at": "2026-05-27T07:45:11+00:00",
+          "updated_at": "2026-05-27T07:45:11+00:00"
+        },
+        {
+          "id": "b2c3d4e5f6a70003",
+          "node_type": "project",
+          "node_id": "garden-rebuild",
+          "author": "user",
+          "body": "still need to pick up the trellis kit",
+          "created_at": "2026-05-27T12:01:00+00:00",
+          "updated_at": "2026-05-27T12:01:00+00:00"
+        }
+      ]
+    },
+    {
+      "tag": "novella-draft",
+      "name": "Novella Draft",
+      "completion": 60,
+      "muted": false,
+      "hex": "#E8A33B",
+      "heat_histogram": [
+        { "iso": "2026-05-25", "weekday": "Mon", "heat": 200.0, "is_today": false },
+        { "iso": "2026-05-26", "weekday": "Tue", "heat": 0.0, "is_today": false },
+        { "iso": "2026-05-27", "weekday": "Wed", "heat": 50.0, "is_today": true },
+        { "iso": "2026-05-28", "weekday": "Thu", "heat": 0.0, "is_today": false },
+        { "iso": "2026-05-29", "weekday": "Fri", "heat": 0.0, "is_today": false },
+        { "iso": "2026-05-30", "weekday": "Sat", "heat": 0.0, "is_today": false },
+        { "iso": "2026-05-31", "weekday": "Sun", "heat": 0.0, "is_today": false }
+      ],
+      "notes": [
+        {
+          "id": "c3d4e5f6a7b80001",
+          "node_type": "project",
+          "node_id": "novella-draft",
+          "author": "cue-vox",
+          "body": "Chapter 7 landed Monday — pace is good, momentum is real, don't let Wednesday's small read replace tomorrow's session.",
+          "created_at": "2026-05-25T22:00:00+00:00",
+          "updated_at": "2026-05-25T22:00:00+00:00"
+        }
+      ]
+    },
+    {
+      "tag": "book-club-host",
+      "name": "Book Club Host",
+      "completion": 20,
+      "muted": false,
+      "hex": "#B85FD6",
+      "heat_histogram": [
+        { "iso": "2026-05-25", "weekday": "Mon", "heat": 0.0, "is_today": false },
+        { "iso": "2026-05-26", "weekday": "Tue", "heat": 40.0, "is_today": false },
+        { "iso": "2026-05-27", "weekday": "Wed", "heat": 80.0, "is_today": true },
+        { "iso": "2026-05-28", "weekday": "Thu", "heat": 0.0, "is_today": false },
+        { "iso": "2026-05-29", "weekday": "Fri", "heat": 0.0, "is_today": false },
+        { "iso": "2026-05-30", "weekday": "Sat", "heat": 0.0, "is_today": false },
+        { "iso": "2026-05-31", "weekday": "Sun", "heat": 0.0, "is_today": false }
+      ],
+      "notes": [
+        {
+          "id": "d4e5f6a7b8c90001",
+          "node_type": "project",
+          "node_id": "book-club-host",
+          "author": "user",
+          "body": "menu draft: cheese board, two salads, white wine. Confirm head count by Friday.",
+          "created_at": "2026-05-27T08:20:00+00:00",
+          "updated_at": "2026-05-27T08:20:00+00:00"
+        },
+        {
+          "id": "d4e5f6a7b8c90002",
+          "node_type": "project",
+          "node_id": "book-club-host",
+          "author": "cue-vox",
+          "body": "Discussion questions for the novel — three so far, aim for five before Saturday.",
+          "created_at": "2026-05-27T14:11:00+00:00",
+          "updated_at": "2026-05-27T14:11:00+00:00"
+        }
+      ]
+    },
+    {
+      "tag": "closet-reset",
+      "name": "Closet Reset",
+      "completion": 95,
+      "muted": true,
+      "hex": "#51D6BE",
+      "heat_histogram": [],
+      "notes": [
+        {
+          "id": "e5f6a7b8c9d00001",
+          "node_type": "project",
+          "node_id": "closet-reset",
+          "author": "cue-vox",
+          "body": "Sitting at 95% — donation bag is at the door, last 5% is just dropping it off.",
+          "created_at": "2026-05-20T16:00:00+00:00",
+          "updated_at": "2026-05-20T16:00:00+00:00"
+        }
+      ]
+    },
+    {
+      "tag": "volunteer-cycle",
+      "name": "Volunteer Cycle",
+      "completion": 0,
+      "muted": true,
+      "hex": "#D6CB51",
+      "heat_histogram": [],
+      "notes": []
+    }
+  ],
+  "bands": {
+    "this_week": {
+      "label": "This Week",
+      "item_count": 3,
+      "weather_aggregate": {
+        "high": 75,
+        "low": 54,
+        "desc": "partly cloudy"
+      },
+      "items": [
+        {
+          "id": "horizon_book_club_saturday",
+          "title": "Book Club at our place",
+          "date": "2026-05-30",
+          "time": "18:00",
+          "source": "horizon",
+          "project": "Book Club Host",
+          "weather": { "high_f": 75, "low_f": 56, "desc": "partly cloudy" },
+          "bucket_label": "Saturday",
+          "days_out": 3
+        },
+        {
+          "id": "horizon_grocery_run",
+          "title": "Grocery run for book club menu",
+          "date": "2026-05-29",
+          "time": null,
+          "source": "horizon",
+          "project": "Book Club Host",
+          "weather": { "high_f": 74, "low_f": 55, "desc": "partly cloudy" },
+          "bucket_label": "Friday",
+          "days_out": 2
+        },
+        {
+          "id": "horizon_garden_trellis_pickup",
+          "title": "Pick up garden trellis kit",
+          "date": "2026-05-28",
+          "time": null,
+          "source": "horizon",
+          "project": "Garden Rebuild",
+          "weather": { "high_f": 73, "low_f": 55, "desc": "partly cloudy" },
+          "bucket_label": "tomorrow",
+          "days_out": 1
+        }
+      ]
+    },
+    "next_week": {
+      "label": "Next Week",
+      "item_count": 5,
+      "weather_aggregate": {
+        "high": 78,
+        "low": 58,
+        "desc": "clear"
+      },
+      "items": [
+        {
+          "id": "horizon_writing_workshop",
+          "title": "Writing workshop check-in",
+          "date": "2026-06-02",
+          "time": "19:00",
+          "source": "horizon",
+          "project": "Novella Draft",
+          "weather": { "high_f": 76, "low_f": 58, "desc": "clear" },
+          "bucket_label": "Tuesday",
+          "days_out": 6
+        },
+        {
+          "id": "horizon_yoga_intro_session",
+          "title": "Yoga intro session (free trial)",
+          "date": "2026-06-03",
+          "time": "07:30",
+          "source": "horizon",
+          "project": null,
+          "weather": { "high_f": 77, "low_f": 58, "desc": "clear" },
+          "bucket_label": "Wednesday",
+          "days_out": 7
+        },
+        {
+          "id": "horizon_garden_planting_day",
+          "title": "Garden planting day",
+          "date": "2026-06-06",
+          "time": null,
+          "source": "horizon",
+          "project": "Garden Rebuild",
+          "weather": { "high_f": 79, "low_f": 60, "desc": "clear" },
+          "bucket_label": "Saturday",
+          "days_out": 10
+        },
+        {
+          "id": "horizon_family_dinner_inlaws",
+          "title": "Family dinner at the in-laws",
+          "date": "2026-06-07",
+          "time": "17:00",
+          "source": "horizon",
+          "project": null,
+          "weather": { "high_f": 78, "low_f": 60, "desc": "clear" },
+          "bucket_label": "Sunday",
+          "days_out": 11
+        },
+        {
+          "id": "horizon_library_return",
+          "title": "Library books due",
+          "date": "2026-06-04",
+          "time": null,
+          "source": "horizon",
+          "project": null,
+          "weather": { "high_f": 78, "low_f": 59, "desc": "clear" },
+          "bucket_label": "Thursday",
+          "days_out": 8
+        }
+      ]
+    },
+    "near": {
+      "label": "Sooner",
+      "item_count": 7,
+      "weather_aggregate": {
+        "high": 82,
+        "low": 62,
+        "desc": "clear"
+      },
+      "items": [
+        {
+          "id": "horizon_novella_chapter_8_target",
+          "title": "Novella Chapter 8 target",
+          "date": "2026-06-12",
+          "time": null,
+          "source": "horizon",
+          "project": "Novella Draft",
+          "weather": { "high_f": 80, "low_f": 62, "desc": "clear" },
+          "bucket_label": "two weeks",
+          "days_out": 16
+        },
+        {
+          "id": "horizon_garden_first_harvest",
+          "title": "Garden first lettuce harvest expected",
+          "date": "2026-06-14",
+          "time": null,
+          "source": "horizon",
+          "project": "Garden Rebuild",
+          "weather": { "high_f": 81, "low_f": 63, "desc": "clear" },
+          "bucket_label": "two weeks",
+          "days_out": 18
+        },
+        {
+          "id": "horizon_dentist_appt",
+          "title": "Dentist cleaning",
+          "date": "2026-06-16",
+          "time": "10:30",
+          "source": "horizon",
+          "project": null,
+          "weather": { "high_f": 82, "low_f": 63, "desc": "clear" },
+          "bucket_label": "three weeks",
+          "days_out": 20
+        },
+        {
+          "id": "horizon_summer_solstice_dinner",
+          "title": "Summer solstice dinner with friends",
+          "date": "2026-06-21",
+          "time": "18:30",
+          "source": "horizon",
+          "project": null,
+          "weather": { "high_f": 83, "low_f": 64, "desc": "clear" },
+          "bucket_label": "three weeks",
+          "days_out": 25
+        },
+        {
+          "id": "horizon_writing_retreat_weekend",
+          "title": "Writing retreat weekend",
+          "date": "2026-06-26",
+          "time": null,
+          "source": "horizon",
+          "project": "Novella Draft",
+          "weather": { "high_f": 84, "low_f": 65, "desc": "clear" },
+          "bucket_label": "month out",
+          "days_out": 30
+        },
+        {
+          "id": "horizon_oil_change",
+          "title": "Car oil change due",
+          "date": "2026-06-24",
+          "time": null,
+          "source": "horizon",
+          "project": null,
+          "weather": null,
+          "bucket_label": "month out",
+          "days_out": 28
+        },
+        {
+          "id": "horizon_book_club_next_pick",
+          "title": "Pick next book club selection",
+          "date": "2026-06-15",
+          "time": null,
+          "source": "horizon",
+          "project": "Book Club Host",
+          "weather": { "high_f": 81, "low_f": 63, "desc": "clear" },
+          "bucket_label": "three weeks",
+          "days_out": 19
+        }
+      ]
+    },
+    "mid": {
+      "label": "Later",
+      "item_count": 10,
+      "weather_aggregate": null,
+      "items": [
+        {
+          "id": "horizon_july_4_picnic",
+          "title": "Fourth of July neighborhood picnic",
+          "date": "2026-07-04",
+          "time": null,
+          "source": "horizon",
+          "project": null,
+          "weather": null,
+          "bucket_label": "next month",
+          "days_out": 38
+        },
+        {
+          "id": "horizon_garden_tomato_check",
+          "title": "Tomato support cage check",
+          "date": "2026-07-10",
+          "time": null,
+          "source": "horizon",
+          "project": "Garden Rebuild",
+          "weather": null,
+          "bucket_label": "July",
+          "days_out": 44
+        },
+        {
+          "id": "horizon_summer_reading_kickoff",
+          "title": "Summer reading list kickoff",
+          "date": "2026-07-12",
+          "time": null,
+          "source": "horizon",
+          "project": "Book Club Host",
+          "weather": null,
+          "bucket_label": "July",
+          "days_out": 46
+        },
+        {
+          "id": "horizon_novella_first_pass_done",
+          "title": "Novella first-pass draft target",
+          "date": "2026-07-20",
+          "time": null,
+          "source": "horizon",
+          "project": "Novella Draft",
+          "weather": null,
+          "bucket_label": "July",
+          "days_out": 54
+        },
+        {
+          "id": "horizon_dentist_followup",
+          "title": "Dentist follow-up if needed",
+          "date": "2026-07-25",
+          "time": null,
+          "source": "horizon",
+          "project": null,
+          "weather": null,
+          "bucket_label": "late July",
+          "days_out": 59
+        },
+        {
+          "id": "horizon_yoga_six_week_review",
+          "title": "Yoga six-week practice review",
+          "date": "2026-07-15",
+          "time": null,
+          "source": "horizon",
+          "project": null,
+          "weather": null,
+          "bucket_label": "July",
+          "days_out": 49
+        },
+        {
+          "id": "horizon_summer_road_trip_window",
+          "title": "Summer road trip planning window opens",
+          "date": "2026-07-18",
+          "time": null,
+          "source": "horizon",
+          "project": null,
+          "weather": null,
+          "bucket_label": "July",
+          "days_out": 52
+        },
+        {
+          "id": "horizon_book_club_summer_potluck",
+          "title": "Book club summer potluck",
+          "date": "2026-07-30",
+          "time": "17:30",
+          "source": "horizon",
+          "project": "Book Club Host",
+          "weather": null,
+          "bucket_label": "end of July",
+          "days_out": 64
+        },
+        {
+          "id": "horizon_garden_late_season_planning",
+          "title": "Late-season garden planning",
+          "date": "2026-08-02",
+          "time": null,
+          "source": "horizon",
+          "project": "Garden Rebuild",
+          "weather": null,
+          "bucket_label": "August",
+          "days_out": 67
+        },
+        {
+          "id": "horizon_writing_critique_swap",
+          "title": "Critique swap with workshop partner",
+          "date": "2026-08-08",
+          "time": null,
+          "source": "horizon",
+          "project": "Novella Draft",
+          "weather": null,
+          "bucket_label": "August",
+          "days_out": 73
+        }
+      ]
+    }
+  },
+  "dateless": [],
+  "routines": [
+    {
+      "id": "r1yoga12345678",
+      "name": "Yoga",
+      "today_state": "committed",
+      "done_count": 2,
+      "committed_count": 1,
+      "potential_count": 1,
+      "days": [
+        { "iso": "2026-05-25", "weekday": "Mon", "is_today": false, "state": "done" },
+        { "iso": "2026-05-26", "weekday": "Tue", "is_today": false, "state": null },
+        { "iso": "2026-05-27", "weekday": "Wed", "is_today": true,  "state": "committed" },
+        { "iso": "2026-05-28", "weekday": "Thu", "is_today": false, "state": "done" },
+        { "iso": "2026-05-29", "weekday": "Fri", "is_today": false, "state": null },
+        { "iso": "2026-05-30", "weekday": "Sat", "is_today": false, "state": "potential" },
+        { "iso": "2026-05-31", "weekday": "Sun", "is_today": false, "state": null }
+      ],
+      "notes": [
+        {
+          "id": "f7a8b9c0d1e20001",
+          "node_type": "routine",
+          "node_id": "r1yoga12345678",
+          "author": "cue-vox",
+          "body": "Two sessions logged this week — momentum holding. Wednesday committed, Friday open.",
+          "created_at": "2026-05-26T20:00:00+00:00",
+          "updated_at": "2026-05-26T20:00:00+00:00"
+        }
+      ]
+    },
+    {
+      "id": "r2walk12345678",
+      "name": "Morning Walk",
+      "today_state": "done",
+      "done_count": 3,
+      "committed_count": 0,
+      "potential_count": 2,
+      "days": [
+        { "iso": "2026-05-25", "weekday": "Mon", "is_today": false, "state": "done" },
+        { "iso": "2026-05-26", "weekday": "Tue", "is_today": false, "state": "done" },
+        { "iso": "2026-05-27", "weekday": "Wed", "is_today": true,  "state": "done" },
+        { "iso": "2026-05-28", "weekday": "Thu", "is_today": false, "state": "potential" },
+        { "iso": "2026-05-29", "weekday": "Fri", "is_today": false, "state": null },
+        { "iso": "2026-05-30", "weekday": "Sat", "is_today": false, "state": "potential" },
+        { "iso": "2026-05-31", "weekday": "Sun", "is_today": false, "state": null }
+      ],
+      "notes": []
+    },
+    {
+      "id": "r3dinner1234567",
+      "name": "Family Dinner",
+      "today_state": "committed",
+      "done_count": 2,
+      "committed_count": 2,
+      "potential_count": 0,
+      "days": [
+        { "iso": "2026-05-25", "weekday": "Mon", "is_today": false, "state": "done" },
+        { "iso": "2026-05-26", "weekday": "Tue", "is_today": false, "state": null },
+        { "iso": "2026-05-27", "weekday": "Wed", "is_today": true,  "state": "committed" },
+        { "iso": "2026-05-28", "weekday": "Thu", "is_today": false, "state": null },
+        { "iso": "2026-05-29", "weekday": "Fri", "is_today": false, "state": "committed" },
+        { "iso": "2026-05-30", "weekday": "Sat", "is_today": false, "state": null },
+        { "iso": "2026-05-31", "weekday": "Sun", "is_today": false, "state": "done" }
+      ],
+      "notes": [
+        {
+          "id": "f7a8b9c0d1e20003",
+          "node_type": "routine",
+          "node_id": "r3dinner1234567",
+          "author": "user",
+          "body": "Wednesday is pasta night — kid's request.",
+          "created_at": "2026-05-27T09:00:00+00:00",
+          "updated_at": "2026-05-27T09:00:00+00:00"
+        }
+      ]
+    }
+  ],
+  "muted_routines": [
+    { "id": "r4runner1234567", "name": "Evening Run" },
+    { "id": "r5jrnl12345678",  "name": "Journal" }
+  ],
+  "sections": {
+    "routines":        { "hash": "0000000000000000", "summary": "3 routine(s)" },
+    "projects/active": { "hash": "0000000000000000", "summary": "4 active project(s)" },
+    "projects/muted":  { "hash": "0000000000000000", "summary": "2 muted project(s)" },
+    "bands":           { "hash": "0000000000000000", "summary": "4 band(s)" },
+    "horizon":         { "hash": "0000000000000000", "summary": "8 horizon item(s)" },
+    "notes-per-node":  {
+      "hash": "0000000000000000",
+      "summary": "8 node(s) with notes",
+      "per_node": {
+        "project:deep-work":      "0000000000000000",
+        "project:garden-rebuild": "0000000000000000",
+        "project:novella-draft":  "0000000000000000",
+        "project:book-club-host": "0000000000000000",
+        "project:closet-reset":   "0000000000000000",
+        "routine:r1yoga12345678": "0000000000000000",
+        "routine:r3dinner1234567":"0000000000000000"
+      }
+    }
+  },
+  "sections_root": "0000000000000000",
+  "horizon": [
+    { "title": "Summer reading list kickoff", "date": "2026-07-12" },
+    { "title": "Novella first-pass draft target", "date": "2026-07-20" },
+    { "title": "Book club summer potluck", "date": "2026-07-30" },
+    { "title": "Late-season garden planning", "date": "2026-08-02" },
+    { "title": "Critique swap with workshop partner", "date": "2026-08-08" },
+    { "title": "Garden fall transition", "date": "2026-09-05" },
+    { "title": "Novella second-pass target", "date": "2026-10-15" },
+    { "title": "Holiday book club selection meeting", "date": "2026-12-04" },
+    { "title": "Spring garden planning", "date": "2027-02-01" },
+    { "title": "Annual writing retreat", "date": "2027-03-12" }
+  ]
+}
