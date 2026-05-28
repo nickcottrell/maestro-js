@@ -410,7 +410,7 @@ async function handleSend() {
 }
 
 function wireDrawer() {
-  const dom = findDOM();
+  let dom = findDOM();
   if (!dom.drawer || !dom.sendBtn || !dom.input || !dom.conversation) {
     log.warn("drawer DOM missing — exiting gracefully", {
       drawer: !!dom.drawer, sendBtn: !!dom.sendBtn,
@@ -419,6 +419,20 @@ function wireDrawer() {
     return false;
   }
   log.info("wireDrawer ok · drawer + send + input + conversation found");
+
+  // The lifted app.js binds its own click + keypress handlers on these
+  // elements. We clone the nodes (which discards every prior listener) so
+  // drawer-chat is the only thing that fires on send. Without this, app.js
+  // runs its sendTextMessage → addMessage path in parallel, producing a
+  // duplicate user bubble and a socket.emit that goes nowhere.
+  const newSend = dom.sendBtn.cloneNode(true);
+  dom.sendBtn.parentNode.replaceChild(newSend, dom.sendBtn);
+  const newInput = dom.input.cloneNode(true);
+  dom.input.parentNode.replaceChild(newInput, dom.input);
+
+  // Refresh the DOM cache so handleSend reads the new nodes.
+  dom = findDOM();
+  log.info("send button + textarea cloned · app.js handlers detached");
 
   dom.sendBtn.addEventListener("click", (e) => {
     e.preventDefault();
