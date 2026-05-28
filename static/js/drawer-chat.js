@@ -26,8 +26,13 @@ import {
   rememberedVariant,
 } from "./webllm-loader.js";
 
+import { make as makeLog } from "./log.js";
+const log = makeLog("drawer");
+
 const FALLBACK_PATH = "./data/scripted-fallback.json";
 const SUBSTRATE_PATH = "./data/substrate.json";
+
+log.boot("module loaded · awaiting DOMContentLoaded");
 const ONBOARDING_DELAY_MS = 350;
 
 let fallback = null;       // parsed scripted-fallback.json
@@ -278,6 +283,7 @@ function fireFieldRoundTrip(name) {
     metadata: { source: "drawer onboarding" },
   });
   pushBuffer(tok.token_id);
+  log.beat("field round-trip · name=\"" + name + "\" hex=" + hex + " · dispatching cue:field-round-trip");
   document.dispatchEvent(
     new CustomEvent("cue:field-round-trip", {
       detail: { name: name, hex: hex },
@@ -332,6 +338,7 @@ function writePirateSlider(value) {
     base_temp: 80,
     half_life_hours: 0.05,
   });
+  log.info("slider:pirate · value=" + v + " · semantic=" + semantic + " · hex=" + hex);
 }
 
 // ---------- send pipeline ----------
@@ -382,6 +389,10 @@ async function handleSend() {
   if (!text) return;
   dom.input.value = "";
 
+  const mode = modelHandle && !modelHandle.scriptedOnly ? "live" : "scripted";
+  log.group("user message · " + text.length + " chars · mode=" + mode);
+  log.info("text: " + (text.length > 80 ? text.slice(0, 77) + "…" : text));
+
   appendCard("user", text);
 
   // Heat the slider read so the next reply reflects current intensity.
@@ -390,17 +401,24 @@ async function handleSend() {
   let reply = await generateReply(text);
   const intensity = pirateIntensity();
   if (intensity > 0) {
+    log.info("pirate modulation · intensity=" + intensity.toFixed(2));
     reply = applyPirateModulation(reply, intensity);
   }
   appendCard("assistant", reply);
+  log.info("reply rendered · " + reply.length + " chars");
+  log.groupEnd();
 }
 
 function wireDrawer() {
   const dom = findDOM();
   if (!dom.drawer || !dom.sendBtn || !dom.input || !dom.conversation) {
-    console.info("[drawer-chat] drawer DOM missing — exiting gracefully");
+    log.warn("drawer DOM missing — exiting gracefully", {
+      drawer: !!dom.drawer, sendBtn: !!dom.sendBtn,
+      input: !!dom.input, conversation: !!dom.conversation,
+    });
     return false;
   }
+  log.info("wireDrawer ok · drawer + send + input + conversation found");
 
   dom.sendBtn.addEventListener("click", (e) => {
     e.preventDefault();
@@ -467,12 +485,19 @@ function mountPicker() {
 // ---------- main ----------
 
 async function main() {
+  log.boot("main() starting");
   fallback = await loadJSON(FALLBACK_PATH);
   substrate = await loadJSON(SUBSTRATE_PATH);
+  log.info("fixtures loaded · scripted-fallback + substrate ("
+    + (substrate ? (substrate.projects ? substrate.projects.length : 0) : "?")
+    + " projects, "
+    + (substrate ? (substrate.routines ? substrate.routines.length : 0) : "?")
+    + " routines)");
 
   if (!wireDrawer()) return; // shell not lifted yet; we're done
 
   wireSlider();
+  log.info("slider listener attached · data-cue-slider + cue:slider-input event");
 
   // Mount a dedicated model-status line. We can't use #drawerStatusText —
   // the lifted app.js owns that for its idle counter and overwrites it
@@ -499,10 +524,12 @@ async function main() {
   })
     .then((handle) => {
       modelHandle = handle;
-      setStatus(handle && handle.scriptedOnly ? "scripted mode" : "ready");
+      const ready = handle && handle.scriptedOnly ? "scripted mode" : "ready";
+      setStatus(ready);
+      log.beat("model handle bound · " + ready);
     })
     .catch((e) => {
-      console.warn("[drawer-chat] initial model load threw", e);
+      log.error("initial model load threw", e);
       modelHandle = { scriptedOnly: true, generate: async () => "" };
       setStatus("scripted mode");
     });

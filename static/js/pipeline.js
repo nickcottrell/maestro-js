@@ -29,6 +29,27 @@
         substrate: null
     };
 
+    // Branded logger (lazy-bound — pipeline.js is a classic deferred script;
+    // log.js installs window.SpectraLog as a module).
+    var _log = null;
+    function log() {
+        if (_log) return _log;
+        if (typeof window !== 'undefined' && window.SpectraLog) {
+            _log = window.SpectraLog.make('pipeline');
+        } else {
+            _log = {
+                boot: function (m) { console.log('[pipeline] ▶', m); },
+                info: function (m, x) { console.log('[pipeline] ·', m, x !== undefined ? x : ''); },
+                beat: function (m, x) { console.log('[pipeline] ◆', m, x !== undefined ? x : ''); },
+                warn: function (m, x) { console.warn('[pipeline] ⚠', m, x !== undefined ? x : ''); },
+                error: function (m, x) { console.error('[pipeline] ✕', m, x !== undefined ? x : ''); },
+                group: function (m) { console.group('[pipeline] ▼', m); },
+                groupEnd: function () { console.groupEnd(); },
+            };
+        }
+        return _log;
+    }
+
     // ---- Substrate load -----------------------------------------------------
 
     function loadSubstrate() {
@@ -853,9 +874,11 @@
                     if (!track) return;
                     // Monotonic floor: live server clamps backward drag.
                     if (percent < track.completion) {
+                        log().info('slider clamped · ' + tag + ' · backward drag blocked (was ' + track.completion + '%, attempted ' + percent + '%)');
                         slider.value = track.completion;
                         return;
                     }
+                    log().info('slider · ' + tag + ' · ' + track.completion + '% → ' + percent + '%');
                     track.completion = percent;
                     // Refresh the semantic-only annotation so backstage shows the new value.
                     var li = slider.closest('.pipeline-track');
@@ -1196,7 +1219,7 @@
         btn.addEventListener('click', function () {
             if (btn.disabled) return;
             btn.disabled = true;
-            console.log('[spectra-demo] snapshot push (demo no-op)');
+            log().info('snapshot push · demo no-op');
             setTimeout(function () { btn.disabled = false; }, 800);
         });
     }
@@ -1377,6 +1400,7 @@
             var name = detail.name || '';
             var hex = detail.hex || '#268FD8';
             if (!name) return;
+            log().beat('field round-trip received · "' + name + '" · ' + hex);
             addProjectFromName(name, hex);
         });
     }
@@ -1384,6 +1408,7 @@
     // ---- Boot ---------------------------------------------------------------
 
     document.addEventListener('DOMContentLoaded', function () {
+        log().boot('pipeline.js loaded · wiring listeners');
         // One-time wires that don't depend on rendered substrate content.
         wireOnstageMode();
         wireStarToggles();
@@ -1395,11 +1420,19 @@
         wireCreateTrackForm();
         wireCreateRoutineForm();
         wireFieldRoundTrip();
+        log().info('listeners wired · awaiting substrate load');
 
         loadSubstrate()
-            .then(function () { renderAll(); })
+            .then(function (data) {
+                var p = (data && data.projects) ? data.projects.length : 0;
+                var r = (data && data.routines) ? data.routines.length : 0;
+                var bands = (data && data.bands) ? Object.keys(data.bands).length : 0;
+                log().beat('substrate hydrated · ' + p + ' projects · ' + r + ' routines · ' + bands + ' bands');
+                renderAll();
+                log().info('initial render complete');
+            })
             .catch(function (err) {
-                console.error('[spectra-demo] substrate load failed:', err);
+                log().error('substrate load failed', err);
                 var main = document.querySelector('.pipeline-layout__main');
                 if (main) {
                     var msg = document.createElement('p');

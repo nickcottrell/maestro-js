@@ -72,6 +72,31 @@
   'use strict';
 
   // -----------------------------------------------------------------
+  // Branded logger (resolves at first use; SpectraLog is installed by
+  // log.js which is a module — and modules execute deferred. This stub
+  // is a classic script and may run before log.js evaluates, so we lazy-bind.)
+  // -----------------------------------------------------------------
+  var _log = null;
+  function log() {
+    if (_log) return _log;
+    if (typeof window !== 'undefined' && window.SpectraLog) {
+      _log = window.SpectraLog.make('substrate-stub');
+    } else {
+      // Fallback shim until SpectraLog is available.
+      _log = {
+        boot: function(m) { console.log('[substrate-stub] ▶', m); },
+        info: function(m, x) { console.log('[substrate-stub] ·', m, x !== undefined ? x : ''); },
+        beat: function(m, x) { console.log('[substrate-stub] ◆', m, x !== undefined ? x : ''); },
+        warn: function(m, x) { console.warn('[substrate-stub] ⚠', m, x !== undefined ? x : ''); },
+        error: function(m, x) { console.error('[substrate-stub] ✕', m, x !== undefined ? x : ''); },
+        group: function(m) { console.group('[substrate-stub] ▼', m); },
+        groupEnd: function() { console.groupEnd(); },
+      };
+    }
+    return _log;
+  }
+
+  // -----------------------------------------------------------------
   // Substrate cache (data/substrate.json + data/cuesheets.json)
   // -----------------------------------------------------------------
   var substrateCache = null;
@@ -80,6 +105,7 @@
   var readyCallbacks = [];
 
   function loadSubstrate() {
+    log().boot('loading substrate + cuesheets');
     var s = fetch('data/substrate.json').then(function(r) {
       return r.ok ? r.json() : {};
     }).catch(function() { return {}; });
@@ -90,6 +116,10 @@
       substrateCache = results[0] || {};
       cuesheetsCache = results[1] || { cuesheets: [] };
       substrateReady = true;
+      var p = substrateCache.projects ? substrateCache.projects.length : 0;
+      var r = substrateCache.routines ? substrateCache.routines.length : 0;
+      var cs = (cuesheetsCache.cuesheets || []).length;
+      log().beat('substrate ready · ' + p + ' projects · ' + r + ' routines · ' + cs + ' cue-sheets');
       readyCallbacks.forEach(function(cb) { try { cb(); } catch (e) {} });
       readyCallbacks = [];
     });
@@ -296,7 +326,7 @@
           if (window._spectraOnTextMessage) {
             try { window._spectraOnTextMessage(data); } catch (e) { console.error(e); }
           } else {
-            console.log('[stub] text_message (no chat wired yet):', data);
+            log().info('text_message handed off to drawer-chat (or dropped if drawer-chat absent)', data);
           }
           break;
 
@@ -318,9 +348,7 @@
           break;
 
         default:
-          if (typeof console !== 'undefined' && console.debug) {
-            console.debug('[stub] unhandled socket emit:', event, data);
-          }
+          log().warn('unhandled socket emit · ' + event, data);
       }
 
       if (typeof cb === 'function') {
@@ -409,7 +437,7 @@
     }
 
     // Unknown /api/ path -- log and return 404-ish JSON so callers don't blow up.
-    console.warn('[stub] unhandled fetch:', path);
+    log().warn('unhandled fetch · ' + path);
     return Promise.resolve(jsonResponse({ ok: false, demo: 'unstubbed route' }, 404));
   }
 

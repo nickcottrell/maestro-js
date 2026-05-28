@@ -11,8 +11,13 @@
 // surface a .scriptedOnly = true sentinel object. The drawer-chat layer
 // then falls through to scripted fallback for every reply.
 
+import { make as makeLog } from "./log.js";
+const log = makeLog("webllm");
+
 const STORAGE_KEY = "spectra-demo:model-variant";
 const WEBLLM_ESM = "https://esm.run/@mlc-ai/web-llm";
+
+log.boot("loader ready · WebGPU " + (typeof navigator !== "undefined" && navigator.gpu ? "available" : "UNAVAILABLE — will fall back to scripted mode"));
 
 const VARIANTS = {
   "qwen-0.5b": {
@@ -79,18 +84,20 @@ function liveHandle(engine, variant) {
     variant: variant,
     generate: async (prompt) => {
       if (!engine) throw new Error("[webllm-loader] engine not loaded");
-      // Use the chat completion API.
+      const gStart = Date.now();
+      log.info("generate · prompt " + prompt.length + " chars · " + variant);
       try {
         const reply = await engine.chat.completions.create({
           messages: [{ role: "user", content: prompt }],
           stream: false,
         });
-        if (reply && reply.choices && reply.choices[0]) {
-          return reply.choices[0].message.content || "";
-        }
-        return "";
+        const text = reply && reply.choices && reply.choices[0]
+          ? (reply.choices[0].message.content || "")
+          : "";
+        log.info("generate ok · " + text.length + " chars · " + (Date.now() - gStart) + "ms");
+        return text;
       } catch (e) {
-        console.warn("[webllm-loader] generate failed", e);
+        log.error("generate failed", e);
         throw e;
       }
     },
@@ -106,16 +113,20 @@ export async function loadModel(variant, onProgress) {
 
   if (!webgpuAvailable()) {
     setStatus("scripted mode — webgpu unavailable");
+    log.warn("WebGPU unavailable in this browser — staying scripted");
     return scriptedOnlyHandle("no webgpu");
   }
 
+  log.beat("loadModel · " + v.label);
   setStatus("loading " + v.label + "…");
 
   let mod;
+  const importStart = Date.now();
   try {
     mod = await importWebLLM();
+    log.info("imported WebLLM ESM in " + (Date.now() - importStart) + "ms · exports: " + Object.keys(mod).filter(k => /Engine|MLC/.test(k)).join(", "));
   } catch (e) {
-    console.warn("[webllm-loader] failed to import WebLLM ESM", e);
+    log.error("failed to import WebLLM ESM", e);
     setStatus("scripted mode — could not load WebLLM");
     return scriptedOnlyHandle("import failed");
   }
@@ -124,17 +135,29 @@ export async function loadModel(variant, onProgress) {
   await unloadModel();
 
   try {
+    let lastPctLogged = -10;
     const initProgressCallback = (report) => {
       const text = (report && (report.text || report.progress)) || "loading…";
       setStatus(text);
       if (typeof onProgress === "function") onProgress(report);
+      // Throttle progress logs to every ~10% so the console stays readable.
+      if (report && typeof report.progress === "number") {
+        const pct = Math.round(report.progress * 100);
+        if (pct >= lastPctLogged + 10) {
+          lastPctLogged = pct;
+          log.info("progress " + pct + "% · " + (report.text || ""));
+        }
+      }
     };
-    let engine;
+    const loadStart = Date.now();
+    let engine, apiUsed;
     if (typeof mod.CreateMLCEngine === "function") {
-      // Modern API (factory).
+      apiUsed = "CreateMLCEngine (modern)";
+      log.info("using modern factory API · model " + v.id);
       engine = await mod.CreateMLCEngine(v.id, { initProgressCallback });
     } else if (typeof mod.MLCEngine === "function") {
-      // Legacy API (constructor + setInitProgressCallback + reload).
+      apiUsed = "new MLCEngine + reload (legacy)";
+      log.info("using legacy constructor API · model " + v.id);
       engine = new mod.MLCEngine();
       if (typeof engine.setInitProgressCallback === "function") {
         engine.setInitProgressCallback(initProgressCallback);
@@ -147,9 +170,10 @@ export async function loadModel(variant, onProgress) {
     activeVariant = key;
     rememberVariant(key);
     setStatus("ready — " + v.label);
+    log.beat("ready · " + v.label + " · loaded in " + ((Date.now() - loadStart) / 1000).toFixed(1) + "s via " + apiUsed);
     return liveHandle(engine, key);
   } catch (e) {
-    console.warn("[webllm-loader] load failed for", v.id, e);
+    log.error("load failed for " + v.id, e);
     setStatus("scripted mode — model load failed (" + (e && e.message ? e.message : "unknown") + ")");
     return scriptedOnlyHandle("load failed: " + (e && e.message ? e.message : ""));
   }

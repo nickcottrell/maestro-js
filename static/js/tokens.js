@@ -23,10 +23,15 @@
 //   compactBufferIfFull()
 //   bufferState()
 
+import { make as makeLog } from "./log.js";
+const log = makeLog("tokens");
+
 const TOKENS_KEY = "spectra-demo:tokens";
 const BUFFER_KEY = "spectra-demo:context-buffer";
 const BUFFER_CAPACITY = 40;
 const HEAT_ZONE_STUB = "/spectra-demo";
+
+log.boot("scale-model port loaded · sessionStorage · capacity " + BUFFER_CAPACITY);
 
 const THERMAL_BINS = {
   hot: 66,
@@ -177,6 +182,7 @@ export function createToken({
 
   map[token_id] = token;
   saveMap(map);
+  log.info("createToken", { token_id, label, base_temp, half_life_hours, visibility, tags: token.tags });
   return hydrate(token);
 }
 
@@ -228,6 +234,7 @@ export function heatToken(token_id, reason = "explicit_reference") {
   raw.created_at = new Date(newCreatedMs).toISOString();
   map[token_id] = raw;
   saveMap(map);
+  log.info("heatToken", { token_id, reason, current: current.toFixed(1), target: target.toFixed(1) });
   return hydrate(raw);
 }
 
@@ -238,6 +245,7 @@ export function expireToken(token_id) {
   raw.status = "expired";
   map[token_id] = raw;
   saveMap(map);
+  log.info("expireToken", { token_id });
   return raw.status;
 }
 
@@ -309,6 +317,7 @@ export function compactBufferIfFull() {
   newBuf.push(summaryToken.token_id);
   saveBuffer(newBuf);
 
+  log.beat("buffer compaction · " + victims.length + " cool tokens → " + summaryToken.token_id);
   return summaryToken;
 }
 
