@@ -473,15 +473,29 @@ async function main() {
   if (!wireDrawer()) return; // shell not lifted yet; we're done
 
   wireSlider();
-  mountPicker();
 
-  // Kick off model load in the background — UI is usable in scripted mode
-  // immediately so we never block the greeting on the download.
-  loadModel(rememberedVariant())
-    .then((handle) => { modelHandle = handle; })
+  // Autoload the default model in the background, surfacing progress in
+  // the drawer status text. UI is usable in scripted mode immediately so
+  // we never block the greeting on the download.
+  const statusEl = document.getElementById("drawerStatusText");
+  const setStatus = (label) => { if (statusEl) statusEl.textContent = label; };
+  setStatus("loading model…");
+
+  loadModel(rememberedVariant(), (p) => {
+    if (p && typeof p.progress === "number") {
+      setStatus("loading model… " + Math.round(p.progress * 100) + "%");
+    } else if (p && p.text) {
+      setStatus(p.text);
+    }
+  })
+    .then((handle) => {
+      modelHandle = handle;
+      setStatus(handle && handle.scriptedOnly ? "scripted mode" : "ready");
+    })
     .catch((e) => {
       console.warn("[drawer-chat] initial model load threw", e);
       modelHandle = { scriptedOnly: true, generate: async () => "" };
+      setStatus("scripted mode");
     });
 
   // Greeting + onboarding fires immediately so the demo opens with motion.
