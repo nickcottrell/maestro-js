@@ -1,0 +1,13 @@
+{
+  "_comment": "Synthetic substrate. Ninja C fills this in. Schema lives in CONTRACTS.md §1.",
+  "today": { "iso": "", "label": "", "weather": null },
+  "ambient_line": "",
+  "today_notes": [],
+  "active_tracks": [],
+  "muted_tracks": [],
+  "routines": [],
+  "muted_routines": [],
+  "bands": { "this_week": [], "next_week": [], "sooner": [], "later": [] },
+  "moved_lines": [],
+  "horizon": []
+}

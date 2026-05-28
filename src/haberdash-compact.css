@@ -1,0 +1,10 @@
+/* haberdash-compact.css — minified Haberdash port for the demo surface.
+ * OWNER: Ninja A.
+ *
+ * STUB — Ninja A implements:
+ * - port the subset of Haberdash tokens needed for: surface bg, card, button, slider,
+ *   list-card, badge, ambient/text-tertiary/text-primary scales.
+ * - reset + base type rules
+ * - VRGB-derived color tokens (locked to whatever cue-vox Spectra theme is current)
+ * - text-wrap: pretty default per the global pinned preference
+ */

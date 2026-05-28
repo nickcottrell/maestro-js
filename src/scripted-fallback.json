@@ -1,0 +1,6 @@
+{
+  "_comment": "Scripted-mode corpus. Ninja B authors. Should cover the canonical demo path end-to-end (greeting → field round-trip → pirate slider → push to pipeline → 'what's hot?').",
+  "greeting": "",
+  "responses": {},
+  "pretending_prefix": ""
+}

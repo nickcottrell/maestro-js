@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>spectra — chassis demo</title>
+  <link rel="stylesheet" href="src/haberdash-compact.css">
+  <link rel="stylesheet" href="src/chassis.css">
+</head>
+<body>
+  <div class="chassis-layout">
+
+    <!-- ============== PIPELINE SURFACE (Ninja C populates) ============== -->
+    <main data-cue-surface="pipeline" class="surface surface--pipeline">
+
+      <section data-cue-region="today" class="card card--today">
+        <h1 data-cue-slot="today-label">—</h1>
+        <p data-cue-slot="ambient" class="ambient">—</p>
+        <aside data-cue-slot="weather" class="weather">—</aside>
+        <ul data-cue-slot="moved" class="moved-list"></ul>
+        <div data-cue-notes data-node-type="date" data-node-id="">
+          <ul data-notes-list></ul>
+        </div>
+      </section>
+
+      <section data-cue-region="tracks" class="card card--tracks">
+        <h2>Projects</h2>
+        <ul data-cue-slot="tracks-list" class="tracks-list"></ul>
+      </section>
+
+      <section data-cue-region="routines" class="card card--routines">
+        <h2>Routines</h2>
+        <ul data-cue-slot="routines-list" class="routines-list"></ul>
+      </section>
+
+      <section data-cue-region="bands" class="card card--bands">
+        <h2>Bands</h2>
+        <div data-cue-slot="band" data-band="this-week"></div>
+        <div data-cue-slot="band" data-band="next-week"></div>
+        <div data-cue-slot="band" data-band="sooner"></div>
+        <div data-cue-slot="band" data-band="later"></div>
+      </section>
+
+      <section data-cue-region="horizon" class="card card--horizon">
+        <h2>Horizon</h2>
+        <ul data-cue-slot="horizon-list"></ul>
+      </section>
+
+    </main>
+
+    <!-- ============== CHAT SURFACE (Ninja B populates) ============== -->
+    <aside data-cue-surface="chat" class="surface surface--chat">
+
+      <section data-cue-region="messages" class="chat-messages">
+        <ul data-cue-slot="message-list"></ul>
+      </section>
+
+      <section data-cue-region="input" class="chat-input">
+        <div data-cue-slot="slider-pirate" class="slider-block">
+          <label>Talk like a pirate</label>
+          <input type="range" data-cue-slider="pirate" min="0" max="100" value="0">
+        </div>
+        <form data-cue-slot="text-input" class="text-input">
+          <input type="text" name="message" placeholder="ask the chassis…" required>
+          <button type="submit">send</button>
+        </form>
+      </section>
+
+      <section data-cue-region="status" class="chat-status">
+        <span data-cue-slot="presence-dot" class="presence-dot" aria-hidden="true"></span>
+        <span data-cue-slot="model-state" class="model-state">—</span>
+      </section>
+
+    </aside>
+
+  </div>
+
+  <!-- module load order: tokens → pipeline + chat in parallel -->
+  <script type="module" src="src/tokens.js"></script>
+  <script type="module" src="src/pipeline.js"></script>
+  <script type="module" src="src/chat.js"></script>
+  <script type="module" src="src/presence.js"></script>
+</body>
+</html>

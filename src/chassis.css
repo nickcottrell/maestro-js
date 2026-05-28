@@ -1,0 +1,13 @@
+/* chassis.css — surface layout + chrome.
+ * OWNER: Ninja A. Consumes Haberdash tokens from haberdash-compact.css.
+ *
+ * STUB — Ninja A implements:
+ * - .chassis-layout: two-pane grid (pipeline main, chat aside)
+ * - .surface--pipeline, .surface--chat scoping
+ * - .card stack matching cue-vox dashboard structure (compact)
+ * - .presence-dot with pulse keyframes
+ * - .slider-block, .text-input form styling
+ * - responsive collapse at narrow viewports
+ */
+
+.chassis-layout { display: grid; grid-template-columns: 1fr 360px; gap: 1rem; padding: 1rem; }
