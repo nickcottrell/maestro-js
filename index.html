@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="spectra-demo — the cue-vox chassis at compact scale. Static, local-only, synthetic substrate.">
+  <meta name="color-scheme" content="light dark">
   <title>spectra — chassis demo</title>
   <link rel="stylesheet" href="src/haberdash-compact.css">
   <link rel="stylesheet" href="src/chassis.css">
@@ -11,71 +13,73 @@
   <div class="chassis-layout">
 
     <!-- ============== PIPELINE SURFACE (Ninja C populates) ============== -->
-    <main data-cue-surface="pipeline" class="surface surface--pipeline">
+    <main data-cue-surface="pipeline" class="surface surface--pipeline" aria-label="Pipeline">
 
-      <section data-cue-region="today" class="card card--today">
-        <h1 data-cue-slot="today-label">—</h1>
-        <p data-cue-slot="ambient" class="ambient">—</p>
-        <aside data-cue-slot="weather" class="weather">—</aside>
-        <ul data-cue-slot="moved" class="moved-list"></ul>
+      <section data-cue-region="today" class="card card--today" aria-labelledby="today-label">
+        <header class="card--today__header">
+          <h1 id="today-label" data-cue-slot="today-label">&mdash;</h1>
+          <aside data-cue-slot="weather" class="weather" aria-label="Weather">&mdash;</aside>
+        </header>
+        <p data-cue-slot="ambient" class="ambient">&mdash;</p>
+        <ul data-cue-slot="moved" class="moved-list" aria-label="Moved lines"></ul>
         <div data-cue-notes data-node-type="date" data-node-id="">
-          <ul data-notes-list></ul>
+          <ul data-notes-list class="notes-list"></ul>
         </div>
       </section>
 
-      <section data-cue-region="tracks" class="card card--tracks">
-        <h2>Projects</h2>
+      <section data-cue-region="tracks" class="card card--tracks" aria-labelledby="tracks-heading">
+        <h2 id="tracks-heading">Projects</h2>
         <ul data-cue-slot="tracks-list" class="tracks-list"></ul>
       </section>
 
-      <section data-cue-region="routines" class="card card--routines">
-        <h2>Routines</h2>
+      <section data-cue-region="routines" class="card card--routines" aria-labelledby="routines-heading">
+        <h2 id="routines-heading">Routines</h2>
         <ul data-cue-slot="routines-list" class="routines-list"></ul>
       </section>
 
-      <section data-cue-region="bands" class="card card--bands">
-        <h2>Bands</h2>
-        <div data-cue-slot="band" data-band="this-week"></div>
-        <div data-cue-slot="band" data-band="next-week"></div>
-        <div data-cue-slot="band" data-band="sooner"></div>
-        <div data-cue-slot="band" data-band="later"></div>
+      <section data-cue-region="bands" class="card card--bands" aria-labelledby="bands-heading">
+        <h2 id="bands-heading">Bands</h2>
+        <div data-cue-slot="band" data-band="this-week" aria-label="This week"></div>
+        <div data-cue-slot="band" data-band="next-week" aria-label="Next week"></div>
+        <div data-cue-slot="band" data-band="sooner"    aria-label="Sooner"></div>
+        <div data-cue-slot="band" data-band="later"     aria-label="Later"></div>
       </section>
 
-      <section data-cue-region="horizon" class="card card--horizon">
-        <h2>Horizon</h2>
+      <section data-cue-region="horizon" class="card card--horizon" aria-labelledby="horizon-heading">
+        <h2 id="horizon-heading">Horizon</h2>
         <ul data-cue-slot="horizon-list"></ul>
       </section>
 
     </main>
 
     <!-- ============== CHAT SURFACE (Ninja B populates) ============== -->
-    <aside data-cue-surface="chat" class="surface surface--chat">
+    <aside data-cue-surface="chat" class="surface surface--chat" aria-label="Chat">
 
-      <section data-cue-region="messages" class="chat-messages">
+      <section data-cue-region="messages" class="chat-messages" aria-label="Messages">
         <ul data-cue-slot="message-list"></ul>
       </section>
 
       <section data-cue-region="input" class="chat-input">
         <div data-cue-slot="slider-pirate" class="slider-block">
-          <label>Talk like a pirate</label>
-          <input type="range" data-cue-slider="pirate" min="0" max="100" value="0">
+          <label for="slider-pirate-input">Talk like a pirate</label>
+          <input id="slider-pirate-input" type="range" data-cue-slider="pirate" min="0" max="100" value="0" aria-label="Pirate dialect intensity">
         </div>
-        <form data-cue-slot="text-input" class="text-input">
-          <input type="text" name="message" placeholder="ask the chassis…" required>
+        <form data-cue-slot="text-input" class="text-input" autocomplete="off">
+          <input type="text" name="message" placeholder="ask the chassis&hellip;" required aria-label="Message">
           <button type="submit">send</button>
         </form>
       </section>
 
-      <section data-cue-region="status" class="chat-status">
-        <span data-cue-slot="presence-dot" class="presence-dot" aria-hidden="true"></span>
-        <span data-cue-slot="model-state" class="model-state">—</span>
+      <section data-cue-region="status" class="chat-status" aria-live="polite" aria-atomic="true">
+        <span data-cue-slot="presence-dot" class="presence-dot" data-active="false" aria-label="idle"></span>
+        <span data-cue-slot="model-state" class="model-state">&mdash;</span>
       </section>
 
     </aside>
 
   </div>
 
-  <!-- module load order: tokens → pipeline + chat in parallel -->
+  <!-- module load order: tokens first (shared API), then surface renderers, then presence. -->
   <script type="module" src="src/tokens.js"></script>
   <script type="module" src="src/pipeline.js"></script>
   <script type="module" src="src/chat.js"></script>
