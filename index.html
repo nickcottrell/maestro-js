@@ -24,7 +24,7 @@
     <script src="https://cdn.jsdelivr.net/npm/marked@14/marked.min.js"></script>
 
     <!-- WebLLM loader (Ninja B owns; safe to include early so it preloads) -->
-    <script src="static/js/webllm-loader.js?v=v0.2.0" defer></script>
+    <script type="module" src="static/js/webllm-loader.js?v=v0.2.0"></script>
 </head>
 <body>
     <!-- Drop Viewer Overlay -->
@@ -185,12 +185,12 @@
     <script src="static/js/substrate-stub.js?v=v0.2.0"></script>
 
     <!-- Token model (Ninja B owns) -->
-    <script src="static/js/tokens.js?v=v0.2.0"></script>
+    <script type="module" src="static/js/tokens.js?v=v0.2.0"></script>
 
     <!-- Application Script -->
     <script src="static/js/app.js?v=v0.2.0"></script>
 
     <!-- Drawer chat wiring (Ninja B owns; binds drawer to substrate-stub + WebLLM) -->
-    <script src="static/js/drawer-chat.js?v=v0.2.0"></script>
+    <script type="module" src="static/js/drawer-chat.js?v=v0.2.0"></script>
 </body>
 </html>
