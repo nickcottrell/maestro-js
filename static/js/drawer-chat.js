@@ -474,10 +474,19 @@ async function main() {
 
   wireSlider();
 
-  // Autoload the default model in the background, surfacing progress in
-  // the drawer status text. UI is usable in scripted mode immediately so
-  // we never block the greeting on the download.
-  const statusEl = document.getElementById("drawerStatusText");
+  // Mount a dedicated model-status line. We can't use #drawerStatusText —
+  // the lifted app.js owns that for its idle counter and overwrites it
+  // every tick.
+  const drawerStatusRow = document.querySelector("#drawer .drawer-status")
+    || document.getElementById("drawer");
+  let statusEl = document.getElementById("modelStatus");
+  if (!statusEl && drawerStatusRow) {
+    statusEl = document.createElement("div");
+    statusEl.id = "modelStatus";
+    statusEl.className = "model-status";
+    statusEl.style.cssText = "font-size: 0.85em; opacity: 0.7; padding: 0.25em 0.5em;";
+    drawerStatusRow.insertAdjacentElement("afterend", statusEl);
+  }
   const setStatus = (label) => { if (statusEl) statusEl.textContent = label; };
   setStatus("loading model…");
 
