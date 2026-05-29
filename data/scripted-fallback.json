@@ -1,36 +1,40 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "pretending_prefix": "pretending to do this now — ",
   "greeting": "Hi, I'm cue-vox. Here's what to do.",
   "onboarding_lines": [
     "This is a demo of the cue-vox chassis. The pipeline, the drawer, the sliders — they're real surfaces wired to a synthetic week of substrate.",
     "Open the Do menu in the corner to peek at the Pipeline. Type a question here to chat; pull the pirate slider to watch the substrate steer my voice.",
-    "The chat model runs in your browser — no server, no key, no upload. Pick a model from the picker if you want a sharper one."
+    "Type 'help' to see what I can answer directly from the substrate. Anything else routes through the in-browser model."
   ],
   "field_round_trip": {
     "prompt": "Before we go further — give the chassis a project name. Anything you want; it becomes a track in your pipeline.",
     "ack_template": "Filed {{name}} as a new track. Look at the pipeline — it just picked up a fresh band of color."
   },
   "responses": {
-    "whats_hot": "Right now the hot lanes are {{hot_projects}}. Two are mid-stride, one is just warming up — the heat histogram on each track tells you which day did the work.",
-    "whats_drifting": "One band is drifting — {{drifting_band}}. Nothing broken, just losing temperature. A push or a note would re-heat it.",
-    "what_should_i_push_on": "If I were you I'd push on {{push_target}} — it's warm, it's near a deadline, and it's the one with the most recent note attached.",
-    "today_summary": "Today is {{today_label}}. Weather is {{weather_desc}}, {{weather_high}}/{{weather_low}}°F. Three projects are active, three routines are tracking, one band is drifting. Mid-state, mid-week.",
-    "tracks_list": "Active tracks: {{active_projects}}. Muted tracks live one panel over. Each track carries a hex band, a completion percent, and a heat histogram across the week.",
-    "routines_summary": "Routines today: {{routine_states}}. The 7-day strip shows how the week has shaped up so far.",
-    "horizon": "The horizon panel shows what's beyond the 14-day calendar. Right now: {{horizon_summary}}.",
-    "help": "You can ask me what's hot, what's drifting, what to push on, or about today, your tracks, your routines, or the horizon. You can also pull the pirate slider above the chat to watch the substrate change my voice.",
-    "unknown": "I don't have a substrate answer for that one. Try asking about what's hot, what's drifting, today, tracks, routines, or the horizon."
+    "whats_hot": "Hottest right now: {{hot_projects_detailed}}. Heat is computed from today's bar in each track's weekly histogram.",
+    "whats_drifting": "Drifting: {{drifting_project_detailed}}. The week's curve cooled — a push or a note would re-heat it.",
+    "what_should_i_push_on": "I'd push on {{push_target_detailed}}. Warm, near completion, and the routine surface is holding.",
+    "today_summary": "Today is {{today_label}}. Weather is {{weather_desc}}, {{weather_high}}/{{weather_low}}°F. Ambient read: {{ambient}}",
+    "tracks_list": "Active tracks: {{tracks_with_completion}}. Each carries a hex band, a completion percent, and a heat histogram across the week.",
+    "routines_summary": "Routines today: {{routine_states}}. Week strip: {{routine_week_summary}}.",
+    "bands": "Bands populated · {{bands_counts}}. Open the Pipeline window to see them laid out.",
+    "horizon": "Horizon (beyond the 14-day calendar): {{horizon_items}}.",
+    "status_on": "{{status_on_body}}",
+    "status_on_unknown": "No track called '{{name}}'. Active tracks: {{active_projects}}.",
+    "help": "Commands I read from the substrate (exact spelling): what's hot · what's drifting · what should I push on · today · tracks · routines · bands · horizon · status on <project name>. Anything else routes through the in-browser model.",
+    "unknown": "I don't have a substrate answer for that one. Try 'help' to see what I can read."
   },
-  "intents": {
-    "whats_hot": ["what's hot", "whats hot", "what is hot", "hot tracks", "hot projects"],
-    "whats_drifting": ["what's drifting", "whats drifting", "drifting", "what is drifting", "cold"],
-    "what_should_i_push_on": ["what should i push", "push on", "where should i focus", "what next", "focus"],
-    "today_summary": ["today", "what's today", "summary of today", "what's the day"],
-    "tracks_list": ["tracks", "projects", "list tracks", "list projects"],
-    "routines_summary": ["routines", "routine", "yoga", "walk"],
-    "horizon": ["horizon", "later", "future", "upcoming"],
-    "help": ["help", "what can you do", "what do you do", "how does this work"]
+  "intent_routes": {
+    "whats_hot": ["what's hot", "whats hot"],
+    "whats_drifting": ["what's drifting", "whats drifting"],
+    "what_should_i_push_on": ["what should i push on", "what should I push on"],
+    "today_summary": ["today"],
+    "tracks_list": ["tracks", "projects"],
+    "routines_summary": ["routines"],
+    "bands": ["bands"],
+    "horizon": ["horizon"],
+    "help": ["help"]
   },
   "pirate_modulation": {
     "thresholds": {

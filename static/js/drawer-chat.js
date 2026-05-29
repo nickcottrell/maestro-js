@@ -100,16 +100,67 @@ function appendCard(role, text) {
 
 // ---------- intent → scripted response ----------
 
+// Normalize user text for exact-match comparison. Exact spelling v1 — no
+// fuzzy matching, no stemming. Strip case, surrounding whitespace, and
+// trailing punctuation only.
+function normalize(text) {
+  return (text || "").toLowerCase().trim().replace(/[.!?]+$/, "");
+}
+
+// Detect intent via EXACT phrase match against fallback.intent_routes.
+// Special case: "status on <name>" — parameterized, returns the captured name.
+// Returns { intent: "...", arg?: "..." } or { intent: "unknown" }.
 function detectIntent(text) {
-  if (!fallback || !fallback.intents) return "unknown";
-  const lower = text.toLowerCase();
-  for (const intent in fallback.intents) {
-    const phrases = fallback.intents[intent];
+  if (!fallback) return { intent: "unknown" };
+  const norm = normalize(text);
+
+  // Parameterized: status on <name>
+  const statusMatch = norm.match(/^status on (.+)$/);
+  if (statusMatch) {
+    return { intent: "status_on", arg: statusMatch[1].trim() };
+  }
+
+  const routes = fallback.intent_routes || fallback.intents || {};
+  for (const intent in routes) {
+    const phrases = routes[intent] || [];
     for (const p of phrases) {
-      if (lower.includes(p)) return intent;
+      if (norm === normalize(p)) return { intent: intent };
     }
   }
-  return "unknown";
+  return { intent: "unknown" };
+}
+
+// ---------- substrate slot resolution ----------
+
+function activeProjects() {
+  return (substrate && substrate.projects ? substrate.projects : []).filter((p) => !p.muted);
+}
+
+function todayHeatFor(project) {
+  const bars = (project && project.heat_histogram) || [];
+  const today = bars.find((b) => b.is_today);
+  return today ? (today.heat || 0) : 0;
+}
+
+function weekHeatFor(project) {
+  const bars = (project && project.heat_histogram) || [];
+  return bars.reduce((acc, b) => acc + (b.heat || 0), 0);
+}
+
+function latestNoteFor(project) {
+  const notes = (project && project.notes) || [];
+  if (!notes.length) return null;
+  return notes.slice().sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))[0];
+}
+
+function findProjectByName(name) {
+  const projects = (substrate && substrate.projects) || [];
+  const norm = normalize(name);
+  for (const p of projects) {
+    if (normalize(p.name) === norm) return p;
+    if (normalize(p.tag || "") === norm) return p;
+  }
+  return null;
 }
 
 function substrateSlot(key) {
@@ -123,66 +174,134 @@ function substrateSlot(key) {
       return (substrate.weather_today && substrate.weather_today.high_f) || "—";
     case "weather_low":
       return (substrate.weather_today && substrate.weather_today.low_f) || "—";
-    case "hot_projects": {
-      const list = (substrate.projects || []).filter((p) => !p.muted).slice(0, 3);
-      return list.map((p) => p.name).join(", ") || "no active tracks";
+    case "ambient":
+      return substrate.ambient || "no ambient line";
+
+    // Hot: top 2 by today's heat, formatted with completion %
+    case "hot_projects_detailed": {
+      const sorted = activeProjects().slice().sort((a, b) => todayHeatFor(b) - todayHeatFor(a));
+      const top = sorted.slice(0, 2).filter((p) => todayHeatFor(p) > 0);
+      if (!top.length) return "nothing — every track is cool today";
+      return top.map((p) => p.name + " (" + (p.completion || 0) + "% · today's heat " + Math.round(todayHeatFor(p)) + ")").join(", ");
     }
+
+    // Drifting: project with the lowest week heat that ISN'T 100% complete.
+    case "drifting_project_detailed": {
+      const list = activeProjects().filter((p) => (p.completion || 0) < 100);
+      if (!list.length) return "nothing — every active track is moving";
+      const sorted = list.slice().sort((a, b) => weekHeatFor(a) - weekHeatFor(b));
+      const d = sorted[0];
+      const note = latestNoteFor(d);
+      const noteFrag = note ? " · last note: '" + note.body.slice(0, 60) + (note.body.length > 60 ? "…'" : "'") : "";
+      return d.name + " (" + (d.completion || 0) + "% · week heat " + Math.round(weekHeatFor(d)) + ")" + noteFrag;
+    }
+
+    // Push target: warm AND not-yet-complete, prefer higher completion (closer to done).
+    case "push_target_detailed": {
+      const candidates = activeProjects()
+        .filter((p) => (p.completion || 0) < 100 && (p.completion || 0) > 20)
+        .slice()
+        .sort((a, b) => (b.completion || 0) - (a.completion || 0));
+      if (!candidates.length) return "any track — nothing's close enough to finish today";
+      const t = candidates[0];
+      const note = latestNoteFor(t);
+      const noteFrag = note ? " · '" + note.body.slice(0, 50) + (note.body.length > 50 ? "…'" : "'") : "";
+      return t.name + " (" + (t.completion || 0) + "%)" + noteFrag;
+    }
+
     case "active_projects": {
-      const list = (substrate.projects || []).filter((p) => !p.muted);
-      return list.map((p) => p.name).join(", ") || "no active tracks";
+      return activeProjects().map((p) => p.name).join(", ") || "no active tracks";
     }
-    case "drifting_band": {
-      const bands = substrate.bands || {};
-      const keys = ["this_week", "next_week", "near", "mid"];
-      for (const k of keys) {
-        if (bands[k] && bands[k].label) return bands[k].label;
-      }
-      return "no drifting band";
+
+    case "tracks_with_completion": {
+      const list = activeProjects();
+      return list.map((p) => p.name + " " + (p.completion || 0) + "%").join(", ") || "no active tracks";
     }
-    case "push_target": {
-      const list = (substrate.projects || []).filter((p) => !p.muted);
-      const sorted = list.slice().sort((a, b) => (b.completion || 0) - (a.completion || 0));
-      return sorted[0] ? sorted[0].name : "any warm track";
-    }
+
     case "routine_states": {
       const r = (substrate.routines || []).map(
-        (rt) => rt.name + " (" + (rt.today_state || "—") + ")"
+        (rt) => rt.name + " " + (rt.today_state || "—")
       );
       return r.join(", ") || "no routines";
     }
-    case "horizon_summary": {
-      const bands = substrate.bands || {};
-      const mid = bands.mid;
-      if (mid && mid.item_count != null) {
-        return mid.item_count + " items in the later band";
-      }
-      return "an open road";
+
+    case "routine_week_summary": {
+      const r = (substrate.routines || []).map((rt) =>
+        rt.name + " " + (rt.done_count || 0) + "d/" + (rt.committed_count || 0) + "c/" + (rt.potential_count || 0) + "p"
+      );
+      return r.join(" · ") || "no routines";
     }
+
+    case "bands_counts": {
+      const bands = substrate.bands || {};
+      const parts = [];
+      ["this_week", "next_week", "near", "mid"].forEach((k) => {
+        if (bands[k]) {
+          parts.push((bands[k].label || k) + " (" + (bands[k].item_count || 0) + ")");
+        }
+      });
+      return parts.join(", ") || "no bands";
+    }
+
+    case "horizon_items": {
+      const horizon = substrate.horizon || [];
+      if (!horizon.length) return "an open road";
+      const next = horizon.slice(0, 3).map((h) => h.title + (h.date ? " (" + h.date + ")" : ""));
+      const more = horizon.length > 3 ? ", +" + (horizon.length - 3) + " more" : "";
+      return next.join(", ") + more;
+    }
+
     default:
       return "";
   }
 }
 
-function fillSlots(template) {
+function fillSlots(template, extraSlots) {
   if (!template) return "";
-  return template.replace(/\{\{(\w+)\}\}/g, (_, key) => substrateSlot(key));
+  return template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
+    if (extraSlots && extraSlots[key] != null) return extraSlots[key];
+    return substrateSlot(key);
+  });
 }
 
-function scriptedReply(text, extraSlots) {
-  if (!fallback) return "(scripted fallback unavailable)";
-  const intent = detectIntent(text);
-  const template =
-    (fallback.responses && fallback.responses[intent]) ||
-    fallback.responses.unknown ||
-    "";
-  let out = fillSlots(template);
-  if (extraSlots) {
-    out = out.replace(/\{\{(\w+)\}\}/g, (_, key) =>
-      extraSlots[key] != null ? extraSlots[key] : substrateSlot(key)
-    );
+// Substrate-grounded reply: the chassis IS reading the substrate, no "pretending"
+// prefix. Returns null if the intent didn't match anything we know how to answer.
+function intentReply(text) {
+  if (!fallback) return null;
+  const { intent, arg } = detectIntent(text);
+  if (intent === "unknown") return null;
+
+  log.beat("intent matched · " + intent + (arg ? " · arg=\"" + arg + "\"" : ""));
+
+  // Parameterized: status on <name>
+  if (intent === "status_on") {
+    const project = findProjectByName(arg);
+    if (!project) {
+      const tmpl = (fallback.responses || {}).status_on_unknown || "Unknown track '{{name}}'.";
+      return fillSlots(tmpl, { name: arg });
+    }
+    const note = latestNoteFor(project);
+    const body =
+      project.name + " · " + (project.completion || 0) + "% complete · " +
+      "today's heat " + Math.round(todayHeatFor(project)) + " · " +
+      "week heat " + Math.round(weekHeatFor(project)) +
+      (note ? " · latest note: \"" + note.body + "\"" : " · no notes yet");
+    return body;
   }
+
+  const template = (fallback.responses || {})[intent];
+  if (!template) return null;
+  return fillSlots(template);
+}
+
+// Scripted fallback for UNKNOWN intent when no model is available.
+// Honest with the "pretending to do this now —" prefix because we have
+// nothing substrate-grounded to say.
+function scriptedReply(text) {
+  if (!fallback) return "(scripted fallback unavailable)";
+  const template = (fallback.responses && fallback.responses.unknown) || "";
   const prefix = fallback.pretending_prefix || "";
-  return prefix + out;
+  return prefix + fillSlots(template);
 }
 
 // ---------- pirate modulation ----------
@@ -356,18 +475,25 @@ async function generateReply(userText) {
     return ack.replace("{{name}}", name);
   }
 
-  // 2. Live model if we have one.
+  // 2. Substrate-grounded intent FIRST (exact-match commands). The chassis
+  // reads the substrate directly — no model involved, no "pretending" prefix.
+  // This is the load-bearing dispatch: visitors see the chassis answer from
+  // real data instead of fabricating with a small model.
+  const grounded = intentReply(userText);
+  if (grounded != null) return grounded;
+
+  // 3. Freeform → live model if we have one.
   if (modelHandle && !modelHandle.scriptedOnly) {
     try {
       const prompt = buildPrompt(userText);
       const reply = await modelHandle.generate(prompt);
       if (reply && reply.trim()) return reply.trim();
     } catch (e) {
-      console.warn("[drawer-chat] live model failed, falling back", e);
+      log.warn("live model failed, falling through to scripted", e);
     }
   }
 
-  // 3. Scripted fallback (always honest with the "pretending" prefix).
+  // 4. No model available → scripted "unknown" fallback (with pretending prefix).
   return scriptedReply(userText);
 }
 
