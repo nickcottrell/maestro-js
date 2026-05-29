@@ -1,4 +1,4 @@
-# spectra-demo — Contracts v0.2.0
+# maestro-js — Contracts v0.2.0
 
 **Posture (per pin 2026-05-28 20:35):** v1 is demo-first. Defer all abuse-hardening (session timer, rate limits, constitutional stress-testing). Kill-switch is the defense — the demo isn't publicized. Compute hole is already plugged because everything runs client-side (WebLLM in the visitor's browser).
 
@@ -10,7 +10,7 @@
 
 ## What this is
 
-The spectra-demo IS the cue-vox UI shipped publicly. Lift the actual cue-vox templates, lift the actual pipeline dashboard, replace the Flask/Socket.IO backend with a client-side substrate stub that returns synthetic data from a static JSON. Visitors see exactly what runs locally on maestro, with a synthetic week behind it.
+The maestro-js IS the cue-vox UI shipped publicly. Lift the actual cue-vox templates, lift the actual pipeline dashboard, replace the Flask/Socket.IO backend with a client-side substrate stub that returns synthetic data from a static JSON. Visitors see exactly what runs locally on maestro, with a synthetic week behind it.
 
 ---
 
@@ -31,7 +31,7 @@ No file edited by more than one owner.
 
 Every file in this column is lifted from a maestro file in the right column. Lift = copy verbatim, then surgically replace backend dependencies (Socket.IO, fetch calls, Jinja templating) with the static-substrate equivalent.
 
-| Lifted target (spectra-demo) | Source (maestro) | Owner |
+| Lifted target (maestro-js) | Source (maestro) | Owner |
 |---|---|---|
 | `index.html` | `/Users/nickcottrell/maestro/tools/cue-vox/templates/index.html` | A |
 | `static/css/style.css` | `/Users/nickcottrell/maestro/tools/cue-vox/static/css/style.css` | A |
@@ -150,7 +150,7 @@ Owns: Ninja B. Implements the **real cue-mem schema**, not a shorthand.
   base_temp: 75,                             // not "baseTemp"
   half_life_hours: 6,                        // not "halfLifeMinutes" — keep the schema name; map to minutes for demo-scale half-lives where needed via the value field
   visibility: "shared",                      // "global" | "shared" | "private"
-  heat_zone: "/spectra-demo",                // stub for the demo
+  heat_zone: "/maestro-js",                // stub for the demo
   tags: ["..."],
   created_at: "ISO-8601",                    // not unix ms
   status: "active",                          // "active" | "expired"
@@ -175,7 +175,7 @@ export function tempAtAge(base_temp, age_seconds, half_life_hours)              
 Half-life curve: `current_temperature = base_temp * 0.5 ** (age_seconds / (half_life_hours * 3600))`. Floor 0. `thermal_status` bins: hot (≥66), warm (33–66), cool (10–33), cold (<10).
 
 ### Context buffer (NEW per pin 20:39)
-A second stored object: `spectra-demo:context-buffer`, capped at N tokens (default 40). When the buffer overflows, the OLDEST cool/cold tokens are compacted into a summary token (label `ctx_buffer_summary_<ts>`, type `document`) and the originals expire. The summary itself ages normally. Exported:
+A second stored object: `maestro-js:context-buffer`, capped at N tokens (default 40). When the buffer overflows, the OLDEST cool/cold tokens are compacted into a summary token (label `ctx_buffer_summary_<ts>`, type `document`) and the originals expire. The summary itself ages normally. Exported:
 ```js
 export function pushBuffer(token_id)               // adds to ordered buffer
 export function compactBufferIfFull()              // returns summary token if compaction fired
@@ -183,8 +183,8 @@ export function bufferState()                      // { count, capacity, hottest
 ```
 
 ### Storage
-- `sessionStorage["spectra-demo:tokens"]` — token map keyed by `token_id`. Dies on tab close.
-- `sessionStorage["spectra-demo:context-buffer"]` — ordered list of `token_id`s.
+- `sessionStorage["maestro-js:tokens"]` — token map keyed by `token_id`. Dies on tab close.
+- `sessionStorage["maestro-js:context-buffer"]` — ordered list of `token_id`s.
 
 ### Slider token shape
 Slider value is a real cue-mem `scalar_param` token. Re-using the live shape:

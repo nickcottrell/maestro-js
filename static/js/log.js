@@ -1,4 +1,4 @@
-// log.js — branded console logging for spectra-demo.
+// log.js — branded console logging for maestro-js.
 //
 // Each module gets a colored prefix and a small structured API. The first
 // import fires a one-time startup banner so visitors who open DevTools see
@@ -52,7 +52,7 @@ function fireBanner() {
   const sub  = `background:${BRAND_BG}; color:${BRAND_MUTED}; padding:4px 14px 6px; font-family:ui-monospace, monospace; font-size:11px;`;
 
   console.log(
-    "%c spectra-demo \n%c chassis · synthetic substrate · client-side WebLLM ",
+    "%c maestro-js \n%c chassis · synthetic substrate · client-side WebLLM ",
     wrap + "font-size:16px;",
     sub
   );

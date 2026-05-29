@@ -6,8 +6,8 @@
 // the field name was wrong. Vocabulary lock per pin 2026-05-28 20:39.
 //
 // Storage: sessionStorage. Dies on tab close. Two keys:
-//   spectra-demo:tokens          → { token_id: token }
-//   spectra-demo:context-buffer  → ordered [token_id, ...]
+//   maestro-js:tokens          → { token_id: token }
+//   maestro-js:context-buffer  → ordered [token_id, ...]
 //
 // Decay: read-time exponential. current_temperature = base * 0.5^(age_h / half_life_h).
 // Thermal bins: hot >= 66, warm 33..66, cool 10..33, cold < 10.
@@ -26,10 +26,10 @@
 import { make as makeLog } from "./log.js";
 const log = makeLog("tokens");
 
-const TOKENS_KEY = "spectra-demo:tokens";
-const BUFFER_KEY = "spectra-demo:context-buffer";
+const TOKENS_KEY = "maestro-js:tokens";
+const BUFFER_KEY = "maestro-js:context-buffer";
 const BUFFER_CAPACITY = 40;
-const HEAT_ZONE_STUB = "/spectra-demo";
+const HEAT_ZONE_STUB = "/maestro-js";
 
 log.boot("scale-model port loaded · sessionStorage · capacity " + BUFFER_CAPACITY);
 

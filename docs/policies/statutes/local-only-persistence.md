@@ -14,9 +14,9 @@ state lives in the browser, scoped to either the session or the device.
 
 | Surface | Storage | Scope | Cleared |
 |---|---|---|---|
-| Tokens (`src/tokens.js`) | `sessionStorage["spectra-demo:tokens"]` | per tab | tab close |
-| Model-size preference | `localStorage["spectra-demo:model-size"]` | per device | user clears site data |
-| Daily-call counter | `localStorage["spectra-demo:daily-calls"]` | per device | user clears site data |
+| Tokens (`src/tokens.js`) | `sessionStorage["maestro-js:tokens"]` | per tab | tab close |
+| Model-size preference | `localStorage["maestro-js:model-size"]` | per device | user clears site data |
+| Daily-call counter | `localStorage["maestro-js:daily-calls"]` | per device | user clears site data |
 | Pirate slider position | thermal token (sessionStorage) | per tab | tab close |
 
 ## Forbidden writes

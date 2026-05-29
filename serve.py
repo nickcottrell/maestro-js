@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dev server for spectra-demo with no-cache headers on every response.
+"""Dev server for maestro-js with no-cache headers on every response.
 
 Run: python3 serve.py [port]   (default 8765)
 
@@ -22,7 +22,7 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     server = HTTPServer(("", port), NoCacheHandler)
-    print(f"spectra-demo dev server · http://localhost:{port}/ · no-store cache headers")
+    print(f"maestro-js dev server · http://localhost:{port}/ · no-store cache headers")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

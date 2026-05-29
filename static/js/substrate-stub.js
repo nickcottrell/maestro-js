@@ -1,5 +1,5 @@
 // ============================================
-// spectra-demo: substrate-stub.js
+// maestro-js: substrate-stub.js
 // ============================================
 // Load-bearing shim that replaces the cue-vox Flask/Socket.IO backend with
 // a synchronous, in-browser fake. Must load BEFORE app.js.
@@ -13,7 +13,7 @@
 //   reset_session      -> no-op (clear conversation summary; nothing to clear)
 //   pull_history       -> emits pull_history_result with [] (no prior history)
 //   request_prompt_file-> emits prompt_file_ready { text: "" }
-//   request_challenge  -> emits challenge_issued; spectra-demo auto-verifies
+//   request_challenge  -> emits challenge_issued; maestro-js auto-verifies
 //                         on verify_challenge with valid:true
 //   verify_challenge   -> emits challenge_result { valid: true, fingerprint }
 //   cuesheet_list      -> emits cuesheet_list_result from data/cuesheets.json
@@ -247,7 +247,7 @@
           dispatch('challenge_result', {
             valid: true,
             confidence: 1.0,
-            fingerprint: 'spectra-demo'
+            fingerprint: 'maestro-js'
           });
           break;
 

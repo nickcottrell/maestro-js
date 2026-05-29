@@ -872,7 +872,7 @@ async function main() {
   // audio playback. Show a one-time "Click to enable voice" button until the
   // visitor opts in. After they do, wire TTS + PTT and remember the choice
   // in localStorage so returning visitors skip the gate.
-  if (localStorage.getItem("spectra-demo:voice-enabled") === "true") {
+  if (localStorage.getItem("maestro-js:voice-enabled") === "true") {
     enableVoiceFeatures();
   } else {
     showVoiceUnlockButton();
@@ -975,7 +975,7 @@ function showVoiceUnlockButton() {
     }
 
     // 3. Persist + restore the normal instruction text + wire everything.
-    localStorage.setItem("spectra-demo:voice-enabled", "true");
+    localStorage.setItem("maestro-js:voice-enabled", "true");
     slot.textContent = "Hold SPACE to talk · or type in the drawer";
     enableVoiceFeatures();
     log.beat("voice unlocked · TTS + PTT live");

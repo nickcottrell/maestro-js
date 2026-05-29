@@ -1,6 +1,6 @@
 // ============================================
 // CUE-VOX V2 - Full Implementation
-// (spectra-demo: lifted from maestro/tools/cue-vox/static/js/app.js)
+// (maestro-js: lifted from maestro/tools/cue-vox/static/js/app.js)
 // (voice paths stripped; Socket.IO + fetch routed through substrate-stub.js)
 // ============================================
 
@@ -92,7 +92,7 @@ function stopAllSounds() {
   var checkbox = document.getElementById("themeToggleInput");
   var themeSheet = document.getElementById("themeSheet");
   var spectraThemeSheet = document.getElementById("spectraThemeSheet");
-  var vrgbTokens = document.getElementById("vrgb-tokens");  // may be null in spectra-demo
+  var vrgbTokens = document.getElementById("vrgb-tokens");  // may be null in maestro-js
   var stored = localStorage.getItem("cue-vox-theme");
   var isOn = (stored !== "off");
 
@@ -145,7 +145,7 @@ document.addEventListener('click', (e) => {
 });
 
 // ============================================
-// Audio Recording -- STRIPPED (spectra-demo)
+// Audio Recording -- STRIPPED (maestro-js)
 // ============================================
 // The cue-vox Whisper/MediaRecorder path is stripped for the public demo.
 // initAudio() is a resolved no-op so the rest of the boot sequence still
@@ -153,17 +153,17 @@ document.addEventListener('click', (e) => {
 // handlers are removed entirely -- visitors type in the drawer instead.
 
 async function initAudio() {
-  // No-op in spectra-demo. mediaRecorder stays undefined; isRecording stays false.
+  // No-op in maestro-js. mediaRecorder stays undefined; isRecording stays false.
   // The state-dot UI primitive is preserved for other states (thinking/speaking/idle).
   return;
 }
 
 function stopRecording() {
-  // No-op in spectra-demo. Recording does not exist.
+  // No-op in maestro-js. Recording does not exist.
 }
 
 function toggleMic() {
-  // No-op in spectra-demo. The M key does nothing because there is no mic.
+  // No-op in maestro-js. The M key does nothing because there is no mic.
 }
 
 // ============================================

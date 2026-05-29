@@ -14,7 +14,7 @@
 import { make as makeLog } from "./log.js";
 const log = makeLog("webllm");
 
-const STORAGE_KEY = "spectra-demo:model-variant";
+const STORAGE_KEY = "maestro-js:model-variant";
 const WEBLLM_ESM = "https://esm.run/@mlc-ai/web-llm";
 
 log.boot("loader ready · WebGPU " + (typeof navigator !== "undefined" && navigator.gpu ? "available" : "UNAVAILABLE — will fall back to scripted mode"));

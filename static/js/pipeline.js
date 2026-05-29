@@ -1,4 +1,4 @@
-// Pipeline UI for the spectra-demo.
+// Pipeline UI for the maestro-js.
 //
 // Lift of tools/pipeline/web/static/pipeline.js with /api/* network calls
 // replaced by in-memory substrate mutations. The substrate is fetched once
