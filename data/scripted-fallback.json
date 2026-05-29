@@ -1,11 +1,9 @@
 {
-  "version": "0.4.7",
+  "version": "0.4.8",
   "pretending_prefix": "pretending to do this now — ",
   "greeting": "Hi, I'm cue-vox. Here's what to do.",
   "onboarding_lines": [
-    "This is a demo of the cue-vox chassis. The pipeline, the drawer, the sliders — they're real surfaces wired to a synthetic week of substrate.",
-    "Open the Do menu in the corner to peek at the Pipeline. Type a question here to chat; pull the pirate slider to watch the substrate steer my voice.",
-    "Type help to see what I can answer directly from the substrate. Anything else routes through the in-browser model."
+    "Type here to chat, or open the Do menu for the Pipeline. Say 'help' for what I can read straight from the synthetic substrate — anything else routes through the in-browser model."
   ],
   "field_round_trip": {
     "ack_template": "Filed {{name}} as a new track. Look at the pipeline — it just picked up a fresh band of color."

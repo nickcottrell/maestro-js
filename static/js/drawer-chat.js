@@ -33,17 +33,17 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.4.7";
+} from "./voice.js?v=v0.4.8";
 
-import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.4.7";
+import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.4.8";
 
-import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.4.7";
+import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.4.8";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
 
-const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.4.7";
-const SUBSTRATE_PATH = "./data/substrate.json?v=v0.4.7";
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.4.8";
+const SUBSTRATE_PATH = "./data/substrate.json?v=v0.4.8";
 
 log.boot("module loaded · awaiting DOMContentLoaded");
 const ONBOARDING_DELAY_MS = 350;
@@ -1662,14 +1662,15 @@ function substrateObservations() {
 
 function runOnboarding() {
   if (!fallback) return;
+  // Keep onboarding to at most TWO posts: a varied opener, then one
+  // instruction line. onboarding_lines may carry more for reference, but the
+  // drawer only ever surfaces the first — don't wall-of-text a visitor.
   const greeting = composeOpener() || fallback.greeting || "Hi, I'm cue-vox.";
   appendCard("assistant", greeting);
-  const lines = fallback.onboarding_lines || [];
-  let delay = ONBOARDING_DELAY_MS;
-  lines.forEach((line) => {
-    setTimeout(() => appendCard("assistant", line), delay);
-    delay += ONBOARDING_DELAY_MS;
-  });
+  const firstLine = (fallback.onboarding_lines || [])[0];
+  if (firstLine) {
+    setTimeout(() => appendCard("assistant", firstLine), ONBOARDING_DELAY_MS);
+  }
   // No auto-demand for a project name. The field round-trip beat lives
   // behind the explicit `add track <name>` command (see detectIntent).
   onboardingPhase = "done";

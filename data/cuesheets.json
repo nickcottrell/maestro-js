@@ -9,7 +9,7 @@
       "path": "./cue-sheets/pipeline.yaml",
       "panel": {
         "url": "./pipeline.html",
-        "width": 440,
+        "width": 660,
         "height": 956,
         "title": "Pipeline"
       }

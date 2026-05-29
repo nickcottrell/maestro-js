@@ -27,6 +27,7 @@ let _voices = [];
 let _preferredVoice = null; // resolved by initTTS to the best available voice
 let _voiceLocked = false;   // true once the user explicitly setVoice()
 let _ttsEnabled = true;
+let _speakSeq = 0;          // bumped on stop / new utterance to kill the chunk chain
 
 // Best free TTS on Chrome with no backend: Chrome ships Google's network
 // voices (localService=false), which sound markedly better than the local OS
@@ -81,12 +82,18 @@ export function speak(text) {
     return Promise.resolve();
   }
   window.speechSynthesis.cancel(); // interrupt prior speech
+  const mySeq = ++_speakSeq;       // claim this utterance; stop/replace invalidates it
   const chunks = chunkText(text);
   log.info("TTS speak · " + text.length + " chars · " + chunks.length + " chunk(s) · " +
     (_preferredVoice ? _preferredVoice.name : "system default"));
+  // Speak chunks in sequence, but bail the whole chain the moment we're stopped
+  // or superseded — otherwise cancel() just advances us to the next chunk.
   return chunks
-    .reduce((p, chunk) => p.then(() => speakChunk(chunk)), Promise.resolve())
-    .then(() => log.info("TTS end · " + text.length + " chars"));
+    .reduce((p, chunk) => p.then(() => {
+      if (mySeq !== _speakSeq) return; // stopped or a newer utterance took over
+      return speakChunk(chunk);
+    }), Promise.resolve())
+    .then(() => { if (mySeq === _speakSeq) log.info("TTS end · " + text.length + " chars"); });
 }
 
 // Google's network voices truncate long utterances (~200+ chars) and Chrome
@@ -248,6 +255,7 @@ export const previewFilters = {
 };
 
 export function stopSpeaking() {
+  _speakSeq++; // invalidate any in-flight chunk chain so it stops cold
   if (typeof window !== "undefined" && window.speechSynthesis) {
     window.speechSynthesis.cancel();
   }
