@@ -1,8 +1,11 @@
 // voice.js — push-to-talk (Web Speech Recognition) + TTS (Speech Synthesis).
 //
-// Both are pure browser APIs — nothing crosses to a server. Push-to-talk is
+// Both are pure browser Web Speech APIs — nothing crosses to a server WE run.
+// (Chrome's best voices and its recognition are network-backed by Google via
+// the browser itself; no backend or key of ours is involved.) Push-to-talk is
 // Chromium-strong (Chrome / Edge / Brave) and Safari-via-webkit; TTS is
-// universal but voice quality varies wildly by OS/browser.
+// universal but voice quality varies by OS/browser — on Chrome we prefer the
+// Google network voices, which are the best free option with no backend.
 //
 // Public API:
 //   initTTS()                            -> bool      (picks a preferred voice)
@@ -21,38 +24,34 @@ const log = makeLog("voice");
 // ============================================
 
 let _voices = [];
-let _preferredVoice = null; // resolved by initTTS to the macOS-matching voice
+let _preferredVoice = null; // resolved by initTTS to the best available voice
 let _ttsEnabled = true;
 
-// --- Edge neural TTS (free, via the edge-tts proxy) ---------------------
-// The proxy fetches Microsoft's free Edge "Read Aloud" neural voices and
-// returns MP3 -- no API key. Set _edgeEndpoint to your deployed Deno URL.
-// When the proxy is unreachable, speak() falls back to speechSynthesis so
-// the demo never goes mute.
-let _edgeEndpoint = "https://maestro-js-tts.deno.dev/tts";
-let _useEdge = true;
-let _edgeVoice = "en-GB-SoniaNeural"; // Samantha-class British female
-let _currentAudio = null;
+// Best free TTS on Chrome with no backend: Chrome ships Google's network
+// voices (localService=false), which sound markedly better than the local OS
+// voices. Audio is synthesized by the browser via Google -- it never touches
+// any server we run. We prefer a British female (closest to the voice Nick
+// liked), then British male, then US, then any Google voice, then fall back to
+// the best local English voice on systems without the Google set (Safari, etc).
+const VOICE_PREFERENCES = [
+  (v) => v.name === "Google UK English Female",
+  (v) => v.name === "Google UK English Male",
+  (v) => v.name === "Google US English",
+  (v) => /^Google/.test(v.name) && /^en/i.test(v.lang),
+  (v) => v.localService && /^en-GB/i.test(v.lang) && v.default,
+  (v) => v.localService && /^en-GB/i.test(v.lang),
+  (v) => v.localService && /^en/i.test(v.lang) && v.default,
+  (v) => v.localService && /^en/i.test(v.lang),
+  (v) => /^en/i.test(v.lang),
+];
 
-// Picked voice for the demo: Tessa (macOS en-ZA). Falls back to a local
-// English voice if Tessa isn't installed on the visitor's system.
-const PREFERRED_NAME = "Tessa";
-
-function pickCueVoxLikeVoice(voices) {
+function pickBestVoice(voices) {
   if (!voices || !voices.length) return null;
-  const named = voices.find((v) => v.name === PREFERRED_NAME);
-  if (named) return named;
-  const locals = voices.filter((v) => v.localService);
-  const localEn = locals.filter((v) => /^en/i.test(v.lang));
-  return (
-    localEn.find((v) => v.default) ||
-    localEn.find((v) => /^en-us/i.test(v.lang)) ||
-    localEn[0] ||
-    locals.find((v) => v.default) ||
-    locals[0] ||
-    voices.find((v) => v.default) ||
-    voices[0]
-  );
+  for (const pref of VOICE_PREFERENCES) {
+    const match = voices.find(pref);
+    if (match) return match;
+  }
+  return voices.find((v) => v.default) || voices[0];
 }
 
 export function initTTS() {
@@ -62,7 +61,7 @@ export function initTTS() {
   }
   const loadVoices = () => {
     _voices = window.speechSynthesis.getVoices() || [];
-    _preferredVoice = pickCueVoxLikeVoice(_voices);
+    _preferredVoice = pickBestVoice(_voices);
     if (_preferredVoice) {
       log.boot("TTS ready · " + _preferredVoice.name + " · " + _preferredVoice.lang +
         " · local=" + (_preferredVoice.localService ? "yes" : "no") +
@@ -77,63 +76,50 @@ export function initTTS() {
 }
 
 export function speak(text) {
-  if (!_ttsEnabled || !text || typeof window === "undefined") {
+  if (!_ttsEnabled || !text || typeof window === "undefined" || !window.speechSynthesis) {
     return Promise.resolve();
   }
-  stopSpeaking(); // interrupt any prior speech (edge audio or synthesis)
-  if (_useEdge && _edgeEndpoint) {
-    return speakViaEdge(text).catch((e) => {
-      log.warn("edge-tts unavailable, using system voice · " + (e && e.message ? e.message : e));
-      return speakViaSynthesis(text);
-    });
+  window.speechSynthesis.cancel(); // interrupt prior speech
+  const chunks = chunkText(text);
+  log.info("TTS speak · " + text.length + " chars · " + chunks.length + " chunk(s) · " +
+    (_preferredVoice ? _preferredVoice.name : "system default"));
+  return chunks
+    .reduce((p, chunk) => p.then(() => speakChunk(chunk)), Promise.resolve())
+    .then(() => log.info("TTS end · " + text.length + " chars"));
+}
+
+// Google's network voices truncate long utterances (~200+ chars) and Chrome
+// stalls synthesis after ~15s. We dodge both: split into sentence-sized chunks
+// and run a resume() heartbeat while each chunk speaks.
+const CHUNK_LIMIT = 200;
+
+function chunkText(text) {
+  const sentences = text.match(/[^.!?]+[.!?]+[\s]*|[^.!?]+$/g) || [text];
+  const chunks = [];
+  let cur = "";
+  for (const s of sentences) {
+    if (cur && (cur + s).length > CHUNK_LIMIT) {
+      chunks.push(cur.trim());
+      cur = "";
+    }
+    cur += s;
   }
-  return speakViaSynthesis(text);
+  if (cur.trim()) chunks.push(cur.trim());
+  return chunks;
 }
 
-// Edge neural voice path: fetch MP3 from the proxy, play it via <audio>.
-// Rejects on fetch/playback failure so speak() can fall back.
-function speakViaEdge(text) {
-  const url = _edgeEndpoint +
-    "?voice=" + encodeURIComponent(_edgeVoice) +
-    "&text=" + encodeURIComponent(text);
-  log.info("TTS speak · edge · " + text.length + " chars · " + _edgeVoice);
-  return fetch(url).then((res) => {
-    if (!res.ok) throw new Error("proxy " + res.status);
-    return res.blob();
-  }).then((blob) => new Promise((resolve, reject) => {
-    const objUrl = URL.createObjectURL(blob);
-    const audio = new Audio(objUrl);
-    _currentAudio = audio;
-    const cleanup = () => {
-      URL.revokeObjectURL(objUrl);
-      if (_currentAudio === audio) _currentAudio = null;
-    };
-    audio.onended = () => { log.info("TTS end · edge · " + text.length + " chars"); cleanup(); resolve(); };
-    audio.onerror = () => { cleanup(); resolve(); }; // played-but-errored: don't double-speak
-    audio.play().catch((e) => { cleanup(); reject(e); }); // blocked/failed: let speak() fall back
-  }));
-}
-
-// System speechSynthesis path -- the universal fallback.
-function speakViaSynthesis(text) {
-  if (typeof window === "undefined" || !window.speechSynthesis) return Promise.resolve();
+function speakChunk(text) {
   return new Promise((resolve) => {
-    window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    // Leave u.voice unset → browser picks the system default. Only override
-    // if the caller explicitly chose a voice via setVoice(name).
     if (_preferredVoice) u.voice = _preferredVoice;
-    u.rate = 1.05;
+    u.rate = 1.0;
     u.pitch = 1.0;
-    u.onend = () => {
-      log.info("TTS end · " + text.length + " chars");
-      resolve();
-    };
-    u.onerror = (e) => {
-      log.warn("TTS error", e);
-      resolve();
-    };
-    log.info("TTS speak · system · " + text.length + " chars · " + (_preferredVoice ? _preferredVoice.name : "system default"));
+    const beat = setInterval(() => {
+      if (window.speechSynthesis.speaking) window.speechSynthesis.resume();
+      else clearInterval(beat);
+    }, 10000);
+    u.onend = () => { clearInterval(beat); resolve(); };
+    u.onerror = (e) => { clearInterval(beat); log.warn("TTS error", e); resolve(); };
     window.speechSynthesis.speak(u);
   });
 }
@@ -195,10 +181,10 @@ export function previewVoice(nameOrVoice, sampleText) {
 }
 
 // Walk through a filtered set of voices, speaking the sample line in each
-// with a short pause between. Default filter is local English voices —
-// the ones that sound natural, not the Google cloud ones.
+// with a short pause between. Default filter is all English voices, so the
+// Google network voices (the good ones on Chrome) show up alongside locals.
 //
-// opts.filter  : (voice) => bool    (default: local English)
+// opts.filter  : (voice) => bool    (default: English)
 // opts.text    : string             (default: DEFAULT_SAMPLE)
 // opts.gapMs   : number             (default: 400ms between voices)
 //
@@ -207,7 +193,7 @@ export function previewVoice(nameOrVoice, sampleText) {
 // current utterance ends.
 export async function previewAll(opts) {
   opts = opts || {};
-  const filter = opts.filter || ((v) => v.localService && /^en/i.test(v.lang));
+  const filter = opts.filter || ((v) => /^en/i.test(v.lang));
   const sample = opts.text || DEFAULT_SAMPLE;
   const gapMs = typeof opts.gapMs === "number" ? opts.gapMs : 400;
   const voices = _voices.filter(filter);
@@ -228,69 +214,14 @@ export const previewFilters = {
   localEnglish:  (v) => v.localService && /^en/i.test(v.lang),
   enUS:          (v) => /^en-us/i.test(v.lang),
   enUSLocal:     (v) => v.localService && /^en-us/i.test(v.lang),
+  google:        (v) => /^Google/.test(v.name),
 };
 
 export function stopSpeaking() {
-  if (_currentAudio) {
-    try { _currentAudio.pause(); } catch (e) { /* ignore */ }
-    _currentAudio = null;
-  }
   if (typeof window !== "undefined" && window.speechSynthesis) {
     window.speechSynthesis.cancel();
   }
   log.info("TTS stopped");
-}
-
-// ============================================
-// Edge voice controls + preview
-// ============================================
-
-// Curated set for the console preview walk. The British female voices are
-// the Samantha-class quality target; the rest are handy alternates.
-export const EDGE_VOICES = [
-  { name: "en-GB-SoniaNeural",   label: "Sonia · British female (Samantha-class)" },
-  { name: "en-GB-LibbyNeural",   label: "Libby · British female" },
-  { name: "en-GB-RyanNeural",    label: "Ryan · British male" },
-  { name: "en-GB-ThomasNeural",  label: "Thomas · British male" },
-  { name: "en-US-JennyNeural",   label: "Jenny · US female" },
-  { name: "en-US-AriaNeural",    label: "Aria · US female" },
-];
-
-export function setEdgeEndpoint(url) {
-  _edgeEndpoint = url || "";
-  log.info("edge endpoint · " + (_edgeEndpoint || "(disabled)"));
-}
-
-export function setEdgeVoice(name) {
-  _edgeVoice = name || _edgeVoice;
-  log.info("edge voice · " + _edgeVoice);
-}
-
-export function setUseEdge(on) {
-  _useEdge = !!on;
-  log.info("edge TTS " + (on ? "enabled" : "disabled (system voice only)"));
-}
-
-// Speak one sample line in a given edge voice without changing the default.
-export function previewEdge(voiceName, sampleText) {
-  const prev = _edgeVoice;
-  _edgeVoice = voiceName || _edgeVoice;
-  return speakViaEdge(sampleText || DEFAULT_SAMPLE)
-    .catch((e) => { log.warn("previewEdge failed · " + (e && e.message ? e.message : e)); })
-    .finally(() => { _edgeVoice = prev; });
-}
-
-// Walk the curated edge voices, speaking the sample in each with a pause.
-export async function previewEdgeAll(sampleText, gapMs) {
-  const text = sampleText || DEFAULT_SAMPLE;
-  const gap = typeof gapMs === "number" ? gapMs : 500;
-  log.beat("previewEdgeAll · " + EDGE_VOICES.length + " voices");
-  for (const v of EDGE_VOICES) {
-    log.info("→ " + v.label);
-    await previewEdge(v.name, text);
-    if (gap > 0) await new Promise((r) => setTimeout(r, gap));
-  }
-  log.info("previewEdgeAll · done");
 }
 
 export function setTTSEnabled(on) {
@@ -435,13 +366,6 @@ if (typeof window !== "undefined") {
     previewVoice,
     previewAll,
     previewFilters,
-    // edge neural TTS
-    setEdgeEndpoint,
-    setEdgeVoice,
-    setUseEdge,
-    previewEdge,
-    previewEdgeAll,
-    EDGE_VOICES,
     initPushToTalk,
     stopRecognition,
   };

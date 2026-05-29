@@ -33,7 +33,7 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.4.0";
+} from "./voice.js?v=v0.4.1";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
