@@ -584,7 +584,10 @@ function clearModelLabel() {
 function setState(state) {
   if (typeof window !== "undefined" && typeof window.setState === "function") {
     window.setState(state);
-    silenceLoops(); // setState plays "thinking" sound for thinking state — kill it
+    // Let the lifted setState play its own sounds — record for recording,
+    // thinking for thinking. The thinking sound is the chassis's active
+    // presence signal during inference, the same beat real cue-vox uses.
+    // We only silence the looping sounds AFTER a reply lands (in sendText).
   } else {
     const stateDot = document.querySelector(".state-dot__inner");
     const drawerStatusDot = document.getElementById("drawerStatusDot");
@@ -865,7 +868,125 @@ async function main() {
   wireSlider();
   log.info("slider listener attached · data-cue-slider + cue:slider-input event");
 
-  // TTS + push-to-talk.
+  // Voice unlock gate: Chrome requires a user gesture before mic access AND
+  // audio playback. Show a one-time "Click to enable voice" button until the
+  // visitor opts in. After they do, wire TTS + PTT and remember the choice
+  // in localStorage so returning visitors skip the gate.
+  if (localStorage.getItem("spectra-demo:voice-enabled") === "true") {
+    enableVoiceFeatures();
+  } else {
+    showVoiceUnlockButton();
+  }
+
+  // Remove any leftover redundant model-status line from earlier versions.
+  const stale = document.getElementById("modelStatus");
+  if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+
+  // Boot the model + onboarding regardless of voice state.
+  setState("loading");
+  setModelLabel("loading model…");
+
+  loadModel(rememberedVariant(), (p) => {
+    if (p && typeof p.progress === "number") {
+      setModelLabel("loading model… " + Math.round(p.progress * 100) + "%");
+    } else if (p && p.text) {
+      setModelLabel(p.text);
+    }
+  })
+    .then((handle) => {
+      modelHandle = handle;
+      const scripted = handle && handle.scriptedOnly;
+      clearModelLabel();
+      setState(scripted ? "idle" : "ready");
+      chime(scripted ? "ping" : "affirmative");
+      log.beat("model handle bound · " + (scripted ? "scripted" : "ready"));
+    })
+    .catch((e) => {
+      log.error("initial model load threw", e);
+      modelHandle = { scriptedOnly: true, generate: async () => "" };
+      clearModelLabel();
+      setState("error");
+      chime("error");
+      setTimeout(() => setState("idle"), 1500);
+    });
+
+  // Greeting + onboarding fires immediately so the demo opens with motion.
+  runOnboarding();
+}
+
+function showVoiceUnlockButton() {
+  const SR_ok = typeof window !== "undefined" &&
+    (window.SpeechRecognition || window.webkitSpeechRecognition);
+  const TTS_ok = typeof window !== "undefined" && window.speechSynthesis;
+  if (!SR_ok && !TTS_ok) {
+    log.warn("voice unlock skipped · neither SpeechRecognition nor speechSynthesis available");
+    return;
+  }
+
+  const slot = document.querySelector(".canvas__instructions");
+  if (!slot) {
+    enableVoiceFeatures(); // no UI hook — fall back to silent init
+    return;
+  }
+
+  slot.innerHTML = "";
+  const wrap = document.createElement("span");
+  wrap.style.cssText = "display: inline-flex; flex-direction: column; align-items: center; gap: 0.4em;";
+
+  const btn = document.createElement("button");
+  btn.id = "voiceEnableBtn";
+  btn.className = "btn btn--sm btn--primary";
+  btn.type = "button";
+  btn.textContent = "Click to enable voice";
+
+  const hint = document.createElement("small");
+  hint.style.cssText = "opacity: 0.65; font-size: 0.8em;";
+  hint.textContent = SR_ok && TTS_ok
+    ? "grants mic permission for push-to-talk and unlocks audio"
+    : (SR_ok ? "grants mic permission for push-to-talk" : "unlocks audio playback");
+
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    btn.textContent = "requesting…";
+
+    // 1. Request mic permission via getUserMedia. We immediately release the
+    // tracks — we only wanted the permission grant. SpeechRecognition will
+    // start its own session when the visitor holds Space.
+    if (SR_ok && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+        log.beat("mic permission granted");
+      } catch (e) {
+        log.warn("mic permission denied or failed", e);
+        btn.textContent = "click to retry (permission denied)";
+        btn.disabled = false;
+        return;
+      }
+    }
+
+    // 2. Silent utterance to unlock the speechSynthesis queue for this tab.
+    if (TTS_ok) {
+      try {
+        const u = new SpeechSynthesisUtterance(" ");
+        u.volume = 0;
+        window.speechSynthesis.speak(u);
+      } catch (e) { /* ignore */ }
+    }
+
+    // 3. Persist + restore the normal instruction text + wire everything.
+    localStorage.setItem("spectra-demo:voice-enabled", "true");
+    slot.textContent = "Hold SPACE to talk · or type in the drawer";
+    enableVoiceFeatures();
+    log.beat("voice unlocked · TTS + PTT live");
+  });
+
+  wrap.appendChild(btn);
+  wrap.appendChild(hint);
+  slot.appendChild(wrap);
+}
+
+function enableVoiceFeatures() {
   initTTS();
   // Push-to-talk flow:
   //   key down  → recognition.start() immediately (so the recognizer can
@@ -944,48 +1065,12 @@ async function main() {
   if (canvasStop) canvasStop.addEventListener("click", stopAll);
   if (drawerStop) drawerStop.addEventListener("click", (e) => { e.preventDefault(); stopAll(); });
 
-  // Restore the canonical instruction text.
+  // Restore the canonical instruction text (replaced by the unlock button
+  // when the gate was active; safe to set unconditionally here).
   const instructions = document.querySelector(".canvas__instructions");
   if (instructions) {
     instructions.textContent = "Hold SPACE to talk · or type in the drawer";
   }
-
-  // Remove any leftover redundant model-status line from earlier versions.
-  const stale = document.getElementById("modelStatus");
-  if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
-
-  // Single status surface (the lifted #drawerStatusText) shows the download
-  // progress directly while the dot pulses amber. When ready, the override
-  // clears and the existing timer takes over as "ready 0s, 1s, ...".
-  setState("loading");
-  setModelLabel("loading model…");
-
-  loadModel(rememberedVariant(), (p) => {
-    if (p && typeof p.progress === "number") {
-      setModelLabel("loading model… " + Math.round(p.progress * 100) + "%");
-    } else if (p && p.text) {
-      setModelLabel(p.text);
-    }
-  })
-    .then((handle) => {
-      modelHandle = handle;
-      const scripted = handle && handle.scriptedOnly;
-      clearModelLabel();
-      setState(scripted ? "idle" : "ready");
-      chime(scripted ? "ping" : "affirmative");
-      log.beat("model handle bound · " + (scripted ? "scripted" : "ready"));
-    })
-    .catch((e) => {
-      log.error("initial model load threw", e);
-      modelHandle = { scriptedOnly: true, generate: async () => "" };
-      clearModelLabel();
-      setState("error");
-      chime("error");
-      setTimeout(() => setState("idle"), 1500);
-    });
-
-  // Greeting + onboarding fires immediately so the demo opens with motion.
-  runOnboarding();
 }
 
 // Console handle for inspection. Type `SpectraDemo.systemPrompt()` in DevTools

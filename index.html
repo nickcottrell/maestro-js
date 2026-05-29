@@ -9,16 +9,16 @@
     <link rel="stylesheet" href="https://nickcottrell.github.io/haberdash/haberdash.css">
 
     <!-- VRGB Theme (static fallback) -->
-    <link id="themeSheet" rel="stylesheet" href="static/css/cue-vox-theme.css?v=v0.3.7">
+    <link id="themeSheet" rel="stylesheet" href="static/css/cue-vox-theme.css?v=v0.3.9">
 
     <!-- Spectra Theme (snapshot from AWS endpoint, lifted at build time) -->
-    <link id="spectraThemeSheet" rel="stylesheet" href="static/css/spectra-theme.css?v=v0.3.7">
+    <link id="spectraThemeSheet" rel="stylesheet" href="static/css/spectra-theme.css?v=v0.3.9">
 
     <!-- Shared icon glyphs -->
-    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.3.7">
+    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.3.9">
 
     <!-- Layout/Structure (cue-vox-specific) -->
-    <link rel="stylesheet" href="static/css/style.css?v=v0.3.7">
+    <link rel="stylesheet" href="static/css/style.css?v=v0.3.9">
 
     <!-- spectra-demo state dot extensions: loading (amber) + ready (green) -->
     <style>
@@ -46,10 +46,10 @@
     <script src="https://cdn.jsdelivr.net/npm/marked@14/marked.min.js"></script>
 
     <!-- Branded console logger — fires startup banner; classic scripts read window.SpectraLog -->
-    <script type="module" src="static/js/log.js?v=v0.3.7"></script>
+    <script type="module" src="static/js/log.js?v=v0.3.9"></script>
 
     <!-- WebLLM loader (Ninja B owns; safe to include early so it preloads) -->
-    <script type="module" src="static/js/webllm-loader.js?v=v0.3.7"></script>
+    <script type="module" src="static/js/webllm-loader.js?v=v0.3.9"></script>
 </head>
 <body>
     <!-- Drop Viewer Overlay -->
@@ -207,18 +207,18 @@
     </div>
 
     <!-- Substrate stub: fakes Socket.IO + Flask backend. MUST load before app.js. -->
-    <script src="static/js/substrate-stub.js?v=v0.3.7"></script>
+    <script src="static/js/substrate-stub.js?v=v0.3.9"></script>
 
     <!-- Token model (Ninja B owns) -->
-    <script type="module" src="static/js/tokens.js?v=v0.3.7"></script>
+    <script type="module" src="static/js/tokens.js?v=v0.3.9"></script>
 
     <!-- Application Script -->
-    <script src="static/js/app.js?v=v0.3.7"></script>
+    <script src="static/js/app.js?v=v0.3.9"></script>
 
     <!-- TTS + push-to-talk (Web Speech APIs, pure browser) -->
-    <script type="module" src="static/js/voice.js?v=v0.3.7"></script>
+    <script type="module" src="static/js/voice.js?v=v0.3.9"></script>
 
     <!-- Drawer chat wiring (Ninja B owns; binds drawer to substrate-stub + WebLLM + voice) -->
-    <script type="module" src="static/js/drawer-chat.js?v=v0.3.7"></script>
+    <script type="module" src="static/js/drawer-chat.js?v=v0.3.9"></script>
 </body>
 </html>
