@@ -5,6 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>cue-vox</title>
 
+    <!-- Build version — inline so it is NEVER cache-stale (the HTML is always
+         revalidated). This is the human-visible build label: bump it on every
+         deploy. Read it any time in the console with  MAESTRO_JS.version -->
+    <script>
+      window.MAESTRO_JS = { version: "v0.4.1", built: "2026-05-29" };
+      console.log(
+        "%c maestro-js " + window.MAESTRO_JS.version +
+        " %c " + window.MAESTRO_JS.built + " ",
+        "background:#0f2d3d;color:#7fd4ff;font-weight:700;padding:3px 8px;" +
+        "border-radius:3px 0 0 3px;font-family:ui-monospace,monospace;",
+        "background:#143a4d;color:#9bb;padding:3px 8px;" +
+        "border-radius:0 3px 3px 0;font-family:ui-monospace,monospace;"
+      );
+    </script>
+
     <!-- Haberdash CSS (base components + default tokens) -->
     <link rel="stylesheet" href="https://nickcottrell.github.io/haberdash/haberdash.css">
 
