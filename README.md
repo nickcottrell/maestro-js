@@ -26,6 +26,9 @@ A two-pane chassis running entirely in your browser:
 - **Vector intents + steering** — substrate-grounded intents fire before the
   model; sliders are the dispatch, not a hidden tuning knob.
 - **Voice** — optional push-to-talk + TTS, gated behind a one-time unlock.
+  TTS uses Microsoft's free Edge neural voices (default British `Sonia`) via a
+  tiny no-key proxy (`tts-proxy/`); it falls back to the browser's built-in
+  voice if the proxy is unreachable.
 - **Presence dot** — one pulsing-dot primitive, multi-source, replacing the
   spinner/avatar split.
 
@@ -61,8 +64,11 @@ This is a demo. It is deliberately bounded, and honest about it:
   no sync, no server-side state.
 - **No real integrations.** The Socket.IO / Flask backend that production uses
   is replaced by a client-side stub (`static/js/substrate-stub.js`) that fakes
-  the endpoints from static JSON. Outbound traffic is limited to static asset
-  GETs and the optional model-weight download.
+  the endpoints from static JSON. The one genuine outbound call is optional:
+  if you enable voice, the assistant's reply text is sent to the edge-tts proxy
+  (`tts-proxy/`, deployed to Deno) which relays it to Microsoft's free neural
+  voice endpoint and streams audio back. No key, no account; disable voice and
+  there is zero outbound beyond static asset GETs and the model-weight download.
 - **Frozen theme.** The Spectra theme is snapshotted at build time, so it won't
   track live Spectra theme changes.
 
@@ -114,6 +120,7 @@ data/
   cuesheets.json                   cuesheet fixtures
   scripted-fallback.json           cap-trip / no-WebGPU corpus
 docs/policies/                     governance ladder, mirrored at demo scale
+tts-proxy/                         free edge-tts proxy (Deno) -- neural voices
 .github/workflows/pages.yml        static deploy to GitHub Pages
 CONTRACTS.md                       swarm interface contract
 ```
@@ -125,8 +132,10 @@ CONTRACTS.md                       swarm interface contract
 - **Local-only persistence.** `sessionStorage` for thermal tokens (dies on tab
   close); `localStorage` for bounded, clearable preferences.
 - **Synthetic persona only.** No real user data, ever.
-- **No telemetry, no remote write.** Outbound is limited to static asset GETs
-  and the opt-in WebLLM weight download from a public CDN.
+- **No telemetry, no remote write.** Outbound is limited to static asset GETs,
+  the opt-in WebLLM weight download from a public CDN, and — only if voice is
+  enabled — reply text sent to the edge-tts proxy for synthesis. Nothing is
+  logged or persisted server-side; the proxy holds no key and no account.
 - **Constitution → doctrine → statute → regulation.** The full governance ladder
   is mirrored at demo scale under `docs/policies/`. Not skipping the ladder is
   the load-bearing move.
