@@ -9,25 +9,47 @@
     <link rel="stylesheet" href="https://nickcottrell.github.io/haberdash/haberdash.css">
 
     <!-- VRGB Theme (static fallback) -->
-    <link id="themeSheet" rel="stylesheet" href="static/css/cue-vox-theme.css?v=v0.2.3">
+    <link id="themeSheet" rel="stylesheet" href="static/css/cue-vox-theme.css?v=v0.3.7">
 
     <!-- Spectra Theme (snapshot from AWS endpoint, lifted at build time) -->
-    <link id="spectraThemeSheet" rel="stylesheet" href="static/css/spectra-theme.css?v=v0.2.3">
+    <link id="spectraThemeSheet" rel="stylesheet" href="static/css/spectra-theme.css?v=v0.3.7">
 
     <!-- Shared icon glyphs -->
-    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.2.3">
+    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.3.7">
 
     <!-- Layout/Structure (cue-vox-specific) -->
-    <link rel="stylesheet" href="static/css/style.css?v=v0.2.3">
+    <link rel="stylesheet" href="static/css/style.css?v=v0.3.7">
+
+    <!-- spectra-demo state dot extensions: loading (amber) + ready (green) -->
+    <style>
+      .state-dot__inner[data-state="loading"],
+      .status-dot[data-state="loading"] {
+        background: var(--state-transcribing, #ffa500);
+        animation: spectra-pulse 1.2s ease-in-out infinite;
+      }
+      .state-dot__inner[data-state="ready"],
+      .status-dot[data-state="ready"] {
+        background: var(--state-speaking, #00d27a);
+        border: 2px solid color-mix(in srgb, var(--state-speaking, #00d27a) 60%, white);
+      }
+      .state-dot__inner[data-state="error"],
+      .status-dot[data-state="error"] {
+        background: #d6452f;
+      }
+      @keyframes spectra-pulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50%      { opacity: 0.55; transform: scale(0.9); }
+      }
+    </style>
 
     <!-- Markdown rendering -->
     <script src="https://cdn.jsdelivr.net/npm/marked@14/marked.min.js"></script>
 
     <!-- Branded console logger — fires startup banner; classic scripts read window.SpectraLog -->
-    <script type="module" src="static/js/log.js?v=v0.2.3"></script>
+    <script type="module" src="static/js/log.js?v=v0.3.7"></script>
 
     <!-- WebLLM loader (Ninja B owns; safe to include early so it preloads) -->
-    <script type="module" src="static/js/webllm-loader.js?v=v0.2.3"></script>
+    <script type="module" src="static/js/webllm-loader.js?v=v0.3.7"></script>
 </head>
 <body>
     <!-- Drop Viewer Overlay -->
@@ -185,15 +207,18 @@
     </div>
 
     <!-- Substrate stub: fakes Socket.IO + Flask backend. MUST load before app.js. -->
-    <script src="static/js/substrate-stub.js?v=v0.2.3"></script>
+    <script src="static/js/substrate-stub.js?v=v0.3.7"></script>
 
     <!-- Token model (Ninja B owns) -->
-    <script type="module" src="static/js/tokens.js?v=v0.2.3"></script>
+    <script type="module" src="static/js/tokens.js?v=v0.3.7"></script>
 
     <!-- Application Script -->
-    <script src="static/js/app.js?v=v0.2.3"></script>
+    <script src="static/js/app.js?v=v0.3.7"></script>
 
-    <!-- Drawer chat wiring (Ninja B owns; binds drawer to substrate-stub + WebLLM) -->
-    <script type="module" src="static/js/drawer-chat.js?v=v0.2.3"></script>
+    <!-- TTS + push-to-talk (Web Speech APIs, pure browser) -->
+    <script type="module" src="static/js/voice.js?v=v0.3.7"></script>
+
+    <!-- Drawer chat wiring (Ninja B owns; binds drawer to substrate-stub + WebLLM + voice) -->
+    <script type="module" src="static/js/drawer-chat.js?v=v0.3.7"></script>
 </body>
 </html>

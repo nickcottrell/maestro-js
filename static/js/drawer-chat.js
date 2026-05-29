@@ -26,6 +26,15 @@ import {
   rememberedVariant,
 } from "./webllm-loader.js";
 
+import {
+  initTTS,
+  speak as ttsSpeak,
+  stopSpeaking,
+  isTTSEnabled,
+  initPushToTalk,
+  stopRecognition,
+} from "./voice.js";
+
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
 
@@ -89,6 +98,8 @@ function appendCard(role, text) {
   const body = document.createElement("div");
   body.className = "card__body";
   const p = document.createElement("p");
+  // Preserve newlines from multi-line scripted responses (help, etc.).
+  p.style.whiteSpace = "pre-wrap";
   p.textContent = text;
   body.appendChild(p);
 
@@ -107,27 +118,90 @@ function normalize(text) {
   return (text || "").toLowerCase().trim().replace(/[.!?]+$/, "");
 }
 
-// Detect intent via EXACT phrase match against fallback.intent_routes.
-// Special case: "status on <name>" — parameterized, returns the captured name.
-// Returns { intent: "...", arg?: "..." } or { intent: "unknown" }.
+// Three-stage intent detection:
+//   1. EXACT match against fallback.intent_routes  (canonical phrases — instant)
+//   2. PARAMETERIZED regex from fallback.intent_regex (status on / add track / etc.)
+//   3. VECTOR keyword scoring from fallback.intent_keywords
+//        (each intent has weighted keywords; user tokens score each intent;
+//         best intent above fallback.intent_threshold wins)
+//
+// Stage 3 is the "vector" lane — it forgives variation without going fuzzy.
+// "what's heating up", "what's getting attention", "show me hot stuff" all
+// score high on `whats_hot` because each carries one or two weighted tokens.
+// Tunable from JSON; no code changes needed to add coverage.
+
 function detectIntent(text) {
   if (!fallback) return { intent: "unknown" };
   const norm = normalize(text);
 
-  // Parameterized: status on <name>
-  const statusMatch = norm.match(/^status on (.+)$/);
-  if (statusMatch) {
-    return { intent: "status_on", arg: statusMatch[1].trim() };
-  }
-
+  // Stage 1: EXACT match.
   const routes = fallback.intent_routes || fallback.intents || {};
   for (const intent in routes) {
-    const phrases = routes[intent] || [];
-    for (const p of phrases) {
-      if (norm === normalize(p)) return { intent: intent };
+    for (const p of routes[intent] || []) {
+      if (norm === normalize(p)) {
+        log.info("intent exact · " + intent + " · matched \"" + p + "\"");
+        return { intent: intent, source: "exact" };
+      }
     }
   }
+
+  // Stage 2: PARAMETERIZED regex (multiple patterns per intent for coverage).
+  const regexes = fallback.intent_regex || {};
+  for (const intent in regexes) {
+    for (const pattern of regexes[intent] || []) {
+      try {
+        const m = norm.match(new RegExp(pattern));
+        if (m) {
+          const arg = m[1] ? m[1].trim() : null;
+          log.info("intent regex · " + intent + (arg ? " · arg=\"" + arg + "\"" : "") + " · pattern=" + pattern);
+          return { intent: intent, arg: arg, source: "regex" };
+        }
+      } catch (e) {
+        log.warn("intent regex compile failed · " + pattern, e);
+      }
+    }
+  }
+
+  // Stage 3: VECTOR keyword scoring.
+  const scored = scoreIntents(norm);
+  const top = Object.entries(scored)
+    .sort((a, b) => b[1] - a[1])
+    .filter(([, s]) => s > 0)
+    .slice(0, 4);
+  if (top.length) {
+    log.info("intent scoring · " + top.map(([i, s]) => i + "=" + s).join(", "));
+  }
+  const threshold = fallback.intent_threshold != null ? fallback.intent_threshold : 3;
+  if (top.length && top[0][1] >= threshold) {
+    log.info("intent vector · " + top[0][0] + " · score=" + top[0][1] + " · threshold=" + threshold);
+    return { intent: top[0][0], score: top[0][1], source: "vector" };
+  }
+
   return { intent: "unknown" };
+}
+
+// Pure scorer — returns { intentName: score } for every intent in the
+// fingerprint table. Exposed via SpectraDemo.scoreIntents for console play.
+function scoreIntents(textOrNormalized) {
+  const norm = typeof textOrNormalized === "string"
+    ? (textOrNormalized.toLowerCase().trim() === textOrNormalized ? textOrNormalized : normalize(textOrNormalized))
+    : "";
+  const tokens = new Set(norm.split(/\s+/).filter(Boolean));
+  // Also include bigrams (joined with underscore) so multi-word keywords work:
+  const tokenArr = norm.split(/\s+/).filter(Boolean);
+  for (let i = 0; i < tokenArr.length - 1; i++) {
+    tokens.add(tokenArr[i] + "_" + tokenArr[i + 1]);
+  }
+  const keywords = (fallback && fallback.intent_keywords) || {};
+  const out = {};
+  for (const intent in keywords) {
+    let s = 0;
+    for (const kw in keywords[intent]) {
+      if (tokens.has(kw.toLowerCase())) s += keywords[intent][kw];
+    }
+    out[intent] = s;
+  }
+  return out;
 }
 
 // ---------- substrate slot resolution ----------
@@ -272,6 +346,14 @@ function intentReply(text) {
   if (intent === "unknown") return null;
 
   log.beat("intent matched · " + intent + (arg ? " · arg=\"" + arg + "\"" : ""));
+
+  // Parameterized: add track <name>  ->  mint a token + push to pipeline.
+  if (intent === "add_track") {
+    const { name, hex } = fireFieldRoundTrip(arg);
+    const tmpl = (fallback.responses || {}).add_track_ack ||
+      "Filed {{name}} as a new track. Look at the pipeline — it just picked up a fresh band of color.";
+    return fillSlots(tmpl, { name: name, hex: hex });
+  }
 
   // Parameterized: status on <name>
   if (intent === "status_on") {
@@ -460,6 +542,71 @@ function writePirateSlider(value) {
   log.info("slider:pirate · value=" + v + " · semantic=" + semantic + " · hex=" + hex);
 }
 
+// ---------- state dot + status text + sound chimes ----------
+//
+// One status surface: the lifted #drawerStatusText (and #canvasStatus). The
+// lifted app.js auto-ticks it as "{state} 0s, 1s, …" — perfect for "ready
+// 2m 47s" and "thinking 3s". To show MODEL DOWNLOAD progress on the same
+// surface during load, we monkey-patch window.updateStatusTimer to use our
+// override label when set. When the label clears, the timer resumes ticking.
+
+let _modelLabelOverride = null;
+
+if (typeof window !== "undefined" && typeof window.updateStatusTimer === "function") {
+  const originalUpdate = window.updateStatusTimer;
+  window.updateStatusTimer = function () {
+    if (_modelLabelOverride != null) {
+      const drawerStatusText = document.getElementById("drawerStatusText");
+      const canvasStatus = document.getElementById("canvasStatus");
+      if (drawerStatusText) drawerStatusText.textContent = _modelLabelOverride;
+      if (canvasStatus) canvasStatus.textContent = _modelLabelOverride;
+    } else {
+      originalUpdate.call(this);
+    }
+  };
+  log.boot("updateStatusTimer hook installed · override label drives loading text");
+}
+
+// During model download: write the progress label and let the existing timer
+// tick render it via our hook. Also write IMMEDIATELY so there's no 1s lag.
+function setModelLabel(label) {
+  _modelLabelOverride = label;
+  const drawerStatusText = document.getElementById("drawerStatusText");
+  const canvasStatus = document.getElementById("canvasStatus");
+  if (drawerStatusText) drawerStatusText.textContent = label;
+  if (canvasStatus) canvasStatus.textContent = label;
+}
+
+function clearModelLabel() {
+  _modelLabelOverride = null;
+}
+
+function setState(state) {
+  if (typeof window !== "undefined" && typeof window.setState === "function") {
+    window.setState(state);
+    silenceLoops(); // setState plays "thinking" sound for thinking state — kill it
+  } else {
+    const stateDot = document.querySelector(".state-dot__inner");
+    const drawerStatusDot = document.getElementById("drawerStatusDot");
+    if (stateDot) stateDot.setAttribute("data-state", state);
+    if (drawerStatusDot) drawerStatusDot.setAttribute("data-state", state);
+  }
+  log.info("state · " + state);
+}
+
+function chime(name) {
+  if (typeof window !== "undefined" && typeof window.playSound === "function") {
+    window.playSound(name);
+  }
+}
+
+function silenceLoops() {
+  if (typeof window !== "undefined" && typeof window.stopSound === "function") {
+    window.stopSound("thinking");
+    window.stopSound("working");
+  }
+}
+
 // ---------- send pipeline ----------
 
 async function generateReply(userText) {
@@ -485,8 +632,8 @@ async function generateReply(userText) {
   // 3. Freeform → live model if we have one.
   if (modelHandle && !modelHandle.scriptedOnly) {
     try {
-      const prompt = buildPrompt(userText);
-      const reply = await modelHandle.generate(prompt);
+      const messages = buildMessages(userText);
+      const reply = await modelHandle.generate(messages, { temperature: 0.4, max_tokens: 180 });
       if (reply && reply.trim()) return reply.trim();
     } catch (e) {
       log.warn("live model failed, falling through to scripted", e);
@@ -497,15 +644,119 @@ async function generateReply(userText) {
   return scriptedReply(userText);
 }
 
-function buildPrompt(userText) {
-  // Lightweight grounding — give the model the substrate context it needs
-  // without dumping the whole JSON.
-  const grounding =
-    "You are cue-vox, a calm assistant for a personal-ops chassis. " +
-    "Today is " + (substrate ? (substrate.today_label || substrate.today) : "today") + ". " +
-    "Active tracks: " + substrateSlot("active_projects") + ". " +
-    "Reply in 1–3 short sentences.";
-  return grounding + "\n\nUser: " + userText + "\nAssistant:";
+// ---------- model steering ----------
+//
+// The Qwen 0.5B Instruct in the browser is small. It needs structured
+// steering or it babbles. We build a proper messages[] with a system prompt
+// that injects current substrate state + voice rules + a refusal pattern
+// for things outside its lane (status questions go to substrate commands,
+// not to the model). The substrate IS the steering — change the JSON and
+// the prompt changes with it.
+
+function buildSystemPrompt() {
+  if (!substrate) {
+    return "You are cue-vox, the chat surface of a personal-ops chassis. Substrate unavailable.";
+  }
+  const today = substrate.today_label || substrate.today || "today";
+  const weather = substrate.weather_today
+    ? (substrate.weather_today.desc || "—") + ", " + (substrate.weather_today.high_f || "—") + "/" + (substrate.weather_today.low_f || "—") + "°F"
+    : "—";
+  const ambient = substrate.ambient || "—";
+
+  const tracks = activeProjects().map((p) => {
+    const todayHeat = Math.round(todayHeatFor(p));
+    const note = latestNoteFor(p);
+    const noteFrag = note ? " — \"" + note.body.slice(0, 70) + (note.body.length > 70 ? "…" : "") + "\"" : "";
+    return "  - " + p.name + " (" + (p.completion || 0) + "%, today heat " + todayHeat + ", hex " + p.hex + ")" + noteFrag;
+  }).join("\n");
+
+  const routines = (substrate.routines || []).map((r) =>
+    r.name + " (" + (r.today_state || "—") + ")"
+  ).join(", ");
+
+  return [
+    "You are cue-vox, the chat surface of a personal-ops chassis. The visitor is interacting with a synthetic-substrate demo running entirely in their browser.",
+    "",
+    "VOICE:",
+    "- 1 to 3 short sentences per reply. No bullet points, no lists, no markdown.",
+    "- Calm, observant, terse. Lowercase is fine.",
+    "- No follow-up questions unless the message is genuinely ambiguous.",
+    "- Don't break character. No meta-commentary about being an AI.",
+    "",
+    "SUBSTRATE (the visitor's synthetic week):",
+    "Today: " + today + ". Weather: " + weather + ". Ambient: " + ambient,
+    "",
+    "Active tracks:",
+    tracks,
+    "",
+    "Routines today: " + routines,
+    "",
+    "RULES:",
+    "- Don't invent projects, dates, percentages, or facts beyond the substrate above.",
+    "- For status questions (what's hot, what's drifting, status on X, etc.), tell the visitor to type those exact commands — the chassis answers them from substrate directly and you don't need to. Do NOT try to summarize status yourself.",
+    "- You're a small in-browser model (Qwen 0.5B). If asked something outside the substrate's scope, say so plainly.",
+    "- Honor the pirate slider: the chassis re-modulates your output if the slider is hot. You don't need to write like a pirate yourself.",
+  ].join("\n");
+}
+
+function buildMessages(userText) {
+  return [
+    { role: "system", content: buildSystemPrompt() },
+    { role: "user", content: userText },
+  ];
+}
+
+async function sendText(text) {
+  if (!text || !text.trim()) return;
+  text = text.trim();
+
+  const mode = modelHandle && !modelHandle.scriptedOnly ? "live" : "scripted";
+  log.group("user message · " + text.length + " chars · mode=" + mode);
+  log.info("text: " + (text.length > 80 ? text.slice(0, 77) + "…" : text));
+
+  appendCard("user", text);
+  chime("affirmative");
+
+  heatToken("ctx_slider_pirate", "token_read");
+
+  setState("thinking");
+
+  let reply;
+  try {
+    reply = await generateReply(text);
+  } catch (e) {
+    log.error("generateReply threw", e);
+    reply = "Something went sideways. Type 'help' for substrate commands.";
+    silenceLoops();
+    setState("error");
+    chime("error");
+    setTimeout(() => setState("ready"), 1500);
+    appendCard("assistant", reply);
+    log.groupEnd();
+    return;
+  }
+
+  const intensity = pirateIntensity();
+  if (intensity > 0) {
+    log.info("pirate modulation · intensity=" + intensity.toFixed(2));
+    reply = applyPirateModulation(reply, intensity);
+  }
+  appendCard("assistant", reply);
+  silenceLoops();
+  log.info("reply rendered · " + reply.length + " chars");
+
+  // TTS the reply if available. Dot reads "speaking 0s, 1s, …" via the
+  // lifted timer while it plays. On end (or if TTS is unavailable), drop
+  // back to ready with a soft ping.
+  if (isTTSEnabled() && typeof window !== "undefined" && window.speechSynthesis) {
+    setState("speaking");
+    await ttsSpeak(reply);
+    setState("ready");
+  } else {
+    setState("ready");
+    chime("ping");
+  }
+  log.groupEnd();
 }
 
 async function handleSend() {
@@ -514,25 +765,7 @@ async function handleSend() {
   const text = dom.input.value.trim();
   if (!text) return;
   dom.input.value = "";
-
-  const mode = modelHandle && !modelHandle.scriptedOnly ? "live" : "scripted";
-  log.group("user message · " + text.length + " chars · mode=" + mode);
-  log.info("text: " + (text.length > 80 ? text.slice(0, 77) + "…" : text));
-
-  appendCard("user", text);
-
-  // Heat the slider read so the next reply reflects current intensity.
-  heatToken("ctx_slider_pirate", "token_read");
-
-  let reply = await generateReply(text);
-  const intensity = pirateIntensity();
-  if (intensity > 0) {
-    log.info("pirate modulation · intensity=" + intensity.toFixed(2));
-    reply = applyPirateModulation(reply, intensity);
-  }
-  appendCard("assistant", reply);
-  log.info("reply rendered · " + reply.length + " chars");
-  log.groupEnd();
+  await sendText(text);
 }
 
 function wireDrawer() {
@@ -587,16 +820,9 @@ function runOnboarding() {
     setTimeout(() => appendCard("assistant", line), delay);
     delay += ONBOARDING_DELAY_MS;
   });
-
-  // After the canned lines, ask for a project name.
-  if (fallback.field_round_trip && fallback.field_round_trip.prompt) {
-    setTimeout(() => {
-      appendCard("assistant", fallback.field_round_trip.prompt);
-      onboardingPhase = "awaiting_project_name";
-    }, delay + 100);
-  } else {
-    onboardingPhase = "done";
-  }
+  // No auto-demand for a project name. The field round-trip beat lives
+  // behind the explicit `add track <name>` command (see detectIntent).
+  onboardingPhase = "done";
 }
 
 // ---------- model picker mount ----------
@@ -639,43 +865,140 @@ async function main() {
   wireSlider();
   log.info("slider listener attached · data-cue-slider + cue:slider-input event");
 
-  // Mount a dedicated model-status line. We can't use #drawerStatusText —
-  // the lifted app.js owns that for its idle counter and overwrites it
-  // every tick.
-  const drawerStatusRow = document.querySelector("#drawer .drawer-status")
-    || document.getElementById("drawer");
-  let statusEl = document.getElementById("modelStatus");
-  if (!statusEl && drawerStatusRow) {
-    statusEl = document.createElement("div");
-    statusEl.id = "modelStatus";
-    statusEl.className = "model-status";
-    statusEl.style.cssText = "font-size: 0.85em; opacity: 0.7; padding: 0.25em 0.5em;";
-    drawerStatusRow.insertAdjacentElement("afterend", statusEl);
+  // TTS + push-to-talk.
+  initTTS();
+  // Push-to-talk flow:
+  //   key down  → recognition.start() immediately (so the recognizer can
+  //               warm up); dot goes amber pulsing for ~1s as a "wait for
+  //               the red" cue. This stops the first syllable from being
+  //               eaten by Web Speech's initialization latency.
+  //   t = 1s    → dot turns red, record sound, lifted timer starts ticking.
+  //               User starts speaking on the red.
+  //   key up    → recognition stops → final transcript renders as user
+  //               message in the conversation → model thinks
+  // The textarea is never touched by PTT — that's the cue-vox contract.
+
+  const WARMUP_MS = 1000;
+  let _warmupTimer = null;
+
+  function setDotOnly(state) {
+    const stateDot = document.querySelector(".state-dot__inner");
+    const drawerStatusDot = document.getElementById("drawerStatusDot");
+    if (stateDot) stateDot.setAttribute("data-state", state);
+    if (drawerStatusDot) drawerStatusDot.setAttribute("data-state", state);
   }
-  const setStatus = (label) => { if (statusEl) statusEl.textContent = label; };
-  setStatus("loading model…");
+
+  function cancelWarmup() {
+    if (_warmupTimer) {
+      clearTimeout(_warmupTimer);
+      _warmupTimer = null;
+    }
+  }
+
+  initPushToTalk({
+    onStart: () => {
+      stopSpeaking(); // barge-in: PTT cancels any ongoing TTS
+      cancelWarmup();
+      // Warm-up window: amber pulsing dot, no sound, recognition starting
+      // in the background. Tells the visitor "wait for the red".
+      setDotOnly("loading");
+      setModelLabel("listening in a sec…");
+
+      _warmupTimer = setTimeout(() => {
+        _warmupTimer = null;
+        clearModelLabel();
+        setState("recording"); // red dot, record sound, "recording 30s"
+      }, WARMUP_MS);
+    },
+    onTranscript: (transcript) => {
+      cancelWarmup();
+      clearModelLabel();
+      setState("transcribing");
+      sendText(transcript);
+    },
+    onEnd: () => {
+      cancelWarmup();
+      clearModelLabel();
+      setTimeout(() => {
+        if (typeof window !== "undefined" &&
+            (window.currentState === "recording" || window.currentState === "loading")) {
+          setState("ready");
+        }
+      }, 80);
+    },
+    onError: () => {
+      cancelWarmup();
+      clearModelLabel();
+      setState("ready");
+    },
+  });
+
+  // Wire the stop-audio buttons that the lifted shell already has.
+  const canvasStop = document.getElementById("canvasStopBtn");
+  const drawerStop = document.getElementById("drawerStopLink");
+  const stopAll = () => {
+    stopSpeaking();
+    stopRecognition();
+    setState("ready");
+  };
+  if (canvasStop) canvasStop.addEventListener("click", stopAll);
+  if (drawerStop) drawerStop.addEventListener("click", (e) => { e.preventDefault(); stopAll(); });
+
+  // Restore the canonical instruction text.
+  const instructions = document.querySelector(".canvas__instructions");
+  if (instructions) {
+    instructions.textContent = "Hold SPACE to talk · or type in the drawer";
+  }
+
+  // Remove any leftover redundant model-status line from earlier versions.
+  const stale = document.getElementById("modelStatus");
+  if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+
+  // Single status surface (the lifted #drawerStatusText) shows the download
+  // progress directly while the dot pulses amber. When ready, the override
+  // clears and the existing timer takes over as "ready 0s, 1s, ...".
+  setState("loading");
+  setModelLabel("loading model…");
 
   loadModel(rememberedVariant(), (p) => {
     if (p && typeof p.progress === "number") {
-      setStatus("loading model… " + Math.round(p.progress * 100) + "%");
+      setModelLabel("loading model… " + Math.round(p.progress * 100) + "%");
     } else if (p && p.text) {
-      setStatus(p.text);
+      setModelLabel(p.text);
     }
   })
     .then((handle) => {
       modelHandle = handle;
-      const ready = handle && handle.scriptedOnly ? "scripted mode" : "ready";
-      setStatus(ready);
-      log.beat("model handle bound · " + ready);
+      const scripted = handle && handle.scriptedOnly;
+      clearModelLabel();
+      setState(scripted ? "idle" : "ready");
+      chime(scripted ? "ping" : "affirmative");
+      log.beat("model handle bound · " + (scripted ? "scripted" : "ready"));
     })
     .catch((e) => {
       log.error("initial model load threw", e);
       modelHandle = { scriptedOnly: true, generate: async () => "" };
-      setStatus("scripted mode");
+      clearModelLabel();
+      setState("error");
+      chime("error");
+      setTimeout(() => setState("idle"), 1500);
     });
 
   // Greeting + onboarding fires immediately so the demo opens with motion.
   runOnboarding();
+}
+
+// Console handle for inspection. Type `SpectraDemo.systemPrompt()` in DevTools
+// to see exactly what Qwen is being steered with.
+if (typeof window !== "undefined") {
+  window.SpectraDemo = {
+    systemPrompt: buildSystemPrompt,
+    buildMessages: buildMessages,
+    detectIntent: detectIntent,
+    scoreIntents: (text) => scoreIntents(normalize(text)),
+    substrate: () => substrate,
+    sendText: sendText,
+  };
 }
 
 if (document.readyState === "loading") {

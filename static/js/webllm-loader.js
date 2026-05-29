@@ -82,19 +82,39 @@ function liveHandle(engine, variant) {
   return {
     scriptedOnly: false,
     variant: variant,
-    generate: async (prompt) => {
+    // generate(input, opts?)
+    //   input: string  -> wrapped as a single user message (legacy)
+    //          messages -> [{ role, content }, ...] passed through
+    //   opts.temperature, opts.max_tokens, opts.top_p, opts.stop — sampling
+    generate: async (input, opts) => {
       if (!engine) throw new Error("[webllm-loader] engine not loaded");
       const gStart = Date.now();
-      log.info("generate · prompt " + prompt.length + " chars · " + variant);
+      const messages = typeof input === "string"
+        ? [{ role: "user", content: input }]
+        : input;
+      const sysChars = (messages.find((m) => m.role === "system") || {}).content
+        ? (messages.find((m) => m.role === "system").content || "").length
+        : 0;
+      const userChars = (messages.find((m) => m.role === "user") || {}).content
+        ? (messages.find((m) => m.role === "user").content || "").length
+        : 0;
+      const params = Object.assign({
+        messages: messages,
+        stream: false,
+        temperature: 0.4,
+        max_tokens: 200,
+      }, opts || {});
+      log.info("generate · sys " + sysChars + " chars · user " + userChars + " chars · temp=" + params.temperature + " · max=" + params.max_tokens + " · " + variant);
       try {
-        const reply = await engine.chat.completions.create({
-          messages: [{ role: "user", content: prompt }],
-          stream: false,
-        });
+        const reply = await engine.chat.completions.create(params);
         const text = reply && reply.choices && reply.choices[0]
           ? (reply.choices[0].message.content || "")
           : "";
-        log.info("generate ok · " + text.length + " chars · " + (Date.now() - gStart) + "ms");
+        const usage = reply && reply.usage ? reply.usage : null;
+        log.info(
+          "generate ok · " + text.length + " chars · " + (Date.now() - gStart) + "ms" +
+          (usage ? " · tokens in=" + (usage.prompt_tokens || "?") + " out=" + (usage.completion_tokens || "?") : "")
+        );
         return text;
       } catch (e) {
         log.error("generate failed", e);

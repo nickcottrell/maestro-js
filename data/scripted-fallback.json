@@ -1,14 +1,13 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "pretending_prefix": "pretending to do this now — ",
   "greeting": "Hi, I'm cue-vox. Here's what to do.",
   "onboarding_lines": [
     "This is a demo of the cue-vox chassis. The pipeline, the drawer, the sliders — they're real surfaces wired to a synthetic week of substrate.",
     "Open the Do menu in the corner to peek at the Pipeline. Type a question here to chat; pull the pirate slider to watch the substrate steer my voice.",
-    "Type 'help' to see what I can answer directly from the substrate. Anything else routes through the in-browser model."
+    "Type help to see what I can answer directly from the substrate. Anything else routes through the in-browser model."
   ],
   "field_round_trip": {
-    "prompt": "Before we go further — give the chassis a project name. Anything you want; it becomes a track in your pipeline.",
     "ack_template": "Filed {{name}} as a new track. Look at the pipeline — it just picked up a fresh band of color."
   },
   "responses": {
@@ -22,20 +21,219 @@
     "horizon": "Horizon (beyond the 14-day calendar): {{horizon_items}}.",
     "status_on": "{{status_on_body}}",
     "status_on_unknown": "No track called '{{name}}'. Active tracks: {{active_projects}}.",
-    "help": "Commands I read from the substrate (exact spelling): what's hot · what's drifting · what should I push on · today · tracks · routines · bands · horizon · status on <project name>. Anything else routes through the in-browser model.",
-    "unknown": "I don't have a substrate answer for that one. Try 'help' to see what I can read."
+    "add_track_ack": "Filed {{name}} as a new track ({{hex}}). The pipeline just picked up a fresh band of color.",
+    "help": "Substrate commands (any phrasing in the right family works):\n  what's hot              — top projects by today's heat\n  what's drifting         — coolest active project this week\n  what should I push on   — best target to advance\n  today                   — today's summary\n  tracks                  — active tracks with completion %\n  routines                — today's routine states\n  bands                   — calendar band counts\n  horizon                 — upcoming items beyond 14 days\n  status on <name>        — full status of one track\n  add track <name>        — mint a new track on the pipeline\n  help                    — this list\n\nAnything else routes through the in-browser model (Qwen 0.5B).",
+    "unknown": "I don't have a substrate answer for that one. Type 'help' to see what I can read."
   },
+
   "intent_routes": {
-    "whats_hot": ["what's hot", "whats hot"],
-    "whats_drifting": ["what's drifting", "whats drifting"],
-    "what_should_i_push_on": ["what should i push on", "what should I push on"],
-    "today_summary": ["today"],
-    "tracks_list": ["tracks", "projects"],
-    "routines_summary": ["routines"],
-    "bands": ["bands"],
-    "horizon": ["horizon"],
-    "help": ["help"]
+    "whats_hot": [
+      "what's hot",
+      "whats hot",
+      "what is hot",
+      "hottest",
+      "what's heating up",
+      "whats heating up"
+    ],
+    "whats_drifting": [
+      "what's drifting",
+      "whats drifting",
+      "drifting",
+      "what's cold",
+      "whats cold",
+      "what's cool",
+      "whats cool",
+      "what's slipping"
+    ],
+    "what_should_i_push_on": [
+      "what should I push on",
+      "what should i push on",
+      "what should i push",
+      "what should i focus on",
+      "what to focus on",
+      "where should i focus",
+      "what next",
+      "what's next",
+      "whats next",
+      "what's the priority",
+      "where do I start",
+      "where do i start"
+    ],
+    "today_summary": [
+      "today",
+      "what's today",
+      "whats today",
+      "today's summary",
+      "todays summary",
+      "summary"
+    ],
+    "tracks_list": [
+      "tracks",
+      "projects",
+      "active tracks",
+      "active projects",
+      "list tracks",
+      "list projects",
+      "all tracks"
+    ],
+    "routines_summary": [
+      "routines",
+      "my routines",
+      "today's routines",
+      "todays routines"
+    ],
+    "bands": [
+      "bands",
+      "calendar",
+      "what's coming up",
+      "whats coming up"
+    ],
+    "horizon": [
+      "horizon",
+      "later",
+      "future",
+      "long range",
+      "beyond the calendar"
+    ],
+    "help": [
+      "help",
+      "commands",
+      "what can you do",
+      "what do you do",
+      "how does this work"
+    ]
   },
+
+  "intent_regex": {
+    "status_on": [
+      "^status on (.+)$",
+      "^status of (.+)$",
+      "^how is (.+) (?:going|doing|coming|tracking|holding)$",
+      "^how's (.+) (?:going|doing|coming|tracking|holding)$",
+      "^how is (.+)$",
+      "^how's (.+)$",
+      "^tell me about (.+)$",
+      "^what's the status of (.+)$",
+      "^what is the status of (.+)$",
+      "^check on (.+)$",
+      "^where (?:is|are) (?:we (?:on|with) )?(.+)$"
+    ],
+    "add_track": [
+      "^add (?:a )?(?:track|project) (?:called |named )?(.+)$",
+      "^create (?:a )?(?:track|project) (?:called |named )?(.+)$",
+      "^new (?:track|project) (?:called |named )?(.+)$",
+      "^start (?:a )?(?:track|project) (?:called |named )?(.+)$",
+      "^mint (?:a )?(?:track|project) (?:called |named )?(.+)$"
+    ]
+  },
+
+  "intent_keywords": {
+    "whats_hot": {
+      "hot":         3,
+      "hottest":     3,
+      "heating":     3,
+      "warm":        2,
+      "warmest":     2,
+      "heat":        2,
+      "burning":     2,
+      "active":      1,
+      "attention":   1,
+      "momentum":    2,
+      "fire":        2
+    },
+    "whats_drifting": {
+      "drifting":    3,
+      "drift":       3,
+      "drifted":     3,
+      "cold":        3,
+      "cool":        2,
+      "coldest":     3,
+      "slipping":    3,
+      "slip":        2,
+      "slow":        1,
+      "behind":      2,
+      "falling":     2,
+      "stalled":     2,
+      "stalling":    2,
+      "ignored":     2
+    },
+    "what_should_i_push_on": {
+      "push":        3,
+      "focus":       3,
+      "priority":    3,
+      "prioritize":  3,
+      "next":        2,
+      "advance":     2,
+      "start":       1,
+      "where":       1,
+      "should":      1,
+      "tackle":      2,
+      "work_on":     3,
+      "best":        1,
+      "recommend":   2,
+      "suggest":     2
+    },
+    "today_summary": {
+      "today":       3,
+      "summary":     2,
+      "now":         1,
+      "currently":   1,
+      "happening":   2,
+      "weather":     2,
+      "day":         1
+    },
+    "tracks_list": {
+      "tracks":      3,
+      "projects":    3,
+      "list":        2,
+      "active":      2,
+      "all":         1,
+      "show":        1,
+      "everything":  1
+    },
+    "routines_summary": {
+      "routines":    3,
+      "routine":     3,
+      "habits":      3,
+      "habit":       3,
+      "yoga":        2,
+      "walk":        1,
+      "dinner":      1
+    },
+    "bands": {
+      "bands":       3,
+      "calendar":    3,
+      "upcoming":    3,
+      "coming":      2,
+      "schedule":    2,
+      "events":      2,
+      "this_week":   3,
+      "next_week":   3
+    },
+    "horizon": {
+      "horizon":     3,
+      "later":       2,
+      "future":      3,
+      "beyond":      2,
+      "long":        1,
+      "long_range":  3,
+      "next_month":  3,
+      "months":      1
+    },
+    "help": {
+      "help":        3,
+      "commands":    3,
+      "command":     2,
+      "list":        1,
+      "menu":        2,
+      "options":     2,
+      "what_can":    3,
+      "how_does":    2
+    }
+  },
+
+  "intent_threshold": 3,
+
   "pirate_modulation": {
     "thresholds": {
       "low": 0.15,
