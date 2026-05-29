@@ -130,6 +130,33 @@
     readyCallbacks.push(cb);
   }
 
+  // Shape substrate.youre_holding[] into cue-vox hydrate_modifiers targets.
+  // Type-specific fields (slider_value, question, key) pass through verbatim so
+  // the lightbox editor can render the right widget; `summary` is the value
+  // fallback only when an entry carries no explicit value.
+  function shapeHeldModifiers() {
+    var held = (substrateCache && substrateCache.youre_holding) || [];
+    return held.map(function(h) {
+      return {
+        token_id: h.token_id || ('ctx_held_' + Math.random().toString(36).slice(2, 10)),
+        type: h.type || 'text',
+        label: h.label || '',
+        value: (h.value !== undefined && h.value !== null) ? h.value : (h.summary || ''),
+        slider_value: h.slider_value,
+        question: h.question || '',
+        key: h.key || h.label || '',
+        tags: h.tags || [],
+        visibility: h.visibility || 'shared',
+        temperature: h.temperature || 75,
+        base_temp: h.base_temp || h.temperature || 75,
+        cooling_rate: h.cooling_rate || 10,
+        created_at: h.created_at || new Date().toISOString(),
+        last_accessed: h.last_accessed || new Date().toISOString(),
+        resolved: false
+      };
+    });
+  }
+
   // Kick off load immediately (parallel with app.js parse)
   loadSubstrate();
 
@@ -193,38 +220,21 @@
     setTimeout(function() {
       connected = true;
       dispatch('connect');
+      // Proactively seed the pinned nav from substrate.youre_holding[] once the
+      // substrate is loaded. app.js only emits request_hydration on the
+      // ?hydrate=1 buff-launch path, so without this the pinned tokens never
+      // surface on a normal load. createModifierThumbnail de-dupes, so this is
+      // safe even when request_hydration also fires.
+      onSubstrateReady(function() {
+        dispatch('hydrate_modifiers', { modifiers: shapeHeldModifiers() });
+      });
     }, 0);
 
     function handleEmit(event, data, cb) {
       switch (event) {
         case 'request_hydration':
           onSubstrateReady(function() {
-            var held = (substrateCache && substrateCache.youre_holding) || [];
-            // Shape each entry as a modifier target (cue-vox hydrate_modifiers schema).
-            // Pass type-specific fields through verbatim so the lightbox editor can
-            // render the right widget: yes_no_response -> buttons, scalar_param ->
-            // slider (needs slider_value), text_input -> textarea. Falling back to
-            // `summary` only when an entry carries no explicit value.
-            var modifiers = held.map(function(h) {
-              return {
-                token_id: h.token_id || ('ctx_held_' + Math.random().toString(36).slice(2, 10)),
-                type: h.type || 'text',
-                label: h.label || '',
-                value: (h.value !== undefined && h.value !== null) ? h.value : (h.summary || ''),
-                slider_value: h.slider_value,
-                question: h.question || '',
-                key: h.key || h.label || '',
-                tags: h.tags || [],
-                visibility: h.visibility || 'shared',
-                temperature: h.temperature || 75,
-                base_temp: h.base_temp || h.temperature || 75,
-                cooling_rate: h.cooling_rate || 10,
-                created_at: h.created_at || new Date().toISOString(),
-                last_accessed: h.last_accessed || new Date().toISOString(),
-                resolved: false
-              };
-            });
-            dispatch('hydrate_modifiers', { modifiers: modifiers });
+            dispatch('hydrate_modifiers', { modifiers: shapeHeldModifiers() });
           });
           break;
 

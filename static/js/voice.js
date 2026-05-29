@@ -25,6 +25,7 @@ const log = makeLog("voice");
 
 let _voices = [];
 let _preferredVoice = null; // resolved by initTTS to the best available voice
+let _voiceLocked = false;   // true once the user explicitly setVoice()
 let _ttsEnabled = true;
 
 // Best free TTS on Chrome with no backend: Chrome ships Google's network
@@ -61,7 +62,7 @@ export function initTTS() {
   }
   const loadVoices = () => {
     _voices = window.speechSynthesis.getVoices() || [];
-    _preferredVoice = pickBestVoice(_voices);
+    if (!_voiceLocked) _preferredVoice = pickBestVoice(_voices);
     if (_preferredVoice) {
       log.boot("TTS ready · " + _preferredVoice.name + " · " + _preferredVoice.lang +
         " · local=" + (_preferredVoice.localService ? "yes" : "no") +
@@ -108,10 +109,28 @@ function chunkText(text) {
   return chunks;
 }
 
+// Resolve the voice fresh at speak-time. Chrome loads its Google network
+// voices asynchronously, so the pick made at init can land on a worse local
+// voice before the good ones arrive. Re-picking here means the best available
+// voice always wins by the time we actually speak — unless the user locked a
+// choice via setVoice().
+function resolveVoice() {
+  if (_voiceLocked) return _preferredVoice;
+  if (typeof window === "undefined" || !window.speechSynthesis) return _preferredVoice;
+  const live = window.speechSynthesis.getVoices() || [];
+  if (live.length) {
+    _voices = live;
+    const best = pickBestVoice(live);
+    if (best) _preferredVoice = best;
+  }
+  return _preferredVoice;
+}
+
 function speakChunk(text) {
   return new Promise((resolve) => {
     const u = new SpeechSynthesisUtterance(text);
-    if (_preferredVoice) u.voice = _preferredVoice;
+    const voice = resolveVoice();
+    if (voice) u.voice = voice;
     u.rate = 1.0;
     u.pitch = 1.0;
     const beat = setInterval(() => {
@@ -128,21 +147,32 @@ function speakChunk(text) {
 // setVoice("Samantha") or setVoice(null) to reset to system default.
 export function setVoice(nameOrVoice) {
   if (!nameOrVoice) {
+    // Unlock and let the auto-picker take over again (resolved at speak-time).
+    _voiceLocked = false;
     _preferredVoice = null;
-    log.info("TTS voice · reset to system default");
+    log.info("TTS voice · reset to auto-pick (best available)");
     return;
   }
   if (typeof nameOrVoice === "string") {
     const match = _voices.find((v) => v.name === nameOrVoice);
     if (match) {
       _preferredVoice = match;
-      log.info("TTS voice · " + match.name + " · " + match.lang);
+      _voiceLocked = true;
+      log.info("TTS voice · locked · " + match.name + " · " + match.lang);
     } else {
       log.warn("TTS voice · no match for '" + nameOrVoice + "'");
     }
     return;
   }
   _preferredVoice = nameOrVoice;
+  _voiceLocked = true;
+}
+
+// What voice will actually speak right now (resolves the auto-pick fresh).
+export function currentVoice() {
+  const v = resolveVoice();
+  if (!v) return null;
+  return { name: v.name, lang: v.lang, local: !!v.localService, locked: _voiceLocked };
 }
 
 export function listVoices() {
@@ -362,6 +392,7 @@ if (typeof window !== "undefined") {
     setTTSEnabled,
     isTTSEnabled,
     setVoice,
+    currentVoice,
     listVoices,
     previewVoice,
     previewAll,
