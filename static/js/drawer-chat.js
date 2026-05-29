@@ -33,15 +33,17 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.4.3";
+} from "./voice.js?v=v0.4.4";
 
-import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.4.3";
+import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.4.4";
+
+import { defineTool, listTools, hasTool, callTool } from "./tools.js?v=v0.4.4";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
 
-const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.4.3";
-const SUBSTRATE_PATH = "./data/substrate.json?v=v0.4.3";
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.4.4";
+const SUBSTRATE_PATH = "./data/substrate.json?v=v0.4.4";
 
 log.boot("module loaded · awaiting DOMContentLoaded");
 const ONBOARDING_DELAY_MS = 350;
@@ -340,8 +342,6 @@ function fillSlots(template, extraSlots) {
   });
 }
 
-// Substrate-grounded reply: the chassis IS reading the substrate, no "pretending"
-// prefix. Returns null if the intent didn't match anything we know how to answer.
 // Resolve a response template by key, with variety: if the JSON value is an
 // array, pick a non-repeating variant; then fill {{slots}}. One string still
 // works exactly as before. This is how any reply gains "a bunch of options"
@@ -353,38 +353,6 @@ function responseFor(key, extraSlots) {
   return fillSlots(tmpl, extraSlots);
 }
 
-function intentReply(text) {
-  if (!fallback) return null;
-  const { intent, arg } = detectIntent(text);
-  if (intent === "unknown") return null;
-
-  log.beat("intent matched · " + intent + (arg ? " · arg=\"" + arg + "\"" : ""));
-
-  // Parameterized: add track <name>  ->  mint a token + push to pipeline.
-  if (intent === "add_track") {
-    const { name, hex } = fireFieldRoundTrip(arg);
-    return responseFor("add_track_ack", { name: name, hex: hex }) ||
-      fillSlots("Filed {{name}} as a new track. Look at the pipeline — it just picked up a fresh band of color.", { name: name, hex: hex });
-  }
-
-  // Parameterized: status on <name>
-  if (intent === "status_on") {
-    const project = findProjectByName(arg);
-    if (!project) {
-      return responseFor("status_on_unknown", { name: arg }) || fillSlots("Unknown track '{{name}}'.", { name: arg });
-    }
-    const note = latestNoteFor(project);
-    return (
-      project.name + " · " + (project.completion || 0) + "% complete · " +
-      "today's heat " + Math.round(todayHeatFor(project)) + " · " +
-      "week heat " + Math.round(weekHeatFor(project)) +
-      (note ? " · latest note: \"" + note.body + "\"" : " · no notes yet")
-    );
-  }
-
-  return responseFor(intent);
-}
-
 // Scripted fallback for UNKNOWN intent when no model is available.
 // Honest with the "pretending to do this now —" prefix because we have
 // nothing substrate-grounded to say.
@@ -394,14 +362,52 @@ function scriptedReply(text) {
   return prefix + (responseFor("unknown") || "");
 }
 
+// ---------- settings: the heat-weighted reader ----------
+//
+// The three pinned tokens (pirate slider, concise toggle, custom instructions)
+// are real cue-mem tokens in tokens.js. Each carries a temperature that decays
+// and is re-heated on use. A setting's INFLUENCE is its heat: heat ∈ [0,1] =
+// current_temperature / base_temp. A cold setting fades out of effect; a freshly
+// set one carries full weight. This is "respect the setting via the heat index"
+// made literal.
+
+function heatRatio(token) {
+  if (!token || !token.base_temp) return 0;
+  return Math.max(0, Math.min(1, token.current_temperature / token.base_temp));
+}
+
+function settingsState() {
+  const pirate = getToken("ctx_slider_pirate");
+  const concise = getToken("ctx_setting_concise");
+  const instr = getToken("ctx_setting_instructions");
+
+  let pirateSlider = 0;
+  if (pirate && pirate.value != null) {
+    pirateSlider = typeof pirate.value === "object"
+      ? (pirate.value.slider != null ? pirate.value.slider : 0)
+      : Number(pirate.value) || 0;
+  }
+
+  return {
+    pirate: { slider: pirateSlider, heat: heatRatio(pirate) },
+    concise: {
+      on: concise ? /^(yes|true|on|approve)$/i.test(String(concise.value)) : false,
+      heat: heatRatio(concise),
+    },
+    instructions: {
+      text: instr && typeof instr.value === "string" ? instr.value : "",
+      heat: heatRatio(instr),
+    },
+  };
+}
+
 // ---------- pirate modulation ----------
 
 function pirateIntensity() {
-  const t = getToken("ctx_slider_pirate");
-  if (!t || t.current_temperature <= 0) return 0;
-  // Intensity scales with the slider's heat relative to its base.
-  if (!t.base_temp) return 0;
-  return Math.max(0, Math.min(1, t.current_temperature / t.base_temp));
+  // Slider sets the ceiling; heat sets how much of that ceiling is live right
+  // now. 0% slider → silent regardless of heat. Hot slider at 80 → ~0.8.
+  const s = settingsState().pirate;
+  return Math.max(0, Math.min(1, (s.slider / 100) * s.heat));
 }
 
 function applyPirateModulation(text, intensity) {
@@ -550,6 +556,80 @@ function writePirateSlider(value) {
   log.info("slider:pirate · value=" + v + " · semantic=" + semantic + " · hex=" + hex);
 }
 
+// ---------- settings seed + edit bridge ----------
+//
+// The pinned nav (app.js tokenRegistry) and the behavior store (tokens.js) are
+// two stores keyed by the same stable ids. On load we mint the three settings
+// into tokens.js from substrate.youre_holding[] so the chat actually has heat
+// tokens to read. createToken stamps created_at=now, so a freshly seeded
+// setting starts hot (full influence). sessionStorage persists within a tab, so
+// a returning render preserves any edits rather than clobbering them.
+
+const SETTING_LABELS = {
+  ctx_slider_pirate: "slider:pirate",
+  ctx_setting_concise: "concise_replies",
+  ctx_setting_instructions: "custom_instructions",
+};
+
+function settingHalfLife(tokenId) {
+  // Pirate decays fast (demo-scale, ~6 min) so the heat effect is visible;
+  // standing prefs persist longer. All are re-heated on each message.
+  return tokenId === "ctx_slider_pirate" ? 0.1 : 0.5;
+}
+
+function seedSettings() {
+  const held = (substrate && substrate.youre_holding) || [];
+  held.forEach((h) => {
+    if (!h || !h.token_id) return;
+    if (getToken(h.token_id)) return; // already seeded / edited this session
+
+    if (h.token_id === "ctx_slider_pirate") {
+      writePirateSlider(h.slider_value != null ? h.slider_value : 0);
+      return;
+    }
+
+    if (!SETTING_LABELS[h.token_id]) return; // not a behavior setting
+
+    createToken({
+      label: h.label || SETTING_LABELS[h.token_id],
+      value: h.value,
+      type: h.type || "text",
+      tags: (h.tags || []).concat(["setting"]),
+      visibility: h.visibility || "shared",
+      base_temp: h.base_temp || h.temperature || 75,
+      half_life_hours: settingHalfLife(h.token_id),
+    });
+  });
+  log.beat("settings seeded into heat index · " + Object.keys(SETTING_LABELS).join(", "));
+}
+
+// Lightbox edits (app.js) dispatch cue:setting-edited. Re-write the matching
+// behavior token, which resets created_at and reheats it to full weight.
+function wireSettingBridge() {
+  document.addEventListener("cue:setting-edited", (e) => {
+    const d = e.detail || {};
+    if (!d.token_id || !SETTING_LABELS[d.token_id]) return;
+
+    if (d.token_id === "ctx_slider_pirate") {
+      writePirateSlider(d.slider_value != null ? d.slider_value : 0);
+      log.info("setting edited · pirate slider=" + d.slider_value);
+      return;
+    }
+
+    const existing = getToken(d.token_id);
+    createToken({
+      label: SETTING_LABELS[d.token_id],
+      value: d.value,
+      type: d.type || (existing && existing.type) || "text",
+      tags: (existing && existing.tags) || ["setting"],
+      visibility: (existing && existing.visibility) || "shared",
+      base_temp: (existing && existing.base_temp) || 78,
+      half_life_hours: settingHalfLife(d.token_id),
+    });
+    log.info("setting edited · " + d.token_id + " = " + d.value);
+  });
+}
+
 // ---------- state dot + status text + sound chimes ----------
 //
 // One status surface: the lifted #drawerStatusText (and #canvasStatus). The
@@ -620,8 +700,110 @@ function silenceLoops() {
 
 // ---------- send pipeline ----------
 
+// ---------- tool registry (MCP-shaped) ----------
+//
+// Every capability is a tool: name, inputSchema, handler -> { text, data }.
+// The deterministic router (detectIntent) is the fast lane into the registry;
+// `converse` is the catch-all that wraps the model (or scripted fallback). This
+// is the same contract maestro's real MCP servers expose — see tools.js.
+
+const NO_ARGS = { type: "object", properties: {}, required: [] };
+const NAME_ARG = { type: "object", properties: { name: { type: "string" } }, required: ["name"] };
+
+// Grounded read-only tools that just render a (varied) substrate template.
+const SIMPLE_TOOLS = {
+  whats_hot:             "the tracks heating up today, hottest first",
+  whats_drifting:        "the coolest active track this week",
+  what_should_i_push_on: "the best track to advance right now",
+  today_summary:         "today's label, weather, and ambient read",
+  tracks_list:           "active tracks with completion percent",
+  routines_summary:      "today's routine states and the week strip",
+  bands:                 "calendar band counts",
+  horizon:               "items beyond the 14-day calendar window",
+  help:                  "the list of substrate commands",
+};
+
+function registerTools() {
+  for (const name in SIMPLE_TOOLS) {
+    defineTool(name, {
+      description: SIMPLE_TOOLS[name],
+      inputSchema: NO_ARGS,
+      handler: () => ({ text: responseFor(name), data: {} }),
+    });
+  }
+
+  defineTool("status_on", {
+    description: "full status of one track by name",
+    inputSchema: NAME_ARG,
+    handler: (args) => {
+      const project = findProjectByName(args.name);
+      if (!project) {
+        return {
+          text: responseFor("status_on_unknown", { name: args.name }) ||
+            fillSlots("Unknown track '{{name}}'.", { name: args.name }),
+          data: { found: false, name: args.name },
+        };
+      }
+      const note = latestNoteFor(project);
+      const text =
+        project.name + " · " + (project.completion || 0) + "% complete · " +
+        "today's heat " + Math.round(todayHeatFor(project)) + " · " +
+        "week heat " + Math.round(weekHeatFor(project)) +
+        (note ? " · latest note: \"" + note.body + "\"" : " · no notes yet");
+      return { text: text, data: { found: true, name: project.name, completion: project.completion } };
+    },
+  });
+
+  defineTool("add_track", {
+    description: "mint a new track and push it onto the pipeline",
+    inputSchema: NAME_ARG,
+    handler: (args) => {
+      const { name, hex } = fireFieldRoundTrip(args.name);
+      const text = responseFor("add_track_ack", { name: name, hex: hex }) ||
+        fillSlots("Filed {{name}} as a new track ({{hex}}).", { name: name, hex: hex });
+      return { text: text, data: { name: name, hex: hex } };
+    },
+  });
+
+  // The catch-all: free conversation / anything not grounded. Wraps the live
+  // model when present, else the scripted fallback. Kept a tool so EVERY reply
+  // flows through callTool — one dispatch path, fully legible.
+  defineTool("converse", {
+    description: "free conversation when no grounded tool fits the message",
+    inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
+    handler: async (args) => {
+      const userText = args.text || "";
+      if (modelHandle && !modelHandle.scriptedOnly) {
+        try {
+          const reply = await modelHandle.generate(buildMessages(userText), { temperature: 0.4, max_tokens: 180 });
+          if (reply && reply.trim()) return { text: reply.trim(), data: { via: "model" } };
+        } catch (e) {
+          log.warn("live model failed, falling through to scripted", e);
+        }
+      }
+      return { text: scriptedReply(userText), data: { via: "scripted" } };
+    },
+  });
+
+  log.boot("tools registered · " + listTools().map((t) => t.name).join(", "));
+}
+
+// Map a user message to a tool call: the deterministic router picks the tool
+// and fills its args; anything unrecognized routes to `converse`.
+function routeToTool(text) {
+  const { intent, arg } = detectIntent(text);
+  if (intent === "unknown" || !hasTool(intent)) {
+    return { tool: "converse", args: { text: text } };
+  }
+  if (intent === "status_on" || intent === "add_track") {
+    return { tool: intent, args: { name: arg || "" } };
+  }
+  return { tool: intent, args: {} };
+}
+
 async function generateReply(userText) {
-  // 1. Onboarding state machine takes priority.
+  // Onboarding state machine still takes priority — it's a one-shot beat, not
+  // a routed tool.
   if (onboardingPhase === "awaiting_project_name") {
     onboardingPhase = "done";
     const { name } = fireFieldRoundTrip(userText);
@@ -633,25 +815,21 @@ async function generateReply(userText) {
     return ack.replace("{{name}}", name);
   }
 
-  // 2. Substrate-grounded intent FIRST (exact-match commands). The chassis
-  // reads the substrate directly — no model involved, no "pretending" prefix.
-  // This is the load-bearing dispatch: visitors see the chassis answer from
-  // real data instead of fabricating with a small model.
-  const grounded = intentReply(userText);
-  if (grounded != null) return grounded;
-
-  // 3. Freeform → live model if we have one.
-  if (modelHandle && !modelHandle.scriptedOnly) {
-    try {
-      const messages = buildMessages(userText);
-      const reply = await modelHandle.generate(messages, { temperature: 0.4, max_tokens: 180 });
-      if (reply && reply.trim()) return reply.trim();
-    } catch (e) {
-      log.warn("live model failed, falling through to scripted", e);
-    }
+  // Everything else is a tool call: route → callTool. The router short-circuits
+  // grounded commands; `converse` (with the model) handles the rest.
+  const routed = routeToTool(userText);
+  log.beat("route · \"" + (userText.length > 40 ? userText.slice(0, 37) + "…" : userText) + "\" → " + routed.tool);
+  const res = await callTool(routed.tool, routed.args, { userText: userText });
+  if (res.ok && res.result && res.result.text != null) {
+    return res.result.text;
   }
 
-  // 4. No model available → scripted "unknown" fallback (with pretending prefix).
+  // Tool failed or returned nothing → fall back to converse, then scripted.
+  log.warn("tool · " + routed.tool + " · " + (res.error || "empty") + " · falling back to converse");
+  if (routed.tool !== "converse") {
+    const fb = await callTool("converse", { text: userText }, { userText: userText });
+    if (fb.ok && fb.result && fb.result.text != null) return fb.result.text;
+  }
   return scriptedReply(userText);
 }
 
@@ -663,6 +841,37 @@ async function generateReply(userText) {
 // for things outside its lane (status questions go to substrate commands,
 // not to the model). The substrate IS the steering — change the JSON and
 // the prompt changes with it.
+
+// A setting's heat, bucketed into a word the model can weigh. Below "fading"
+// the setting is considered cold and is dropped from the prompt entirely.
+function heatLabel(h) {
+  if (h >= 0.66) return "strong";
+  if (h >= 0.33) return "moderate";
+  if (h >= 0.10) return "fading";
+  return null;
+}
+
+// Project the live settings into prompt lines, weighted by heat. Pirate is NOT
+// included — the chassis re-modulates output post-hoc, so telling the model to
+// also write like a pirate would double-apply it. Returns "" when no setting is
+// warm enough to matter.
+function buildSettingsBlock() {
+  const s = settingsState();
+  const lines = [];
+
+  const cl = heatLabel(s.concise.heat);
+  if (s.concise.on && cl) {
+    lines.push("- Brevity [" + cl + "]: hold the reply to a single short sentence.");
+  }
+
+  const il = heatLabel(s.instructions.heat);
+  if (s.instructions.text && il) {
+    lines.push("- Standing instructions [" + il + "]: " + s.instructions.text);
+  }
+
+  if (!lines.length) return "";
+  return "\n\nACTIVE SETTINGS (pinned tokens; the bracket is how hot the setting is in the heat index — honor stronger ones more firmly, ignore ones that have cooled off):\n" + lines.join("\n");
+}
 
 function buildSystemPrompt() {
   if (!substrate) {
@@ -689,7 +898,7 @@ function buildSystemPrompt() {
     "You are cue-vox, the chat surface of a personal-ops chassis. The visitor is interacting with a synthetic-substrate demo running entirely in their browser.",
     "",
     "VOICE:",
-    "- 1 to 3 short sentences per reply. No bullet points, no lists, no markdown.",
+    "- Keep replies short and calm — a few sentences at most. No bullet points, no lists, no markdown.",
     "- Calm, observant, terse. Lowercase is fine.",
     "- No follow-up questions unless the message is genuinely ambiguous.",
     "- Don't break character. No meta-commentary about being an AI.",
@@ -707,7 +916,7 @@ function buildSystemPrompt() {
     "- For status questions (what's hot, what's drifting, status on X, etc.), tell the visitor to type those exact commands — the chassis answers them from substrate directly and you don't need to. Do NOT try to summarize status yourself.",
     "- You're a small in-browser model (Qwen 0.5B). If asked something outside the substrate's scope, say so plainly.",
     "- Honor the pirate slider: the chassis re-modulates your output if the slider is hot. You don't need to write like a pirate yourself.",
-  ].join("\n");
+  ].join("\n") + buildSettingsBlock();
 }
 
 function buildMessages(userText) {
@@ -728,7 +937,11 @@ async function sendText(text) {
   appendCard("user", text);
   chime("affirmative");
 
+  // Active use keeps the pinned settings warm in the heat index, so they hold
+  // their influence while the visitor is engaged and cool once they walk away.
   heatToken("ctx_slider_pirate", "token_read");
+  heatToken("ctx_setting_concise", "token_read");
+  heatToken("ctx_setting_instructions", "token_read");
 
   setState("thinking");
 
@@ -891,6 +1104,7 @@ async function main() {
   log.boot("main() starting");
   fallback = await loadJSON(FALLBACK_PATH);
   substrate = await loadJSON(SUBSTRATE_PATH);
+  registerTools(); // MCP-shaped registry; handlers read substrate at call-time
   log.info("fixtures loaded · scripted-fallback + substrate ("
     + (substrate ? (substrate.projects ? substrate.projects.length : 0) : "?")
     + " projects, "
@@ -901,6 +1115,13 @@ async function main() {
 
   wireSlider();
   log.info("slider listener attached · data-cue-slider + cue:slider-input event");
+
+  // Seed the pinned settings into the heat index and listen for lightbox edits,
+  // so the chat actually reads + respects them (pirate slider, brevity, custom
+  // instructions), each weighted by its current temperature.
+  seedSettings();
+  wireSettingBridge();
+  log.info("settings wired · seeded into heat index + lightbox edit bridge live");
 
   // Voice unlock gate: Chrome requires a user gesture before mic access AND
   // audio playback. Show a one-time "Click to enable voice" button until the
@@ -1117,6 +1338,15 @@ if (typeof window !== "undefined") {
     scoreIntents: (text) => scoreIntents(normalize(text)),
     substrate: () => substrate,
     sendText: sendText,
+    settings: settingsState,
+    pirateIntensity: pirateIntensity,
+    // MCP-shaped tool layer — inspect + drive it from the console:
+    //   SpectraDemo.listTools()            see the registry
+    //   SpectraDemo.route("what's hot")    see which tool a message maps to
+    //   await SpectraDemo.callTool("status_on", { name: "garden" })
+    listTools: listTools,
+    route: routeToTool,
+    callTool: (name, args) => callTool(name, args, {}),
   };
 }
 

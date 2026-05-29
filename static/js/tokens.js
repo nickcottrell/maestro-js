@@ -31,6 +31,17 @@ const BUFFER_KEY = "maestro-js:context-buffer";
 const BUFFER_CAPACITY = 40;
 const HEAT_ZONE_STUB = "/maestro-js";
 
+// Standing tokens whose id is fixed by label, so the behavior store (this
+// module) and the pinned-nav store (app.js tokenRegistry, seeded from
+// substrate.youre_holding[]) address the exact same setting. Keyed by the
+// substrate `label`; values are the substrate `token_id`.
+const STABLE_IDS = {
+  "slider:pirate": "ctx_slider_pirate",
+  "talk_like_a_pirate": "ctx_slider_pirate",
+  "concise_replies": "ctx_setting_concise",
+  "custom_instructions": "ctx_setting_instructions",
+};
+
 log.boot("scale-model port loaded · sessionStorage · capacity " + BUFFER_CAPACITY);
 
 const THERMAL_BINS = {
@@ -153,12 +164,14 @@ export function createToken({
   }
   const map = loadMap();
 
-  // Deterministic-ID exception: slider tokens reuse a stable id so subsequent
-  // input events overwrite/reheat rather than spawn duplicates.
-  // Matches CONTRACTS Contract 2 + drawer wiring expectation.
+  // Deterministic-ID exception: a small set of standing tokens reuse a stable
+  // id so subsequent writes (slider input, setting edits, re-seeds) overwrite
+  // and reheat the same token rather than spawning duplicates. These ids are
+  // shared with the pinned-nav store (app.js tokenRegistry) so both surfaces
+  // address the same setting. Matches CONTRACTS Contract 2 + drawer wiring.
   let token_id;
-  if (label === "slider:pirate") {
-    token_id = "ctx_slider_pirate";
+  if (STABLE_IDS[label]) {
+    token_id = STABLE_IDS[label];
   } else {
     token_id = makeTokenId(label);
   }

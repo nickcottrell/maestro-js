@@ -3037,13 +3037,14 @@ function thermalOriginLabel(temp, base, rate) {
   return heat + ", " + burn + " (" + temp + "\u00b0 @ -" + rate + "\u00b0/hr)";
 }
 
-// Map a 0-100 slider position to its semantic band. Mirrors the hand-authored
-// scalar values in the substrate (60 -> "medium") so an edited slider keeps the
-// same vocabulary the seed shipped with.
+// Map a 0-100 slider position to its semantic band. Cutoffs match
+// drawer-chat.js writePirateSlider so a slider edited here and one driven by
+// the cue-slider protocol resolve to the identical band (off/low/mid/high).
 function sliderSemantic(n) {
-  if (n <= 33) return "low";
-  if (n <= 66) return "medium";
-  return "high";
+  if (n >= 75) return "high";
+  if (n >= 45) return "mid";
+  if (n >= 15) return "low";
+  return "off";
 }
 
 // Lightbox button wiring
@@ -3118,6 +3119,20 @@ function sliderSemantic(n) {
     tokenRegistry[currentLightboxTokenId].value = newValue;
     updateThumbnailValue(currentLightboxTokenId, newValue);
     promoteModifierThumbnail(currentLightboxTokenId);
+
+    // Bridge the edit to the behavior store (tokens.js, via drawer-chat). The
+    // pinned nav and the chat read different stores; this keeps a setting's
+    // behavior in lockstep with the value shown here, and re-heats the token so
+    // a freshly-set preference carries full weight in the heat index.
+    document.dispatchEvent(new CustomEvent("cue:setting-edited", {
+      detail: {
+        token_id: currentLightboxTokenId,
+        type: data ? data.type : "text",
+        value: newValue,
+        slider_value: (data && data.type === "scalar_param") ? data.slider_value : undefined
+      }
+    }));
+
     closeLightbox();
   });
 
