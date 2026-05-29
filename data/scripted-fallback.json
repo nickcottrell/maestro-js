@@ -1,7 +1,7 @@
 {
-  "version": "0.4.8",
+  "version": "0.4.9",
   "pretending_prefix": "pretending to do this now — ",
-  "greeting": "Hi, I'm cue-vox. Here's what to do.",
+  "greeting": "Welcome to Cue-Vox.",
   "onboarding_lines": [
     "Type here to chat, or open the Do menu for the Pipeline. Say 'help' for what I can read straight from the synthetic substrate — anything else routes through the in-browser model."
   ],

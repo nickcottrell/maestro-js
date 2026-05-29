@@ -33,17 +33,17 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.4.8";
+} from "./voice.js?v=v0.4.9";
 
-import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.4.8";
+import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.4.9";
 
-import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.4.8";
+import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.4.9";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
 
-const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.4.8";
-const SUBSTRATE_PATH = "./data/substrate.json?v=v0.4.8";
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.4.9";
+const SUBSTRATE_PATH = "./data/substrate.json?v=v0.4.9";
 
 log.boot("module loaded · awaiting DOMContentLoaded");
 const ONBOARDING_DELAY_MS = 350;
@@ -1634,9 +1634,11 @@ function wireDrawer() {
 
 // ---------- onboarding beat ----------
 
-// Compose a varied, substrate-grounded opener: a time-of-day beat + one live
-// observation pulled from the current synthetic week. Never the same twice in
-// a row (pickVaried), and it references real substrate so it feels awake.
+// PARKED (not currently wired): a varied, substrate-grounded opener — a
+// time-of-day beat + one live observation from the synthetic week, never
+// repeating (pickVaried). Pulled from the cold-open because it read "too real"
+// before the visitor knows the data is synthetic. Re-enable by using it for the
+// greeting in runOnboarding(), or behind a "demo's warmed up" toggle later.
 function composeOpener() {
   const beats = (fallback && fallback.openers) || {};
   const bucket = timeOfDay();
@@ -1662,10 +1664,12 @@ function substrateObservations() {
 
 function runOnboarding() {
   if (!fallback) return;
-  // Keep onboarding to at most TWO posts: a varied opener, then one
-  // instruction line. onboarding_lines may carry more for reference, but the
-  // drawer only ever surfaces the first — don't wall-of-text a visitor.
-  const greeting = composeOpener() || fallback.greeting || "Hi, I'm cue-vox.";
+  // Keep onboarding to at most TWO posts: a plain product welcome, then one
+  // instruction line. The cold open is a STATIC welcome on purpose — a
+  // substrate-grounded opener ("partly cloudy, 72 out") reads like real
+  // personal data before the visitor knows it's a synthetic demo. (The dynamic
+  // composeOpener() is parked below for an optional later "live opener".)
+  const greeting = fallback.greeting || "Welcome to Cue-Vox.";
   appendCard("assistant", greeting);
   const firstLine = (fallback.onboarding_lines || [])[0];
   if (firstLine) {

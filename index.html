@@ -9,7 +9,7 @@
          revalidated). This is the human-visible build label: bump it on every
          deploy. Read it any time in the console with  MAESTRO_JS.version -->
     <script>
-      window.MAESTRO_JS = { version: "v0.4.8", built: "2026-05-29" };
+      window.MAESTRO_JS = { version: "v0.4.9", built: "2026-05-29" };
       console.log(
         "%c maestro-js " + window.MAESTRO_JS.version +
         " %c " + window.MAESTRO_JS.built + " ",
@@ -24,16 +24,16 @@
     <link rel="stylesheet" href="https://nickcottrell.github.io/haberdash/haberdash.css">
 
     <!-- VRGB Theme (static fallback) -->
-    <link id="themeSheet" rel="stylesheet" href="static/css/cue-vox-theme.css?v=v0.4.8">
+    <link id="themeSheet" rel="stylesheet" href="static/css/cue-vox-theme.css?v=v0.4.9">
 
     <!-- Spectra Theme (snapshot from AWS endpoint, lifted at build time) -->
-    <link id="spectraThemeSheet" rel="stylesheet" href="static/css/spectra-theme.css?v=v0.4.8">
+    <link id="spectraThemeSheet" rel="stylesheet" href="static/css/spectra-theme.css?v=v0.4.9">
 
     <!-- Shared icon glyphs -->
-    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.4.8">
+    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.4.9">
 
     <!-- Layout/Structure (cue-vox-specific) -->
-    <link rel="stylesheet" href="static/css/style.css?v=v0.4.8">
+    <link rel="stylesheet" href="static/css/style.css?v=v0.4.9">
 
     <!-- maestro-js state dot extensions: loading (amber) + ready (green) -->
     <style>
@@ -61,10 +61,10 @@
     <script src="https://cdn.jsdelivr.net/npm/marked@14/marked.min.js"></script>
 
     <!-- Branded console logger — fires startup banner; classic scripts read window.SpectraLog -->
-    <script type="module" src="static/js/log.js?v=v0.4.8"></script>
+    <script type="module" src="static/js/log.js?v=v0.4.9"></script>
 
     <!-- WebLLM loader (Ninja B owns; safe to include early so it preloads) -->
-    <script type="module" src="static/js/webllm-loader.js?v=v0.4.8"></script>
+    <script type="module" src="static/js/webllm-loader.js?v=v0.4.9"></script>
 </head>
 <body>
     <!-- Drop Viewer Overlay -->
@@ -222,17 +222,17 @@
     </div>
 
     <!-- Substrate stub: fakes Socket.IO + Flask backend. MUST load before app.js. -->
-    <script src="static/js/substrate-stub.js?v=v0.4.8"></script>
+    <script src="static/js/substrate-stub.js?v=v0.4.9"></script>
 
     <!-- Token model (Ninja B owns) -->
-    <script type="module" src="static/js/tokens.js?v=v0.4.8"></script>
+    <script type="module" src="static/js/tokens.js?v=v0.4.9"></script>
 
     <!-- Application Script -->
-    <script src="static/js/app.js?v=v0.4.8"></script>
+    <script src="static/js/app.js?v=v0.4.9"></script>
 
     <!-- Drawer chat wiring (Ninja B owns; binds drawer to substrate-stub + WebLLM + voice).
          voice.js (TTS + push-to-talk) loads once as a module import of this file, so
          window.SpectraVoice and the drawer share a single instance/state. -->
-    <script type="module" src="static/js/drawer-chat.js?v=v0.4.8"></script>
+    <script type="module" src="static/js/drawer-chat.js?v=v0.4.9"></script>
 </body>
 </html>
