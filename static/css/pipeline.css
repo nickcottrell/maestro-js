@@ -824,6 +824,12 @@
     font-size: var(--font-size-xs, 0.75rem);
 }
 
+/* display:flex above outranks the `hidden` attribute, so the section stayed
+   visible even when empty. Let renderWhatMoved()'s `hidden` actually hide it. */
+.pipeline-moved[hidden] {
+    display: none;
+}
+
 .pipeline-moved__label {
     text-transform: uppercase;
     letter-spacing: 0.1em;
