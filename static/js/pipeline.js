@@ -24,7 +24,10 @@
 (function () {
     'use strict';
 
-    var SUBSTRATE_URL = './data/substrate.json';
+    // Cache-bust against the build version (set by the inline banner) so the
+    // pipeline window never serves a stale fixture after a deploy.
+    var _ver = (window.MAESTRO_JS && window.MAESTRO_JS.version) || 'dev';
+    var SUBSTRATE_URL = './data/substrate.json?v=' + _ver;
     var state = {
         substrate: null
     };

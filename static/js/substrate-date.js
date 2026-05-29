@@ -47,8 +47,7 @@
       if (!anchor) return sub;
       var now = new Date();
       var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      var delta = dayDelta(anchor, today);
-      if (delta === 0) return sub; // fixture already current
+      var delta = dayDelta(anchor, today); // 0 → shifts below are no-ops, sanitize still runs
 
       sub.today = fmtISO(today);
       sub.today_label = WD_LONG[today.getDay()] + ", " + MONTHS[today.getMonth()] + " " + today.getDate();
@@ -86,7 +85,28 @@
         if (nd) h.date = fmtISO(addDays(nd, delta));
       });
 
-      if (window.console) console.log("[substrate-date] re-anchored by " + delta + " day(s) → today " + sub.today);
+      // Sanitize routine states against today: a future day can never be
+      // "done" — at most "committed" (you can plan it, not have finished it).
+      // Then recompute is_today, the streak counts, and today_state from the
+      // corrected days so the chat + pipeline stay honest.
+      (sub.routines || []).forEach(function (r) {
+        var c = { done: 0, committed: 0, potential: 0 };
+        (r.days || []).forEach(function (d) {
+          var dd = parseISO(d.iso);
+          if (dd && dayDelta(today, dd) > 0 && d.state === "done") {
+            d.state = "committed";
+          }
+          d.is_today = (d.iso === sub.today);
+          if (c[d.state] != null) c[d.state]++;
+        });
+        r.done_count = c.done;
+        r.committed_count = c.committed;
+        r.potential_count = c.potential;
+        var todayDay = (r.days || []).filter(function (x) { return x.is_today; })[0];
+        if (todayDay) r.today_state = todayDay.state;
+      });
+
+      if (window.console) console.log("[substrate-date] anchored → today " + sub.today + " (Δ" + delta + " days)");
       return sub;
     } catch (e) {
       if (window.console) console.warn("[substrate-date] reanchor failed; using fixture as-is", e);
