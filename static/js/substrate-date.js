@@ -93,7 +93,10 @@
         var c = { done: 0, committed: 0, potential: 0 };
         (r.days || []).forEach(function (d) {
           var dd = parseISO(d.iso);
-          if (dd && dayDelta(today, dd) > 0 && d.state === "done") {
+          // A future day can only be COMMITTED (planned) — never "done" (you
+          // haven't done it yet) and not a filled "potential" either, since
+          // potential renders the same solid fill as done and reads as done.
+          if (dd && dayDelta(today, dd) > 0 && (d.state === "done" || d.state === "potential")) {
             d.state = "committed";
           }
           d.is_today = (d.iso === sub.today);

@@ -33,17 +33,17 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.5.1";
+} from "./voice.js?v=v0.5.2";
 
-import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.5.1";
+import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.5.2";
 
-import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.5.1";
+import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.5.2";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
 
-const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.5.1";
-const SUBSTRATE_PATH = "./data/substrate.json?v=v0.5.1";
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.5.2";
+const SUBSTRATE_PATH = "./data/substrate.json?v=v0.5.2";
 
 log.boot("module loaded · awaiting DOMContentLoaded");
 const ONBOARDING_DELAY_MS = 350;
