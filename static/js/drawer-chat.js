@@ -33,17 +33,17 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.4.5";
+} from "./voice.js?v=v0.4.6";
 
-import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.4.5";
+import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.4.6";
 
-import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.4.5";
+import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.4.6";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
 
-const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.4.5";
-const SUBSTRATE_PATH = "./data/substrate.json?v=v0.4.5";
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.4.6";
+const SUBSTRATE_PATH = "./data/substrate.json?v=v0.4.6";
 
 log.boot("module loaded · awaiting DOMContentLoaded");
 const ONBOARDING_DELAY_MS = 350;
@@ -231,13 +231,54 @@ function latestNoteFor(project) {
   return notes.slice().sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))[0];
 }
 
+// Filler words stripped before token-matching a track name, so "the garden
+// thing" reduces to {garden} and still resolves to "Garden Rebuild".
+const NAME_FILLER = new Set([
+  "the", "a", "an", "my", "our", "this", "that", "thing", "things",
+  "track", "tracks", "project", "projects", "status", "on", "of", "for",
+  "about", "how", "is", "whats", "what", "doing", "going",
+]);
+
+function nameTokens(s) {
+  return normalize(s)
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t && t.length > 1 && !NAME_FILLER.has(t));
+}
+
+// Resolve a loosely-worded track reference to a project. Forgiving on purpose:
+// the model (Layer 3) often passes the raw phrase the visitor used, and people
+// type partial names. Three tiers, most precise first.
 function findProjectByName(name) {
   const projects = (substrate && substrate.projects) || [];
+  if (!projects.length) return null;
   const norm = normalize(name);
+
+  // 1. Exact name or tag.
   for (const p of projects) {
     if (normalize(p.name) === norm) return p;
     if (normalize(p.tag || "") === norm) return p;
   }
+
+  // 2. Substring either direction ("garden" ⊂ "garden rebuild").
+  for (const p of projects) {
+    const pn = normalize(p.name);
+    if (pn && (pn.indexOf(norm) !== -1 || norm.indexOf(pn) !== -1)) return p;
+  }
+
+  // 3. Significant-token overlap; best match wins, ties to the first.
+  const qTokens = new Set(nameTokens(name));
+  if (qTokens.size) {
+    let best = null;
+    let bestScore = 0;
+    for (const p of projects) {
+      const pTokens = nameTokens(p.name).concat(nameTokens(p.tag || ""));
+      let score = 0;
+      for (const t of pTokens) if (qTokens.has(t)) score++;
+      if (score > bestScore) { bestScore = score; best = p; }
+    }
+    if (best && bestScore > 0) return best;
+  }
+
   return null;
 }
 
