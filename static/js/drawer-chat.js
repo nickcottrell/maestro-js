@@ -33,17 +33,17 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.4.9";
+} from "./voice.js?v=v0.5.0";
 
-import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.4.9";
+import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.5.0";
 
-import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.4.9";
+import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.5.0";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
 
-const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.4.9";
-const SUBSTRATE_PATH = "./data/substrate.json?v=v0.4.9";
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.5.0";
+const SUBSTRATE_PATH = "./data/substrate.json?v=v0.5.0";
 
 log.boot("module loaded · awaiting DOMContentLoaded");
 const ONBOARDING_DELAY_MS = 350;
@@ -1709,6 +1709,8 @@ async function main() {
   log.boot("main() starting");
   fallback = await loadJSON(FALLBACK_PATH);
   substrate = await loadJSON(SUBSTRATE_PATH);
+  // Re-anchor the synthetic week to today so dates never read stale.
+  if (substrate && window.reanchorSubstrate) substrate = window.reanchorSubstrate(substrate);
   registerTools(); // MCP-shaped registry; handlers read substrate at call-time
   log.info("fixtures loaded · scripted-fallback + substrate ("
     + (substrate ? (substrate.projects ? substrate.projects.length : 0) : "?")

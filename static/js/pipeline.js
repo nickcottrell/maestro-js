@@ -59,6 +59,8 @@
                 return r.json();
             })
             .then(function (data) {
+                // Re-anchor the synthetic week to today so dates never read stale.
+                if (window.reanchorSubstrate) data = window.reanchorSubstrate(data);
                 state.substrate = data;
                 return data;
             });
