@@ -33,17 +33,17 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.4.4";
+} from "./voice.js?v=v0.4.5";
 
-import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.4.4";
+import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.4.5";
 
-import { defineTool, listTools, hasTool, callTool } from "./tools.js?v=v0.4.4";
+import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.4.5";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
 
-const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.4.4";
-const SUBSTRATE_PATH = "./data/substrate.json?v=v0.4.4";
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.4.5";
+const SUBSTRATE_PATH = "./data/substrate.json?v=v0.4.5";
 
 log.boot("module loaded · awaiting DOMContentLoaded");
 const ONBOARDING_DELAY_MS = 350;
@@ -700,6 +700,131 @@ function silenceLoops() {
 
 // ---------- send pipeline ----------
 
+// ---------- model tool-calling (Layer 3) ----------
+//
+// The converse path no longer just writes prose. We hand the model the tool
+// menu and let it EITHER call a grounded tool (emit JSON) OR answer directly.
+// JS parses + validates the proposed call against the tool's schema; a bad or
+// hallucinated call is repaired (re-prompted) up to MAX_REPAIRS times. The
+// model can only route to a validated tool or speak plainly — it can never
+// fabricate a substrate fact. Tool-calling, enforced in JS, with a 0.5B model.
+
+const MAX_REPAIRS = 2;
+
+// Humanize the MCP tool list for the model (name, args with * = required, desc).
+function toolMenu(tools) {
+  return tools.map((t) => {
+    const props = (t.inputSchema && t.inputSchema.properties) || {};
+    const req = (t.inputSchema && t.inputSchema.required) || [];
+    const keys = Object.keys(props);
+    const argStr = keys.length
+      ? " (args: " + keys.map((k) => k + (req.indexOf(k) !== -1 ? "*" : "")).join(", ") + ")"
+      : " (no args)";
+    return "  - " + t.name + argStr + ": " + t.description;
+  }).join("\n");
+}
+
+// Pull the first JSON object out of a model response. Small models wrap JSON
+// in prose or code fences; we tolerate that. Returns { tool, args } or null
+// (null = not a tool call, treat the raw text as the conversational answer).
+function parseToolCall(raw) {
+  if (!raw) return null;
+  const m = raw.match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    const obj = JSON.parse(m[0]);
+    if (obj && typeof obj.tool === "string") {
+      return { tool: obj.tool.trim(), args: (obj.args && typeof obj.args === "object") ? obj.args : {} };
+    }
+  } catch (e) { /* not valid JSON → treat as prose */ }
+  return null;
+}
+
+function buildConversePrompt(tools) {
+  return [
+    buildSystemPrompt(),
+    "",
+    "TOOL USE:",
+    "You may either answer the visitor directly, or call ONE tool below to read real substrate:",
+    toolMenu(tools),
+    "",
+    "To call a tool, reply with ONLY this JSON, nothing else:",
+    "  {\"tool\": \"<name>\", \"args\": { ... }}",
+    "Fill args (* = required) ONLY with values found in the visitor's message. If a required arg isn't in the message, don't use that tool.",
+    "For questions about hot / drifting / status / today / tracks / routines, prefer CALLING the matching tool over describing it.",
+    "If no tool fits (general chat, opinions, anything off-substrate), just answer in 1-3 short sentences.",
+  ].join("\n");
+}
+
+// The model-driven catch-all: one inference that either tool-calls or answers,
+// with a validate→repair loop around the tool-call branch.
+async function modelConverse(userText) {
+  if (!modelHandle || modelHandle.scriptedOnly) {
+    return { text: scriptedReply(userText), data: { via: "scripted" } };
+  }
+  const tools = listTools().filter((t) => t.name !== "converse");
+  const messages = [
+    { role: "system", content: buildConversePrompt(tools) },
+    { role: "user", content: userText },
+  ];
+
+  for (let attempt = 0; attempt <= MAX_REPAIRS; attempt++) {
+    let raw;
+    try {
+      raw = await modelHandle.generate(messages, { temperature: attempt === 0 ? 0.3 : 0.0, max_tokens: 180 });
+    } catch (e) {
+      log.warn("converse model failed → scripted", e);
+      return { text: scriptedReply(userText), data: { via: "scripted" } };
+    }
+    raw = (raw || "").trim();
+    const call = parseToolCall(raw);
+
+    // Not a tool call → the raw text IS the conversational answer.
+    if (!call) {
+      return raw
+        ? { text: raw, data: { via: "model" } }
+        : { text: scriptedReply(userText), data: { via: "scripted" } };
+    }
+
+    log.beat("model proposed tool-call · " + call.tool + " · args=" + JSON.stringify(call.args));
+
+    // Hallucinated / non-existent tool → repair, else fall to prose.
+    if (!hasTool(call.tool) || call.tool === "converse") {
+      if (attempt < MAX_REPAIRS) {
+        messages.push({ role: "assistant", content: raw });
+        messages.push({ role: "user", content: "There is no tool named '" + call.tool + "'. Use only the listed tools, or just answer in plain words." });
+        continue;
+      }
+      return { text: scriptedReply(userText), data: { via: "scripted" } };
+    }
+
+    // Validate args against the tool's schema; repair on failure.
+    const v = validate(call.tool, call.args);
+    if (!v.ok) {
+      if (attempt < MAX_REPAIRS) {
+        messages.push({ role: "assistant", content: raw });
+        messages.push({ role: "user", content: "That call was invalid: " + v.error + ". Emit corrected JSON, or just answer in plain words." });
+        continue;
+      }
+      return { text: scriptedReply(userText), data: { via: "scripted" } };
+    }
+
+    // Valid → execute the grounded tool and return its (substrate-real) result.
+    const res = await callTool(call.tool, v.args, { userText: userText });
+    if (res.ok && res.result && res.result.text != null) {
+      log.beat("model tool-call executed · " + call.tool);
+      return { text: res.result.text, data: { via: "model-tool", tool: call.tool, args: v.args } };
+    }
+    if (attempt < MAX_REPAIRS) {
+      messages.push({ role: "assistant", content: raw });
+      messages.push({ role: "user", content: "That tool failed: " + (res.error || "no result") + ". Try a different tool or answer plainly." });
+      continue;
+    }
+    return { text: scriptedReply(userText), data: { via: "scripted" } };
+  }
+  return { text: scriptedReply(userText), data: { via: "scripted" } };
+}
+
 // ---------- tool registry (MCP-shaped) ----------
 //
 // Every capability is a tool: name, inputSchema, handler -> { text, data }.
@@ -765,24 +890,14 @@ function registerTools() {
     },
   });
 
-  // The catch-all: free conversation / anything not grounded. Wraps the live
-  // model when present, else the scripted fallback. Kept a tool so EVERY reply
-  // flows through callTool — one dispatch path, fully legible.
+  // The catch-all: anything the deterministic router didn't recognize. The
+  // handler (modelConverse) lets the model either CALL a grounded tool or
+  // answer in plain words — Layer 3. Kept a tool so EVERY reply flows through
+  // callTool: one dispatch path, fully legible.
   defineTool("converse", {
     description: "free conversation when no grounded tool fits the message",
     inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] },
-    handler: async (args) => {
-      const userText = args.text || "";
-      if (modelHandle && !modelHandle.scriptedOnly) {
-        try {
-          const reply = await modelHandle.generate(buildMessages(userText), { temperature: 0.4, max_tokens: 180 });
-          if (reply && reply.trim()) return { text: reply.trim(), data: { via: "model" } };
-        } catch (e) {
-          log.warn("live model failed, falling through to scripted", e);
-        }
-      }
-      return { text: scriptedReply(userText), data: { via: "scripted" } };
-    },
+    handler: (args) => modelConverse(args.text || ""),
   });
 
   log.boot("tools registered · " + listTools().map((t) => t.name).join(", "));
@@ -1347,6 +1462,10 @@ if (typeof window !== "undefined") {
     listTools: listTools,
     route: routeToTool,
     callTool: (name, args) => callTool(name, args, {}),
+    // Layer 3 — watch the model pick + fill a tool (needs a loaded model):
+    //   await SpectraDemo.modelConverse("is the garden thing close to done?")
+    modelConverse: modelConverse,
+    parseToolCall: parseToolCall,
   };
 }
 

@@ -79,6 +79,15 @@ function validateArgs(args, schema) {
   return { ok: true, args: out };
 }
 
+// Dry-run validation without executing — used by the model tool-calling loop
+// to check (and repair) a proposed call before it runs. Returns the same shape
+// as the internal validator: { ok, args } | { ok:false, error }.
+export function validate(name, args) {
+  const t = _tools.get(name);
+  if (!t) return { ok: false, error: "unknown tool: " + name };
+  return validateArgs(args || {}, t.inputSchema);
+}
+
 export async function callTool(name, args, ctx) {
   const t = _tools.get(name);
   if (!t) {
