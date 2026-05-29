@@ -1,5 +1,5 @@
 {
-  "version": "0.4.2",
+  "version": "0.4.7",
   "pretending_prefix": "pretending to do this now — ",
   "greeting": "Hi, I'm cue-vox. Here's what to do.",
   "onboarding_lines": [
@@ -27,8 +27,16 @@
       "{{today_label}}. {{weather_desc}}, {{weather_high}}/{{weather_low}}°F out. Read: {{ambient}}"
     ],
     "tracks_list": "Active tracks: {{tracks_with_completion}}. Each carries a hex band, a completion percent, and a heat histogram across the week.",
-    "routines_summary": "Routines today: {{routine_states}}. Week strip: {{routine_week_summary}}.",
-    "bands": "Bands populated · {{bands_counts}}. Open the Pipeline window to see them laid out.",
+    "routines_summary": [
+      "Routines today — {{routines_today_breakdown}}. Week so far: {{routine_week_summary}}.",
+      "Today's routines: {{routine_states}}. ({{routine_week_summary}})",
+      "Where routines stand — {{routines_today_breakdown}}."
+    ],
+    "bands": [
+      "This week: {{calendar_this_week}}. ({{calendar_week_weather}})",
+      "On the calendar this week — {{calendar_this_week}}.",
+      "This week's lineup: {{calendar_this_week}}. Weather's {{calendar_week_weather}}."
+    ],
     "horizon": "Horizon (beyond the 14-day calendar): {{horizon_items}}.",
     "status_on": "{{status_on_body}}",
     "status_on_unknown": "No track called '{{name}}'. Active tracks: {{active_projects}}.",
@@ -41,6 +49,16 @@
       "I don't have a substrate answer for that one. Type 'help' to see what I can read.",
       "That's outside what I can read from the substrate. 'help' shows what I've got.",
       "No grounded answer for that here — try 'help' for the substrate commands."
+    ],
+    "calendar_tomorrow": [
+      "Tomorrow: {{calendar_tomorrow}}.",
+      "On deck for tomorrow — {{calendar_tomorrow}}.",
+      "Tomorrow's got {{calendar_tomorrow}}."
+    ],
+    "calendar_next_week": [
+      "Next week: {{calendar_next_week}}.",
+      "Looking to next week — {{calendar_next_week}}.",
+      "Next week's calendar: {{calendar_next_week}}."
     ]
   },
   "intent_routes": {
@@ -103,7 +121,13 @@
       "bands",
       "calendar",
       "what's coming up",
-      "whats coming up"
+      "whats coming up",
+      "this week",
+      "what's on this week",
+      "whats on this week",
+      "what's on the calendar",
+      "on the calendar",
+      "calendar this week"
     ],
     "horizon": [
       "horizon",
@@ -118,6 +142,21 @@
       "what can you do",
       "what do you do",
       "how does this work"
+    ],
+    "calendar_tomorrow": [
+      "tomorrow",
+      "what's tomorrow",
+      "whats tomorrow",
+      "what's on tomorrow",
+      "whats on tomorrow",
+      "anything tomorrow"
+    ],
+    "calendar_next_week": [
+      "next week",
+      "what's next week",
+      "whats next week",
+      "what's on next week",
+      "whats on next week"
     ]
   },
   "intent_regex": {
@@ -140,6 +179,10 @@
       "^new (?:track|project) (?:called |named )?(.+)$",
       "^start (?:a )?(?:track|project) (?:called |named )?(.+)$",
       "^mint (?:a )?(?:track|project) (?:called |named )?(.+)$"
+    ],
+    "routine_status": [
+      "^(.+?) routine$",
+      "^routine (?:status )?(?:of |on |for )?(.+)$"
     ]
   },
   "intent_keywords": {
@@ -223,7 +266,10 @@
       "schedule": 2,
       "events": 2,
       "this_week": 3,
-      "next_week": 3
+      "next_week": 3,
+      "agenda": 2,
+      "meetings": 2,
+      "plans": 1
     },
     "horizon": {
       "horizon": 3,
@@ -244,6 +290,13 @@
       "options": 2,
       "what_can": 3,
       "how_does": 2
+    },
+    "calendar_tomorrow": {
+      "tomorrow": 3
+    },
+    "calendar_next_week": {
+      "next_week": 3,
+      "week": 1
     }
   },
   "intent_threshold": 3,

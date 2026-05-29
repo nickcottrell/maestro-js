@@ -33,17 +33,17 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.4.6";
+} from "./voice.js?v=v0.4.7";
 
-import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.4.6";
+import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.4.7";
 
-import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.4.6";
+import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.4.7";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
 
-const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.4.6";
-const SUBSTRATE_PATH = "./data/substrate.json?v=v0.4.6";
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.4.7";
+const SUBSTRATE_PATH = "./data/substrate.json?v=v0.4.7";
 
 log.boot("module loaded · awaiting DOMContentLoaded");
 const ONBOARDING_DELAY_MS = 350;
@@ -282,6 +282,67 @@ function findProjectByName(name) {
   return null;
 }
 
+// ---------- calendar (bands) + routine awareness ----------
+
+function bandItems(key) {
+  const b = (substrate && substrate.bands && substrate.bands[key]) || null;
+  return (b && b.items) || [];
+}
+
+// "Pick up trellis (tomorrow), Grocery run (Fri), Book Club (Sat 18:00)"
+function formatBandItems(items, max) {
+  if (!items || !items.length) return "nothing on the calendar";
+  const m = max || 5;
+  const shown = items.slice(0, m).map((it) => {
+    const when = it.bucket_label || it.date || "";
+    const at = it.time ? " " + it.time : "";
+    const tail = when || at ? " (" + (when + at).trim() + ")" : "";
+    return it.title + tail;
+  });
+  const more = items.length > m ? ", +" + (items.length - m) + " more" : "";
+  return shown.join(", ") + more;
+}
+
+// Forgiving routine lookup, mirroring findProjectByName (covers muted routines).
+function findRoutineByName(name) {
+  const all = ((substrate && substrate.routines) || [])
+    .concat((substrate && substrate.muted_routines) || []);
+  if (!all.length) return null;
+  const norm = normalize(name);
+  for (const r of all) if (normalize(r.name) === norm) return r;
+  for (const r of all) {
+    const rn = normalize(r.name);
+    if (rn && (rn.indexOf(norm) !== -1 || norm.indexOf(rn) !== -1)) return r;
+  }
+  const q = new Set(nameTokens(name));
+  if (q.size) {
+    let best = null;
+    let bestScore = 0;
+    for (const r of all) {
+      const rt = nameTokens(r.name);
+      let score = 0;
+      for (const t of rt) if (q.has(t)) score++;
+      if (score > bestScore) { bestScore = score; best = r; }
+    }
+    if (best && bestScore > 0) return best;
+  }
+  return null;
+}
+
+const STATE_LETTER = { done: "✓", committed: "•", potential: "·" };
+
+function formatRoutineStatus(r) {
+  if (!r) return null;
+  if (!r.days) return r.name + " is muted right now — off this week's board.";
+  const strip = r.days
+    .map((d) => d.weekday + (d.is_today ? "*" : "") + ":" + (d.state ? (STATE_LETTER[d.state] || d.state[0]) : "–"))
+    .join(" ");
+  const note = (r.notes && r.notes[0]) ? " · note: \"" + r.notes[0].body + "\"" : "";
+  return r.name + " — today " + (r.today_state || "open") + " · " +
+    (r.done_count || 0) + " done / " + (r.committed_count || 0) + " committed / " +
+    (r.potential_count || 0) + " potential this week · " + strip + note;
+}
+
 function substrateSlot(key) {
   if (!substrate) return "(substrate not loaded)";
   switch (key) {
@@ -369,6 +430,41 @@ function substrateSlot(key) {
       const more = horizon.length > 3 ? ", +" + (horizon.length - 3) + " more" : "";
       return next.join(", ") + more;
     }
+
+    case "calendar_this_week":
+      return formatBandItems(bandItems("this_week"));
+
+    case "calendar_next_week":
+      return formatBandItems(bandItems("next_week"));
+
+    case "calendar_tomorrow": {
+      const all = bandItems("this_week").concat(bandItems("next_week"));
+      const tom = all.filter((it) => it.days_out === 1 || (it.bucket_label || "").toLowerCase() === "tomorrow");
+      if (!tom.length) return "nothing scheduled for tomorrow";
+      return tom.map((it) => it.title + (it.time ? " at " + it.time : "")).join(", ");
+    }
+
+    case "calendar_week_weather": {
+      const agg = ((substrate.bands || {}).this_week || {}).weather_aggregate;
+      return agg ? (agg.desc + ", " + agg.low + "–" + agg.high + "°F") : "—";
+    }
+
+    case "routines_today_breakdown": {
+      const rs = substrate.routines || [];
+      const byState = { done: [], committed: [], potential: [] };
+      rs.forEach((rt) => {
+        const s = rt.today_state || "open";
+        if (byState[s]) byState[s].push(rt.name);
+      });
+      const parts = [];
+      if (byState.done.length) parts.push("done: " + byState.done.join(", "));
+      if (byState.committed.length) parts.push("committed: " + byState.committed.join(", "));
+      if (byState.potential.length) parts.push("maybe: " + byState.potential.join(", "));
+      return parts.join(" · ") || "nothing tracked today";
+    }
+
+    case "routine_count":
+      return String((substrate.routines || []).length);
 
     default:
       return "";
@@ -603,8 +699,11 @@ function writePirateSlider(value) {
 // two stores keyed by the same stable ids. On load we mint the three settings
 // into tokens.js from substrate.youre_holding[] so the chat actually has heat
 // tokens to read. createToken stamps created_at=now, so a freshly seeded
-// setting starts hot (full influence). sessionStorage persists within a tab, so
-// a returning render preserves any edits rather than clobbering them.
+// setting starts hot (full influence). We re-seed on EVERY load (overwrite, no
+// guard): tokens.js is sessionStorage and survives a refresh, but the pinned
+// nav re-seeds from substrate each load — so re-seeding keeps the behavior store
+// in lockstep with the nav and gives every refresh a clean demo state. Edits
+// live for the session; a refresh resets to the substrate defaults.
 
 const SETTING_LABELS = {
   ctx_slider_pirate: "slider:pirate",
@@ -622,7 +721,7 @@ function seedSettings() {
   const held = (substrate && substrate.youre_holding) || [];
   held.forEach((h) => {
     if (!h || !h.token_id) return;
-    if (getToken(h.token_id)) return; // already seeded / edited this session
+    // No guard: overwrite any persisted token so a refresh resets to substrate.
 
     if (h.token_id === "ctx_slider_pirate") {
       writePirateSlider(h.slider_value != null ? h.slider_value : 0);
@@ -793,7 +892,7 @@ function buildConversePrompt(tools) {
     "  {\"tool\": \"<name>\", \"args\": { ... }}",
     "Fill args (* = required) ONLY with values found in the visitor's message. If a required arg isn't in the message, don't use that tool.",
     "For questions about hot / drifting / status / today / tracks / routines, prefer CALLING the matching tool over describing it.",
-    "If no tool fits (general chat, opinions, anything off-substrate), just answer in 1-3 short sentences.",
+    "If no tool fits (general chat, opinions, anything off-substrate), just answer the visitor directly at the length set in VOICE above.",
   ].join("\n");
 }
 
@@ -804,6 +903,7 @@ async function modelConverse(userText) {
     return { text: scriptedReply(userText), data: { via: "scripted" } };
   }
   const tools = listTools().filter((t) => t.name !== "converse");
+  const vp = verbosityProfile();
   const messages = [
     { role: "system", content: buildConversePrompt(tools) },
     { role: "user", content: userText },
@@ -812,7 +912,7 @@ async function modelConverse(userText) {
   for (let attempt = 0; attempt <= MAX_REPAIRS; attempt++) {
     let raw;
     try {
-      raw = await modelHandle.generate(messages, { temperature: attempt === 0 ? 0.3 : 0.0, max_tokens: 180 });
+      raw = await modelHandle.generate(messages, { temperature: attempt === 0 ? vp.temperature : 0.0, max_tokens: vp.maxTokens });
     } catch (e) {
       log.warn("converse model failed → scripted", e);
       return { text: scriptedReply(userText), data: { via: "scripted" } };
@@ -822,9 +922,13 @@ async function modelConverse(userText) {
 
     // Not a tool call → the raw text IS the conversational answer.
     if (!call) {
-      return raw
-        ? { text: raw, data: { via: "model" } }
-        : { text: scriptedReply(userText), data: { via: "scripted" } };
+      if (!raw) return { text: scriptedReply(userText), data: { via: "scripted" } };
+      // Expansive mode + too short → one expansion pass to hit the 2-3x length.
+      let answer = raw;
+      if (vp.mode === "expansive" && answer.length < vp.minChars) {
+        answer = await expandReply(answer, userText, vp);
+      }
+      return { text: answer, data: { via: "model", verbosity: vp.mode } };
     }
 
     log.beat("model proposed tool-call · " + call.tool + " · args=" + JSON.stringify(call.args));
@@ -883,11 +987,203 @@ const SIMPLE_TOOLS = {
   what_should_i_push_on: "the best track to advance right now",
   today_summary:         "today's label, weather, and ambient read",
   tracks_list:           "active tracks with completion percent",
-  routines_summary:      "today's routine states and the week strip",
-  bands:                 "calendar band counts",
+  routines_summary:      "today's routines (done/committed/maybe) and the week",
+  bands:                 "what's on the calendar this week, with timing",
+  calendar_tomorrow:     "events scheduled for tomorrow",
+  calendar_next_week:    "events on the calendar next week",
   horizon:               "items beyond the 14-day calendar window",
   help:                  "the list of substrate commands",
 };
+
+// ---------- notes: cue-vox writes onto the pipeline ----------
+//
+// The pipeline runs in a SEPARATE window (opened via the cue-sheet), so a note
+// added here can't reach it through a same-document event. We broadcast on a
+// same-origin BroadcastChannel; pipeline.js subscribes and renders the note
+// into the matching project's notes panel, authored "cue-vox". Notes are
+// ephemeral — the pipeline re-fetches static substrate on reload — exactly like
+// the human-typed notes already are.
+
+const NOTE_ARGS = {
+  type: "object",
+  properties: { project: { type: "string" }, body: { type: "string" } },
+  required: ["project", "body"],
+};
+
+// When a note command names a project but no body ("please add a note to
+// garden"), we ask for the text and capture the NEXT message as the body.
+let pendingNote = null;
+
+let _noteChannel = null;
+function noteChannel() {
+  if (_noteChannel !== null) return _noteChannel;
+  _noteChannel = (typeof BroadcastChannel !== "undefined") ? new BroadcastChannel("maestro-js") : false;
+  return _noteChannel;
+}
+
+function hexId(len) {
+  let s = "";
+  while (s.length < len) s += Math.floor(Math.random() * 16).toString(16);
+  return s.slice(0, len);
+}
+
+function findProjectByTag(tag) {
+  const projects = (substrate && substrate.projects) || [];
+  for (const p of projects) if (p.tag === tag) return p;
+  return null;
+}
+
+// Fold a note into the drawer's substrate copy (so status_on / latestNoteFor /
+// project_details see it). Dedupes by id, so re-delivery is harmless. No
+// broadcast — this is the local-write half.
+function appendNoteLocal(note) {
+  if (!note || !note.node_id) return false;
+  const project = findProjectByTag(note.node_id);
+  if (!project) return false;
+  project.notes = project.notes || [];
+  if (note.id && project.notes.some((n) => n.id === note.id)) return false;
+  project.notes.push(note);
+  return true;
+}
+
+function addNoteToProject(project, body, author) {
+  const note = {
+    id: hexId(16),
+    node_type: "project",
+    node_id: project.tag,
+    author: author || "cue-vox",
+    body: String(body || "").trim(),
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+  appendNoteLocal(note);
+  // Cross-window delivery to the pipeline.
+  const ch = noteChannel();
+  if (ch) ch.postMessage({ kind: "note:add", note: note });
+  log.beat("note added · " + project.name + " · \"" + note.body.slice(0, 40) + "\" · broadcast");
+  return note;
+}
+
+// Catch notes added on the OTHER surface (the pipeline form) so the drawer's
+// substrate — and therefore any details report — stays current within the
+// session. BroadcastChannel excludes the sender, so our own add_note broadcasts
+// don't loop back; dedupe by id covers any redelivery. Resets on refresh.
+function wireNoteIntake() {
+  const ch = noteChannel();
+  if (!ch) { log.warn("BroadcastChannel unavailable · won't catch pipeline notes"); return; }
+  ch.addEventListener("message", (e) => {
+    const d = e && e.data;
+    if (!d || d.kind !== "note:add" || !d.note) return;
+    if (appendNoteLocal(d.note)) {
+      log.info("note caught from pipeline · " + d.note.node_id + " · (" + d.note.author + ")");
+    }
+  });
+}
+
+// Strip a conversational / request lead-in so politeness doesn't block routing.
+// "can you please add a note to X" → "add a note to X". Applied to ALL routing
+// (notes, details, the intent router) so every tool tolerates a soft opener.
+// Strips iteratively (leads stack: "hey, can you please …"). The ORIGINAL text
+// still goes to the model for the converse fallback.
+function stripPolitePrefix(text) {
+  // Longer / multi-word phrases first so "would you mind" wins over "would you".
+  const LEAD = /^(?:would you mind|do you mind|can you please|could you please|would you please|i would like to|i'd like to|i want to|i need you to|i need to|i wanna|go ahead and|let me know|could you|can you|would you|will you|can u|could u|would u|tell me|show me|give me|let me|lemme|hey|hi|hello|yo|ok|okay|alright|so|um|uh|well|please|kindly|just|now|then|pls|plz|let'?s|lets|maybe|for me)\b[\s,:-]*/i;
+  let t = (text || "").trim();
+  let prev;
+  do {
+    prev = t;
+    t = t.replace(LEAD, "").trim();
+  } while (t !== prev && t.length);
+  return t.length ? t : (text || "").trim();
+}
+
+// Recognize a note command across a wide spread of phrasing. Verbs include
+// gerunds ("adding") so a stripped "would you mind adding a note…" still lands.
+// Form 1 has a project + separator + body; Form 1b is the no-body form that
+// prompts for the text; looser shapes fall through to the model's add_note tool.
+function parseNoteCommand(text) {
+  const t = (text || "").trim();
+  const VERB = /^(?:add|adding|leave|leaving|make|making|drop|dropping|write|writing|put|putting|jot(?:ting)?(?:\s+down)?|take|taking|record|recording|stick|sticking|pin|pinning|create|creating)/i;
+
+  // Form 1: verb? (a) note <connector> <project> <separator> <body>.
+  const f1 = t.match(/^(?:add|adding|leave|leaving|make|making|drop|dropping|write|writing|put|putting|jot(?:ting)?(?:\s+down)?|take|taking|record|recording|stick|sticking|pin|pinning|create|creating)?\s*(?:a\s+|another\s+|quick\s+)*note\s+(?:to|on|for|about|under|regarding|re:?)\s+(.+?)(?::|\s+[—–-]\s+|\s+that\s+says\s+|\s+that\s+|\s+saying\s+|\s+says\s+)(.+)$/i);
+  if (f1) return { project: f1[1].trim(), body: f1[2].trim() };
+
+  // Form 1b: explicit verb + note + connector + project, NO body → prompt for it.
+  const f1b = t.match(/^(?:add|adding|leave|leaving|make|making|drop|dropping|write|writing|put|putting|jot(?:ting)?(?:\s+down)?|take|taking|record|recording|stick|sticking|pin|pinning|create|creating)\s+(?:a\s+|another\s+|quick\s+)*note\s+(?:to|on|for|about|under|regarding|re:?)\s+(.+?)\s*[?.!]*$/i);
+  if (f1b) return { project: f1b[1].trim(), body: "" };
+
+  // Form 2: project-first — "garden note: watered", "novella note - chapter done".
+  const f2 = t.match(/^(.+?)\s+note\s*(?::|\s+[—–-]\s+)\s*(.+)$/i);
+  if (f2 && !VERB.test(f2[1].trim()) && !/^(?:a|an|the|another|quick|please)\b/i.test(f2[1].trim())) {
+    return { project: f2[1].trim(), body: f2[2].trim() };
+  }
+
+  return null;
+}
+
+// Recognize a request for the fuller "details" report on a project — gated
+// behind a details signal (details / rundown / deep dive / the notes / more on
+// / full picture / everything …) plus a project. Without the signal, a plain
+// "status on X" stays the brief status. Returns { project } or null.
+function parseDetailsCommand(text) {
+  const t = (text || "").trim();
+  const SIGNAL = /\b(?:details?|rundown|deep\s*dive|break\s*down|breakdown|full\s+picture|fill\s+me\s+in|dig\s+(?:in|into)|expand|notes|the\s+note|more\s+(?:on|about|detail)|everything|whole\s+story|full\s+story)\b/i;
+  if (!SIGNAL.test(t)) return null;
+
+  // Connector form: "<signal> … on|about|for|into|of <project>".
+  const conn = t.match(/\b(?:on|about|for|into|of|regarding|re:?|with)\s+(.+?)\s*[?.!]*$/i);
+  if (conn) {
+    const proj = conn[1].trim();
+    if (proj && !/^(?:it|that|this|them|those)$/i.test(proj)) return { project: proj };
+  }
+
+  // Project-first: "<project> details|rundown|notes…", guarded against filler leads.
+  const pf = t.match(/^(.+?)\s+(?:details?|rundown|deep\s*dive|break\s*down|breakdown|full\s+picture|notes)\b/i);
+  if (pf) {
+    const proj = pf[1].trim();
+    if (proj && !/^(?:give|tell|show|get|what'?s?|whats|i|me|the|a|an|can|could|would|please|all|some|more|full)\b/i.test(proj)) {
+      return { project: proj };
+    }
+  }
+  return null;
+}
+
+// The details report: status line + a faithful read-out of every note, then a
+// summary. The read-out is deterministic (source-fidelity — notes shown as
+// authored). The summary is model-synthesized when a model is live, with a
+// deterministic fallback, and is told to invent nothing.
+async function projectDetailsReport(project) {
+  const notes = (project.notes || []).slice();
+  const header =
+    project.name + " — " + (project.completion || 0) + "% complete · " +
+    "today's heat " + Math.round(todayHeatFor(project)) + " · week heat " + Math.round(weekHeatFor(project)) +
+    " · " + notes.length + " note" + (notes.length === 1 ? "" : "s") + ".";
+  if (!notes.length) return header + " No notes yet — nothing to summarize.";
+
+  const readout = notes.map((n) => "  • (" + n.author + ") " + n.body).join("\n");
+  const summary = await summarizeNotes(project, notes);
+  return header + "\nNotes:\n" + readout + (summary ? "\n\nSummary: " + summary : "");
+}
+
+async function summarizeNotes(project, notes) {
+  const latest = notes[notes.length - 1];
+  const fallback = notes.length + " note" + (notes.length === 1 ? "" : "s") +
+    ", latest: \"" + latest.body + "\".";
+  if (!modelHandle || modelHandle.scriptedOnly) return fallback;
+  const joined = notes.map((n) => "- " + n.body).join("\n");
+  const messages = [
+    { role: "system", content: "You summarize a project's notes into one or two plain sentences. Use ONLY what the notes say — invent nothing, add no facts. No preamble, no lists." },
+    { role: "user", content: "Project: " + project.name + "\nNotes:\n" + joined + "\n\nSummarize where this project stands, from these notes only." },
+  ];
+  try {
+    const out = (await modelHandle.generate(messages, { temperature: 0.3, max_tokens: 140 }) || "").trim();
+    return out || fallback;
+  } catch (e) {
+    log.warn("note summary failed → deterministic fallback", e);
+    return fallback;
+  }
+}
 
 function registerTools() {
   for (const name in SIMPLE_TOOLS) {
@@ -899,24 +1195,45 @@ function registerTools() {
   }
 
   defineTool("status_on", {
-    description: "full status of one track by name",
+    description: "full status of one track (project) or routine by name",
     inputSchema: NAME_ARG,
     handler: (args) => {
       const project = findProjectByName(args.name);
-      if (!project) {
+      if (project) {
+        const note = latestNoteFor(project);
+        const text =
+          project.name + " · " + (project.completion || 0) + "% complete · " +
+          "today's heat " + Math.round(todayHeatFor(project)) + " · " +
+          "week heat " + Math.round(weekHeatFor(project)) +
+          (note ? " · latest note: \"" + note.body + "\"" : " · no notes yet");
+        return { text: text, data: { kind: "project", found: true, name: project.name, completion: project.completion } };
+      }
+      // Not a project? It might be a routine — "how's yoga" should just work.
+      const routine = findRoutineByName(args.name);
+      if (routine) {
+        return { text: formatRoutineStatus(routine), data: { kind: "routine", found: true, name: routine.name } };
+      }
+      return {
+        text: responseFor("status_on_unknown", { name: args.name }) ||
+          fillSlots("Unknown track '{{name}}'.", { name: args.name }),
+        data: { found: false, name: args.name },
+      };
+    },
+  });
+
+  defineTool("routine_status", {
+    description: "weekly status of one routine by name (today state + week strip + streak)",
+    inputSchema: NAME_ARG,
+    handler: (args) => {
+      const routine = findRoutineByName(args.name);
+      if (!routine) {
+        const names = ((substrate && substrate.routines) || []).map((r) => r.name).join(", ");
         return {
-          text: responseFor("status_on_unknown", { name: args.name }) ||
-            fillSlots("Unknown track '{{name}}'.", { name: args.name }),
+          text: "No routine called '" + args.name + "'. Routines: " + (names || "none") + ".",
           data: { found: false, name: args.name },
         };
       }
-      const note = latestNoteFor(project);
-      const text =
-        project.name + " · " + (project.completion || 0) + "% complete · " +
-        "today's heat " + Math.round(todayHeatFor(project)) + " · " +
-        "week heat " + Math.round(weekHeatFor(project)) +
-        (note ? " · latest note: \"" + note.body + "\"" : " · no notes yet");
-      return { text: text, data: { found: true, name: project.name, completion: project.completion } };
+      return { text: formatRoutineStatus(routine), data: { found: true, name: routine.name } };
     },
   });
 
@@ -928,6 +1245,40 @@ function registerTools() {
       const text = responseFor("add_track_ack", { name: name, hex: hex }) ||
         fillSlots("Filed {{name}} as a new track ({{hex}}).", { name: name, hex: hex });
       return { text: text, data: { name: name, hex: hex } };
+    },
+  });
+
+  defineTool("add_note", {
+    description: "write a note onto a project's pipeline card (args: project name, note body)",
+    inputSchema: NOTE_ARGS,
+    handler: (args) => {
+      const project = findProjectByName(args.project);
+      if (!project) {
+        const names = activeProjects().map((p) => p.name).join(", ");
+        return { text: "No track called '" + (args.project || "") + "'. Tracks: " + (names || "none") + ".", data: { ok: false } };
+      }
+      if (!args.body || !String(args.body).trim()) {
+        pendingNote = { project: project.tag, name: project.name };
+        return { text: "what should the note on " + project.name + " say?", data: { ok: false, pending: true } };
+      }
+      const note = addNoteToProject(project, args.body, "cue-vox");
+      return {
+        text: "noted on " + project.name + ": “" + note.body + "” — open the pipeline to see it land.",
+        data: { ok: true, node_id: project.tag, note_id: note.id },
+      };
+    },
+  });
+
+  defineTool("project_details", {
+    description: "fuller report on one project — status plus a read-out and summary of its notes (use when the visitor asks for details, the rundown, the notes, or more on a project)",
+    inputSchema: NAME_ARG,
+    handler: async (args) => {
+      const project = findProjectByName(args.name);
+      if (!project) {
+        const names = activeProjects().map((p) => p.name).join(", ");
+        return { text: "No track called '" + (args.name || "") + "'. Tracks: " + (names || "none") + ".", data: { found: false } };
+      }
+      return { text: await projectDetailsReport(project), data: { found: true, name: project.name } };
     },
   });
 
@@ -947,11 +1298,23 @@ function registerTools() {
 // Map a user message to a tool call: the deterministic router picks the tool
 // and fills its args; anything unrecognized routes to `converse`.
 function routeToTool(text) {
-  const { intent, arg } = detectIntent(text);
+  // Soften the opener first so politeness ("please", "can you …") never blocks a
+  // tool. The original text still reaches the model in the converse fallback.
+  const t = stripPolitePrefix(text);
+
+  // "note on <project>: <body>" — recognized before the generic intent router.
+  const noteCmd = parseNoteCommand(t);
+  if (noteCmd) return { tool: "add_note", args: { project: noteCmd.project, body: noteCmd.body } };
+
+  // "details on <project>" (and variants) — fuller report with note summary.
+  const detailsCmd = parseDetailsCommand(t);
+  if (detailsCmd) return { tool: "project_details", args: { name: detailsCmd.project } };
+
+  const { intent, arg } = detectIntent(t);
   if (intent === "unknown" || !hasTool(intent)) {
     return { tool: "converse", args: { text: text } };
   }
-  if (intent === "status_on" || intent === "add_track") {
+  if (intent === "status_on" || intent === "add_track" || intent === "routine_status") {
     return { tool: intent, args: { name: arg || "" } };
   }
   return { tool: intent, args: {} };
@@ -969,6 +1332,21 @@ async function generateReply(userText) {
         fallback.field_round_trip.ack_template) ||
       "Filed {{name}}.";
     return ack.replace("{{name}}", name);
+  }
+
+  // Awaiting the body of a note we already named the project for. The next
+  // message IS the note (unless it's a cancel).
+  if (pendingNote) {
+    const pend = pendingNote;
+    pendingNote = null;
+    const body = (userText || "").trim();
+    if (!body || /^(?:nevermind|never mind|cancel|forget it|scrap (?:that|it)|no thanks?|stop)\b/i.test(body)) {
+      return "okay, no note added.";
+    }
+    const proj = findProjectByTag(pend.project);
+    if (!proj) return "couldn't find " + pend.name + " anymore — no note added.";
+    const note = addNoteToProject(proj, body, "cue-vox");
+    return "noted on " + proj.name + ": “" + note.body + "” — open the pipeline to see it land.";
   }
 
   // Everything else is a tool call: route → callTool. The router short-circuits
@@ -1007,26 +1385,72 @@ function heatLabel(h) {
   return null;
 }
 
-// Project the live settings into prompt lines, weighted by heat. Pirate is NOT
-// included — the chassis re-modulates output post-hoc, so telling the model to
-// also write like a pirate would double-apply it. Returns "" when no setting is
-// warm enough to matter.
-function buildSettingsBlock() {
+// The concise toggle is a binary demo switch: it flips the whole verbosity
+// posture so the on/off difference is dramatic and obvious, not a subtle nudge.
+// ON  → one clipped sentence. OFF → a full, generous paragraph. Returns the
+// VOICE length line to use. When the token has gone cold (idle a long time) it
+// falls back to a neutral middle so the chat still reads sanely.
+function verbosityDirective() {
   const s = settingsState();
-  const lines = [];
-
-  const cl = heatLabel(s.concise.heat);
-  if (s.concise.on && cl) {
-    lines.push("- Brevity [" + cl + "]: hold the reply to a single short sentence.");
+  if (!heatLabel(s.concise.heat)) {
+    return "- Length: a sentence or two — calm and observant.";
   }
-
-  const il = heatLabel(s.instructions.heat);
-  if (s.instructions.text && il) {
-    lines.push("- Standing instructions [" + il + "]: " + s.instructions.text);
+  if (s.concise.on) {
+    return "- Length: answer in ONE short sentence. No preamble, no list, no elaboration, no follow-up question — clipped and direct.";
   }
+  // OFF → expansive. Give the small model a structure to fill, not just a number;
+  // scaffolding is what makes a 0.5B reliably produce a coherent long answer.
+  return [
+    "- Length: answer in a full, generous paragraph — AT LEAST four or five sentences. Never one-liners.",
+    "- Structure: open with a direct answer, then two or three sentences of context, reasoning, or texture, then a short reflective closing thought. Let it breathe.",
+  ].join("\n");
+}
 
-  if (!lines.length) return "";
-  return "\n\nACTIVE SETTINGS (pinned tokens; the bracket is how hot the setting is in the heat index — honor stronger ones more firmly, ignore ones that have cooled off):\n" + lines.join("\n");
+// The generation profile the concise switch implies. max_tokens is a real
+// ceiling (the prompt alone won't lengthen a 0.5B), temperature loosens for
+// expansive prose, and minChars is the floor that triggers an expansion pass.
+function verbosityProfile() {
+  const s = settingsState();
+  const warm = heatLabel(s.concise.heat);
+  if (warm && s.concise.on) return { mode: "concise", maxTokens: 80, temperature: 0.3, minChars: 0 };
+  if (warm && !s.concise.on) return { mode: "expansive", maxTokens: 440, temperature: 0.6, minChars: 260 };
+  return { mode: "neutral", maxTokens: 180, temperature: 0.4, minChars: 0 };
+}
+
+// Small models stop early even when told to elaborate. When expansive mode comes
+// back too short, seed a second pass with the short answer and ask for a fuller
+// paragraph; keep whichever is longer. One extra inference, only when needed.
+async function expandReply(shortText, userText, vp) {
+  if (!modelHandle || modelHandle.scriptedOnly) return shortText;
+  const messages = [
+    { role: "system", content: buildSystemPrompt() },
+    { role: "user", content: userText },
+    { role: "assistant", content: shortText },
+    { role: "user", content: "That's too short. Rewrite it as a full, flowing paragraph of at least four or five sentences — keep the same point, but add context, reasoning, and a closing thought. Plain prose, no lists." },
+  ];
+  try {
+    const longer = (await modelHandle.generate(messages, { temperature: vp.temperature, max_tokens: vp.maxTokens }) || "").trim();
+    if (longer && longer.length > shortText.length) {
+      log.info("expansive · expanded " + shortText.length + " → " + longer.length + " chars");
+      return longer;
+    }
+  } catch (e) {
+    log.warn("expansion pass failed, keeping short answer", e);
+  }
+  return shortText;
+}
+
+// The custom-instruction directive, weighted by heat. For a small model the
+// lever isn't a label it ignores — it's salience. buildSystemPrompt hoists this
+// to the TOP of the prompt and repeats it as the FINAL line before generation
+// (primacy + recency), phrased as an explicit override. Returns null when there
+// is no instruction or it has gone cold.
+function instructionDirective() {
+  const s = settingsState();
+  const label = heatLabel(s.instructions.heat);
+  const text = (s.instructions.text || "").trim();
+  if (!text || !label) return null;
+  return { text: text, label: label };
 }
 
 function buildSystemPrompt() {
@@ -1050,13 +1474,26 @@ function buildSystemPrompt() {
     r.name + " (" + (r.today_state || "—") + ")"
   ).join(", ");
 
-  return [
+  const directive = instructionDirective();
+
+  const head = [
     "You are cue-vox, the chat surface of a personal-ops chassis. The visitor is interacting with a synthetic-substrate demo running entirely in their browser.",
+  ];
+  if (directive) {
+    head.push(
+      "",
+      "=== STANDING INSTRUCTION FROM THE USER [" + directive.label + "] ===",
+      "You MUST obey this in EVERY reply, no matter the topic or how short the answer:",
+      "    " + directive.text,
+      "This is the user's explicit standing order. It takes precedence over the brevity and \"don't invent\" rules for its own content. If a draft reply does not satisfy it, rewrite the reply until it does."
+    );
+  }
+
+  const body = [
     "",
     "VOICE:",
-    "- Keep replies short and calm — a few sentences at most. No bullet points, no lists, no markdown.",
-    "- Calm, observant, terse. Lowercase is fine.",
-    "- No follow-up questions unless the message is genuinely ambiguous.",
+    verbosityDirective(),
+    "- No bullet points, no lists, no markdown. Lowercase is fine.",
     "- Don't break character. No meta-commentary about being an AI.",
     "",
     "SUBSTRATE (the visitor's synthetic week):",
@@ -1072,7 +1509,14 @@ function buildSystemPrompt() {
     "- For status questions (what's hot, what's drifting, status on X, etc.), tell the visitor to type those exact commands — the chassis answers them from substrate directly and you don't need to. Do NOT try to summarize status yourself.",
     "- You're a small in-browser model (Qwen 0.5B). If asked something outside the substrate's scope, say so plainly.",
     "- Honor the pirate slider: the chassis re-modulates your output if the slider is hot. You don't need to write like a pirate yourself.",
-  ].join("\n") + buildSettingsBlock();
+  ];
+
+  let prompt = head.concat(body).join("\n");
+
+  if (directive) {
+    prompt += "\n\nFINAL CHECK before you send: confirm your reply satisfies the standing instruction — " + JSON.stringify(directive.text) + ". If not, revise it so it does.";
+  }
+  return prompt;
 }
 
 function buildMessages(userText) {
@@ -1277,7 +1721,8 @@ async function main() {
   // instructions), each weighted by its current temperature.
   seedSettings();
   wireSettingBridge();
-  log.info("settings wired · seeded into heat index + lightbox edit bridge live");
+  wireNoteIntake();
+  log.info("settings wired · seeded into heat index + lightbox edit bridge + note intake live");
 
   // Voice unlock gate: Chrome requires a user gesture before mic access AND
   // audio playback. Show a one-time "Click to enable voice" button until the

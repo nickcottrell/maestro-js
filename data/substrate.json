@@ -40,7 +40,7 @@
       "token_id": "ctx_setting_instructions",
       "type": "text_input",
       "label": "custom_instructions",
-      "value": "Prefer plain language. Define jargon on first use. Skip filler openers.",
+      "value": "",
       "summary": "Standing instructions for how replies should read.",
       "temperature": 82.0,
       "base_temp": 82.0,

@@ -993,6 +993,7 @@
             list.appendChild(renderNote(note));
             bodyField.value = '';
             bumpNoteCount(panel, 1);
+            broadcastNote(note); // tell the drawer so its substrate stays current
         });
     }
 
@@ -1003,12 +1004,14 @@
             var p = findProject(note.node_id);
             if (p) {
                 p.notes = p.notes || [];
+                if (note.id && p.notes.some(function (n) { return n.id === note.id; })) return;
                 p.notes.push(note);
             }
         } else if (note.node_type === 'routine') {
             var r = findRoutine(note.node_id);
             if (r) {
                 r.notes = r.notes || [];
+                if (note.id && r.notes.some(function (n) { return n.id === note.id; })) return;
                 r.notes.push(note);
             }
         }
@@ -1046,6 +1049,46 @@
         var current = match ? parseInt(match[0], 10) : 0;
         var next = Math.max(0, current + delta);
         counter.innerHTML = '<span aria-hidden="true">&#x1F4DD;</span> ' + next;
+    }
+
+    // Shared cross-window note channel handle (set by wireNoteChannel). The
+    // drawer and this pipeline window are separate documents, so same-origin
+    // BroadcastChannel is the bridge: cue-vox notes arrive here, and notes added
+    // on THIS surface are broadcast back so the drawer's substrate stays current.
+    var noteCh = null;
+
+    // A note pushed from the drawer (cue-vox) over the channel. Dedupe by id,
+    // keep substrate in sync, and render it into the project's notes panel live.
+    function injectNote(note) {
+        if (!note || !note.node_id || !note.id) return;
+        var sel = '.pipeline-notes[data-node-type="' + (note.node_type || 'project')
+            + '"][data-node-id="' + note.node_id + '"]';
+        var panel = document.querySelector(sel);
+        if (panel && panel.querySelector('[data-note-id="' + note.id + '"]')) return; // already shown
+        appendNoteToSubstrate(note); // dedupes by id internally
+        if (!panel) return; // node not rendered (muted / off screen) — shows on next render
+        var list = panel.querySelector('[data-notes-list]');
+        if (!list) return;
+        list.appendChild(renderNote(note));
+        bumpNoteCount(panel, 1);
+        log().beat('note injected from drawer · ' + note.node_id + ' · (' + note.author + ')');
+    }
+
+    // Broadcast a note added on this surface so the drawer can fold it in.
+    function broadcastNote(note) {
+        if (noteCh) noteCh.postMessage({ kind: 'note:add', note: note });
+    }
+
+    function wireNoteChannel() {
+        if (typeof BroadcastChannel === 'undefined') {
+            log().warn('BroadcastChannel unavailable · notes will not sync across surfaces');
+            return;
+        }
+        noteCh = new BroadcastChannel('maestro-js');
+        noteCh.addEventListener('message', function (e) {
+            if (e.data && e.data.kind === 'note:add' && e.data.note) injectNote(e.data.note);
+        });
+        log().info('note channel wired · two-way note sync live');
     }
 
     // Reorder for tracks + routines (POST /api/tracks/reorder, /api/routines/reorder).
@@ -1420,6 +1463,7 @@
         wireCreateTrackForm();
         wireCreateRoutineForm();
         wireFieldRoundTrip();
+        wireNoteChannel();
         log().info('listeners wired · awaiting substrate load');
 
         loadSubstrate()
