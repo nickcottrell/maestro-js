@@ -201,12 +201,21 @@
           onSubstrateReady(function() {
             var held = (substrateCache && substrateCache.youre_holding) || [];
             // Shape each entry as a modifier target (cue-vox hydrate_modifiers schema).
+            // Pass type-specific fields through verbatim so the lightbox editor can
+            // render the right widget: yes_no_response -> buttons, scalar_param ->
+            // slider (needs slider_value), text_input -> textarea. Falling back to
+            // `summary` only when an entry carries no explicit value.
             var modifiers = held.map(function(h) {
               return {
                 token_id: h.token_id || ('ctx_held_' + Math.random().toString(36).slice(2, 10)),
                 type: h.type || 'text',
                 label: h.label || '',
-                value: h.summary || h.value || '',
+                value: (h.value !== undefined && h.value !== null) ? h.value : (h.summary || ''),
+                slider_value: h.slider_value,
+                question: h.question || '',
+                key: h.key || h.label || '',
+                tags: h.tags || [],
+                visibility: h.visibility || 'shared',
                 temperature: h.temperature || 75,
                 base_temp: h.base_temp || h.temperature || 75,
                 cooling_rate: h.cooling_rate || 10,

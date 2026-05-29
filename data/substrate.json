@@ -10,16 +10,43 @@
   "what_moved": [],
   "youre_holding": [
     {
-      "label": "pipeline_view",
-      "summary": "Wednesday mid-state — Deep Work and Garden Rebuild carrying the week.",
-      "temperature": 85.0,
-      "token_id": "ctx_pipeline_view"
+      "token_id": "ctx_setting_concise",
+      "type": "yes_no_response",
+      "label": "concise_replies",
+      "question": "Keep replies concise?",
+      "value": "Yes",
+      "summary": "Concise replies turned on.",
+      "temperature": 78.0,
+      "base_temp": 78.0,
+      "cooling_rate": 6,
+      "visibility": "shared",
+      "tags": ["setting"]
     },
     {
-      "label": "slider:focus",
-      "summary": "Focus slider set to high earlier this morning; still warm.",
-      "temperature": 62.0,
-      "token_id": "ctx_slider_focus_1779990504"
+      "token_id": "ctx_slider_pirate",
+      "type": "scalar_param",
+      "label": "talk_like_a_pirate",
+      "question": "How much should I talk like a pirate?",
+      "value": "medium",
+      "slider_value": 60,
+      "summary": "Pirate dialect held at a medium setting.",
+      "temperature": 70.0,
+      "base_temp": 70.0,
+      "cooling_rate": 8,
+      "visibility": "private",
+      "tags": ["setting", "slider"]
+    },
+    {
+      "token_id": "ctx_setting_instructions",
+      "type": "text_input",
+      "label": "custom_instructions",
+      "value": "Prefer plain language. Define jargon on first use. Skip filler openers.",
+      "summary": "Standing instructions for how replies should read.",
+      "temperature": 82.0,
+      "base_temp": 82.0,
+      "cooling_rate": 4,
+      "visibility": "shared",
+      "tags": ["setting"]
     }
   ],
   "projects": [

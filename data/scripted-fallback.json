@@ -1,5 +1,5 @@
 {
-  "version": "0.4.0",
+  "version": "0.4.2",
   "pretending_prefix": "pretending to do this now — ",
   "greeting": "Hi, I'm cue-vox. Here's what to do.",
   "onboarding_lines": [
@@ -11,21 +11,38 @@
     "ack_template": "Filed {{name}} as a new track. Look at the pipeline — it just picked up a fresh band of color."
   },
   "responses": {
-    "whats_hot": "Hottest right now: {{hot_projects_detailed}}. Heat is computed from today's bar in each track's weekly histogram.",
+    "whats_hot": [
+      "Hottest right now: {{hot_projects_detailed}}. Heat is today's bar in each track's weekly histogram.",
+      "Running warm: {{hot_projects_detailed}}. Straight off today's heat bars.",
+      "Top of the heat map: {{hot_projects_detailed}}."
+    ],
     "whats_drifting": "Drifting: {{drifting_project_detailed}}. The week's curve cooled — a push or a note would re-heat it.",
-    "what_should_i_push_on": "I'd push on {{push_target_detailed}}. Warm, near completion, and the routine surface is holding.",
-    "today_summary": "Today is {{today_label}}. Weather is {{weather_desc}}, {{weather_high}}/{{weather_low}}°F. Ambient read: {{ambient}}",
+    "what_should_i_push_on": [
+      "I'd push on {{push_target_detailed}}. Warm, near completion, routines holding.",
+      "Put your weight on {{push_target_detailed}} — best return right now.",
+      "{{push_target_detailed}} is the one to lean on today."
+    ],
+    "today_summary": [
+      "Today is {{today_label}}. Weather {{weather_desc}}, {{weather_high}}/{{weather_low}}°F. Ambient: {{ambient}}",
+      "{{today_label}}. {{weather_desc}}, {{weather_high}}/{{weather_low}}°F out. Read: {{ambient}}"
+    ],
     "tracks_list": "Active tracks: {{tracks_with_completion}}. Each carries a hex band, a completion percent, and a heat histogram across the week.",
     "routines_summary": "Routines today: {{routine_states}}. Week strip: {{routine_week_summary}}.",
     "bands": "Bands populated · {{bands_counts}}. Open the Pipeline window to see them laid out.",
     "horizon": "Horizon (beyond the 14-day calendar): {{horizon_items}}.",
     "status_on": "{{status_on_body}}",
     "status_on_unknown": "No track called '{{name}}'. Active tracks: {{active_projects}}.",
-    "add_track_ack": "Filed {{name}} as a new track ({{hex}}). The pipeline just picked up a fresh band of color.",
+    "add_track_ack": [
+      "Filed {{name}} as a new track ({{hex}}). The pipeline just picked up a fresh band of color.",
+      "{{name}} is on the board now ({{hex}}) — check the pipeline for the new band."
+    ],
     "help": "Substrate commands (any phrasing in the right family works):\n  what's hot              — top projects by today's heat\n  what's drifting         — coolest active project this week\n  what should I push on   — best target to advance\n  today                   — today's summary\n  tracks                  — active tracks with completion %\n  routines                — today's routine states\n  bands                   — calendar band counts\n  horizon                 — upcoming items beyond 14 days\n  status on <name>        — full status of one track\n  add track <name>        — mint a new track on the pipeline\n  help                    — this list\n\nAnything else routes through the in-browser model (Qwen 0.5B).",
-    "unknown": "I don't have a substrate answer for that one. Type 'help' to see what I can read."
+    "unknown": [
+      "I don't have a substrate answer for that one. Type 'help' to see what I can read.",
+      "That's outside what I can read from the substrate. 'help' shows what I've got.",
+      "No grounded answer for that here — try 'help' for the substrate commands."
+    ]
   },
-
   "intent_routes": {
     "whats_hot": [
       "what's hot",
@@ -103,7 +120,6 @@
       "how does this work"
     ]
   },
-
   "intent_regex": {
     "status_on": [
       "^status on (.+)$",
@@ -126,114 +142,111 @@
       "^mint (?:a )?(?:track|project) (?:called |named )?(.+)$"
     ]
   },
-
   "intent_keywords": {
     "whats_hot": {
-      "hot":         3,
-      "hottest":     3,
-      "heating":     3,
-      "warm":        2,
-      "warmest":     2,
-      "heat":        2,
-      "burning":     2,
-      "active":      1,
-      "attention":   1,
-      "momentum":    2,
-      "fire":        2
+      "hot": 3,
+      "hottest": 3,
+      "heating": 3,
+      "warm": 2,
+      "warmest": 2,
+      "heat": 2,
+      "burning": 2,
+      "active": 1,
+      "attention": 1,
+      "momentum": 2,
+      "fire": 2
     },
     "whats_drifting": {
-      "drifting":    3,
-      "drift":       3,
-      "drifted":     3,
-      "cold":        3,
-      "cool":        2,
-      "coldest":     3,
-      "slipping":    3,
-      "slip":        2,
-      "slow":        1,
-      "behind":      2,
-      "falling":     2,
-      "stalled":     2,
-      "stalling":    2,
-      "ignored":     2
+      "drifting": 3,
+      "drift": 3,
+      "drifted": 3,
+      "cold": 3,
+      "cool": 2,
+      "coldest": 3,
+      "slipping": 3,
+      "slip": 2,
+      "slow": 1,
+      "behind": 2,
+      "falling": 2,
+      "stalled": 2,
+      "stalling": 2,
+      "ignored": 2
     },
     "what_should_i_push_on": {
-      "push":        3,
-      "focus":       3,
-      "priority":    3,
-      "prioritize":  3,
-      "next":        2,
-      "advance":     2,
-      "start":       1,
-      "where":       1,
-      "should":      1,
-      "tackle":      2,
-      "work_on":     3,
-      "best":        1,
-      "recommend":   2,
-      "suggest":     2
+      "push": 3,
+      "focus": 3,
+      "priority": 3,
+      "prioritize": 3,
+      "next": 2,
+      "advance": 2,
+      "start": 1,
+      "where": 1,
+      "should": 1,
+      "tackle": 2,
+      "work_on": 3,
+      "best": 1,
+      "recommend": 2,
+      "suggest": 2
     },
     "today_summary": {
-      "today":       3,
-      "summary":     2,
-      "now":         1,
-      "currently":   1,
-      "happening":   2,
-      "weather":     2,
-      "day":         1
+      "today": 3,
+      "summary": 2,
+      "now": 1,
+      "currently": 1,
+      "happening": 2,
+      "weather": 2,
+      "day": 1
     },
     "tracks_list": {
-      "tracks":      3,
-      "projects":    3,
-      "list":        2,
-      "active":      2,
-      "all":         1,
-      "show":        1,
-      "everything":  1
+      "tracks": 3,
+      "projects": 3,
+      "list": 2,
+      "active": 2,
+      "all": 1,
+      "show": 1,
+      "everything": 1
     },
     "routines_summary": {
-      "routines":    3,
-      "routine":     3,
-      "habits":      3,
-      "habit":       3,
-      "yoga":        2,
-      "walk":        1,
-      "dinner":      1
+      "routines": 3,
+      "routine": 3,
+      "habits": 3,
+      "habit": 3,
+      "yoga": 2,
+      "walk": 1,
+      "dinner": 1
     },
     "bands": {
-      "bands":       3,
-      "calendar":    3,
-      "upcoming":    3,
-      "coming":      2,
-      "schedule":    2,
-      "events":      2,
-      "this_week":   3,
-      "next_week":   3
+      "bands": 3,
+      "calendar": 3,
+      "upcoming": 3,
+      "coming": 2,
+      "schedule": 2,
+      "events": 2,
+      "this_week": 3,
+      "next_week": 3
     },
     "horizon": {
-      "horizon":     3,
-      "later":       2,
-      "future":      3,
-      "beyond":      2,
-      "long":        1,
-      "long_range":  3,
-      "next_month":  3,
-      "months":      1
+      "horizon": 3,
+      "later": 2,
+      "future": 3,
+      "beyond": 2,
+      "long": 1,
+      "long_range": 3,
+      "next_month": 3,
+      "months": 1
     },
     "help": {
-      "help":        3,
-      "commands":    3,
-      "command":     2,
-      "list":        1,
-      "menu":        2,
-      "options":     2,
-      "what_can":    3,
-      "how_does":    2
+      "help": 3,
+      "commands": 3,
+      "command": 2,
+      "list": 1,
+      "menu": 2,
+      "options": 2,
+      "what_can": 3,
+      "how_does": 2
     }
   },
-
   "intent_threshold": 3,
-
   "pirate_modulation": {
     "thresholds": {
       "low": 0.15,
@@ -266,14 +279,57 @@
       "of": "o'"
     },
     "interjections": {
-      "low": ["aye —"],
-      "mid": ["aye —", "har —", "shiver me timbers,"],
-      "high": ["yarr!", "shiver me timbers!", "ahoy matey!", "by the powers,"]
+      "low": [
+        "aye —"
+      ],
+      "mid": [
+        "aye —",
+        "har —",
+        "shiver me timbers,"
+      ],
+      "high": [
+        "yarr!",
+        "shiver me timbers!",
+        "ahoy matey!",
+        "by the powers,"
+      ]
     },
     "trailing": {
       "low": [],
-      "mid": [" savvy?"],
-      "high": [" savvy?", " arrr!", ", on the briny deep!"]
+      "mid": [
+        " savvy?"
+      ],
+      "high": [
+        " savvy?",
+        " arrr!",
+        ", on the briny deep!"
+      ]
     }
+  },
+  "openers": {
+    "morning": [
+      "morning.",
+      "g'morning —",
+      "early one.",
+      "morning, then."
+    ],
+    "afternoon": [
+      "afternoon.",
+      "back at it —",
+      "midday check.",
+      "afternoon, then."
+    ],
+    "evening": [
+      "evening.",
+      "winding down —",
+      "evening, then.",
+      "long day?"
+    ],
+    "late": [
+      "late one.",
+      "still up?",
+      "burning the candle —",
+      "the quiet hours."
+    ]
   }
 }

@@ -3037,6 +3037,15 @@ function thermalOriginLabel(temp, base, rate) {
   return heat + ", " + burn + " (" + temp + "\u00b0 @ -" + rate + "\u00b0/hr)";
 }
 
+// Map a 0-100 slider position to its semantic band. Mirrors the hand-authored
+// scalar values in the substrate (60 -> "medium") so an edited slider keeps the
+// same vocabulary the seed shipped with.
+function sliderSemantic(n) {
+  if (n <= 33) return "low";
+  if (n <= 66) return "medium";
+  return "high";
+}
+
 // Lightbox button wiring
 (function() {
   var editBtn = document.getElementById("lightboxEditBtn");
@@ -3092,6 +3101,18 @@ function thermalOriginLabel(temp, base, rate) {
     if (!currentLightboxTokenId) return;
     var body = document.getElementById("lightboxBody");
     var newValue = body.dataset.newValue;
+    var data = tokenRegistry[currentLightboxTokenId];
+
+    // For scalar_param the edited dataset value is the raw 0-100 slider position.
+    // Persist it as slider_value and store the semantic band as the display value,
+    // so reopening restores the slider and the view reads "Value: <band> (<n>%)".
+    if (data && data.type === "scalar_param") {
+      var n = parseInt(newValue, 10);
+      if (isNaN(n)) n = data.slider_value || 0;
+      data.slider_value = n;
+      newValue = sliderSemantic(n);
+    }
+
     socket.emit("edit_token", { token_id: currentLightboxTokenId, new_value: newValue });
     // Optimistic update
     tokenRegistry[currentLightboxTokenId].value = newValue;

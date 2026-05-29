@@ -33,13 +33,15 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.4.1";
+} from "./voice.js?v=v0.4.2";
+
+import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.4.2";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
 
-const FALLBACK_PATH = "./data/scripted-fallback.json";
-const SUBSTRATE_PATH = "./data/substrate.json";
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.4.2";
+const SUBSTRATE_PATH = "./data/substrate.json?v=v0.4.2";
 
 log.boot("module loaded · awaiting DOMContentLoaded");
 const ONBOARDING_DELAY_MS = 350;
@@ -340,6 +342,17 @@ function fillSlots(template, extraSlots) {
 
 // Substrate-grounded reply: the chassis IS reading the substrate, no "pretending"
 // prefix. Returns null if the intent didn't match anything we know how to answer.
+// Resolve a response template by key, with variety: if the JSON value is an
+// array, pick a non-repeating variant; then fill {{slots}}. One string still
+// works exactly as before. This is how any reply gains "a bunch of options"
+// without code changes — add array entries in scripted-fallback.json.
+function responseFor(key, extraSlots) {
+  let tmpl = (fallback.responses || {})[key];
+  if (Array.isArray(tmpl)) tmpl = pickVaried(tmpl, "resp_" + key);
+  if (tmpl == null) return null;
+  return fillSlots(tmpl, extraSlots);
+}
+
 function intentReply(text) {
   if (!fallback) return null;
   const { intent, arg } = detectIntent(text);
@@ -350,30 +363,26 @@ function intentReply(text) {
   // Parameterized: add track <name>  ->  mint a token + push to pipeline.
   if (intent === "add_track") {
     const { name, hex } = fireFieldRoundTrip(arg);
-    const tmpl = (fallback.responses || {}).add_track_ack ||
-      "Filed {{name}} as a new track. Look at the pipeline — it just picked up a fresh band of color.";
-    return fillSlots(tmpl, { name: name, hex: hex });
+    return responseFor("add_track_ack", { name: name, hex: hex }) ||
+      fillSlots("Filed {{name}} as a new track. Look at the pipeline — it just picked up a fresh band of color.", { name: name, hex: hex });
   }
 
   // Parameterized: status on <name>
   if (intent === "status_on") {
     const project = findProjectByName(arg);
     if (!project) {
-      const tmpl = (fallback.responses || {}).status_on_unknown || "Unknown track '{{name}}'.";
-      return fillSlots(tmpl, { name: arg });
+      return responseFor("status_on_unknown", { name: arg }) || fillSlots("Unknown track '{{name}}'.", { name: arg });
     }
     const note = latestNoteFor(project);
-    const body =
+    return (
       project.name + " · " + (project.completion || 0) + "% complete · " +
       "today's heat " + Math.round(todayHeatFor(project)) + " · " +
       "week heat " + Math.round(weekHeatFor(project)) +
-      (note ? " · latest note: \"" + note.body + "\"" : " · no notes yet");
-    return body;
+      (note ? " · latest note: \"" + note.body + "\"" : " · no notes yet")
+    );
   }
 
-  const template = (fallback.responses || {})[intent];
-  if (!template) return null;
-  return fillSlots(template);
+  return responseFor(intent);
 }
 
 // Scripted fallback for UNKNOWN intent when no model is available.
@@ -381,9 +390,8 @@ function intentReply(text) {
 // nothing substrate-grounded to say.
 function scriptedReply(text) {
   if (!fallback) return "(scripted fallback unavailable)";
-  const template = (fallback.responses && fallback.responses.unknown) || "";
   const prefix = fallback.pretending_prefix || "";
-  return prefix + fillSlots(template);
+  return prefix + (responseFor("unknown") || "");
 }
 
 // ---------- pirate modulation ----------
@@ -813,9 +821,35 @@ function wireDrawer() {
 
 // ---------- onboarding beat ----------
 
+// Compose a varied, substrate-grounded opener: a time-of-day beat + one live
+// observation pulled from the current synthetic week. Never the same twice in
+// a row (pickVaried), and it references real substrate so it feels awake.
+function composeOpener() {
+  const beats = (fallback && fallback.openers) || {};
+  const bucket = timeOfDay();
+  const beat = pickVaried(beats[bucket] || beats.morning || ["hey."], "opener_beat");
+  const obs = pickVaried(substrateObservations(), "opener_obs");
+  return compose(beat, obs);
+}
+
+function substrateObservations() {
+  if (!substrate) return ["i'm cue-vox — your synthetic week, running in the browser."];
+  const out = [];
+  const projs = activeProjects();
+  const hottest = projs.slice().sort((a, b) => todayHeatFor(b) - todayHeatFor(a))[0];
+  if (hottest) out.push(hottest.name.toLowerCase() + "'s the warm one today.");
+  if (projs.length) out.push(projs.length + " tracks live right now.");
+  const w = substrate.weather_today;
+  if (w && w.desc) out.push(w.desc + (w.high_f ? ", " + w.high_f + " out." : "."));
+  const r = (substrate.routines || [])[0];
+  if (r) out.push(r.name.toLowerCase() + " is " + (r.today_state || "on") + ".");
+  if (substrate.ambient) out.push(String(substrate.ambient).toLowerCase());
+  return out.length ? out : ["here's your week."];
+}
+
 function runOnboarding() {
   if (!fallback) return;
-  const greeting = fallback.greeting || "Hi, I'm cue-vox.";
+  const greeting = composeOpener() || fallback.greeting || "Hi, I'm cue-vox.";
   appendCard("assistant", greeting);
   const lines = fallback.onboarding_lines || [];
   let delay = ONBOARDING_DELAY_MS;
