@@ -1260,15 +1260,27 @@
         });
     }
 
-    // POST /api/pipeline/snapshot -> no-op (demo); log so caller sees the dispatch.
+    // Push: mint a "take" — an immutable snapshot of the current surface — so
+    // cue-vox reads it as fresh data. Stored via window.MaestroTakes (localStorage),
+    // which fires a storage event the chat window picks up.
     function wireSnapshotPush() {
         var btn = document.querySelector('[data-role="snapshot-push"]');
         if (!btn) return;
+        var label = btn.textContent;
         btn.addEventListener('click', function () {
             if (btn.disabled) return;
             btn.disabled = true;
-            log().info('snapshot push · demo no-op');
-            setTimeout(function () { btn.disabled = false; }, 800);
+            var take = window.MaestroTakes
+                ? window.MaestroTakes.push(state.substrate, { source: 'pipeline-push' })
+                : null;
+            if (take) {
+                log().beat('pushed take · ' + take.slug + ' → cue-vox will read it as fresh data');
+                btn.textContent = 'Pushed ✓';
+            } else {
+                log().warn('push failed · take store unavailable');
+                btn.textContent = 'Push failed';
+            }
+            setTimeout(function () { btn.textContent = label; btn.disabled = false; }, 1400);
         });
     }
 

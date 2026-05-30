@@ -9,7 +9,7 @@
          revalidated). Keep in step with index.html; bump on every deploy.
          Read it in the console with  MAESTRO_JS.version -->
     <script>
-      window.MAESTRO_JS = { version: "v0.5.3", built: "2026-05-29", view: "pipeline" };
+      window.MAESTRO_JS = { version: "v0.6.0", built: "2026-05-29", view: "pipeline" };
       console.log(
         "%c maestro-js " + window.MAESTRO_JS.version +
         " %c pipeline · " + window.MAESTRO_JS.built + " ",
@@ -27,10 +27,10 @@
 
     <!-- Spectra-injected VRGB tokens override Haberdash defaults. In the
          maestro-js this is the snapshotted theme that Ninja A captured. -->
-    <link id="vrgb-tokens" rel="stylesheet" href="./static/css/spectra-theme.css?v=v0.5.3">
+    <link id="vrgb-tokens" rel="stylesheet" href="./static/css/spectra-theme.css?v=v0.6.0">
 
     <!-- Pipeline layout-only CSS: positioning + substrate-hide rules. -->
-    <link id="pipelineStyle" rel="stylesheet" href="./static/css/pipeline.css?v=v0.5.3">
+    <link id="pipelineStyle" rel="stylesheet" href="./static/css/pipeline.css?v=v0.6.0">
 
     <!-- Substrate mode CSS, lifted verbatim from the live layout.html so
          the substrate-toggle on the dock keeps working in the demo. -->
@@ -595,8 +595,10 @@
         </label>
     </div>
 
+    <!-- Take primitive (window.MaestroTakes) — Push mints a snapshot here. -->
+    <script src="./static/js/takes.js?v=v0.6.0" defer></script>
     <!-- Re-anchors the synthetic week to today; defer keeps it before pipeline.js. -->
-    <script src="./static/js/substrate-date.js?v=v0.5.3" defer></script>
-    <script src="./static/js/pipeline.js?v=v0.5.3" defer></script>
+    <script src="./static/js/substrate-date.js?v=v0.6.0" defer></script>
+    <script src="./static/js/pipeline.js?v=v0.6.0" defer></script>
 </body>
 </html>

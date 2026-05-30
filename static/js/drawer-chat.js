@@ -33,17 +33,17 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.5.3";
+} from "./voice.js?v=v0.6.0";
 
-import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.5.3";
+import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.6.0";
 
-import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.5.3";
+import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.6.0";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
 
-const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.5.3";
-const SUBSTRATE_PATH = "./data/substrate.json?v=v0.5.3";
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.0";
+const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.0";
 
 log.boot("module loaded · awaiting DOMContentLoaded");
 const ONBOARDING_DELAY_MS = 350;
@@ -1703,6 +1703,43 @@ function mountPicker() {
   }
 }
 
+// ---------- takes (push → fresh data) ----------
+
+// Adopt the latest pushed take as the working substrate, if one exists for
+// today. Older takes are frozen snapshots of a past week, so they're ignored.
+function adoptLatestTake() {
+  if (typeof window === "undefined" || !window.MaestroTakes) return false;
+  const take = window.MaestroTakes.latest();
+  if (!take || !take.substrate) return false;
+  if (substrate && take.day && substrate.today && take.day !== substrate.today) {
+    log.info("take " + take.slug + " is from " + take.day + ", not today — ignoring");
+    return false;
+  }
+  substrate = take.substrate;
+  log.beat("working from take " + take.slug + " (pushed surface)");
+  return true;
+}
+
+const TAKE_ADOPTED_LINES = [
+  "Got your push — working from the latest surface now.",
+  "Fresh take in. I'm reading from the pushed surface.",
+  "Picked up your push; that's my picture now.",
+];
+
+// The pipeline pops out as a separate window; when it mints a take, a
+// localStorage 'storage' event fires HERE (the chat window). Adopt it live.
+function wireTakeListener() {
+  if (typeof window === "undefined" || !window.MaestroTakes) return;
+  window.addEventListener("storage", (e) => {
+    if (e.key !== window.MaestroTakes.KEY) return;
+    const take = window.MaestroTakes.latest();
+    if (!take || !take.substrate) return;
+    substrate = take.substrate;
+    log.beat("picked up fresh take " + take.slug);
+    appendCard("assistant", pickVaried(TAKE_ADOPTED_LINES, "take_adopted"));
+  });
+}
+
 // ---------- main ----------
 
 async function main() {
@@ -1711,6 +1748,9 @@ async function main() {
   substrate = await loadJSON(SUBSTRATE_PATH);
   // Re-anchor the synthetic week to today so dates never read stale.
   if (substrate && window.reanchorSubstrate) substrate = window.reanchorSubstrate(substrate);
+  // If the user pushed a take (today), work from that surface snapshot instead.
+  adoptLatestTake();
+  wireTakeListener(); // live-adopt future pushes from the pipeline window
   registerTools(); // MCP-shaped registry; handlers read substrate at call-time
   log.info("fixtures loaded · scripted-fallback + substrate ("
     + (substrate ? (substrate.projects ? substrate.projects.length : 0) : "?")
@@ -1959,6 +1999,11 @@ if (typeof window !== "undefined") {
     //   await SpectraDemo.modelConverse("is the garden thing close to done?")
     modelConverse: modelConverse,
     parseToolCall: parseToolCall,
+    // Takes — inspect the push history; latest is what the chat reads:
+    //   SpectraDemo.takes()        all takes (lineage)
+    //   SpectraDemo.latestTake()   the one cue-vox is using
+    takes: () => (window.MaestroTakes ? window.MaestroTakes.list() : []),
+    latestTake: () => (window.MaestroTakes ? window.MaestroTakes.latest() : null),
   };
 }
 
