@@ -33,17 +33,17 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.6.1";
+} from "./voice.js?v=v0.6.2";
 
-import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.6.1";
+import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.6.2";
 
-import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.6.1";
+import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.6.2";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
 
-const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.1";
-const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.1";
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.2";
+const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.2";
 
 log.boot("module loaded · awaiting DOMContentLoaded");
 const ONBOARDING_DELAY_MS = 350;
@@ -1502,17 +1502,25 @@ async function applyDirective(reply) {
     log.info("standing instruction set, but no model loaded — can't restyle this reply");
     return reply;
   }
+  // Honor the concise/expansive gate in the restyle too, or it would re-pad a
+  // concise reply when an instruction is set.
+  const vp = verbosityProfile();
+  const lengthRule = vp.mode === "concise"
+    ? "Keep it to ONE short, clipped sentence."
+    : vp.mode === "expansive"
+      ? "Keep it full and flowing, the same length as the input."
+      : "Stay about the same length as the input.";
   try {
     const messages = [
       { role: "system", content:
         "You restyle an assistant reply to obey the user's standing instruction. " +
         "Keep EVERY fact, name, number, percentage, date, and list item EXACTLY as given — " +
-        "do not add, drop, or change any of them. Stay about the same length. " +
+        "do not add, drop, or change any of them. " + lengthRule + " " +
         "Output only the restyled reply, nothing else.\n" +
         "STANDING INSTRUCTION: " + text },
       { role: "user", content: reply },
     ];
-    const out = await modelHandle.generate(messages, { temperature: 0.4, max_tokens: 220 });
+    const out = await modelHandle.generate(messages, { temperature: 0.4, max_tokens: vp.maxTokens });
     if (out && out.trim()) {
       log.beat("applied standing instruction to reply");
       return out.trim();
