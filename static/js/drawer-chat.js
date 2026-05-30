@@ -33,17 +33,17 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.6.0";
+} from "./voice.js?v=v0.6.1";
 
-import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.6.0";
+import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.6.1";
 
-import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.6.0";
+import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.6.1";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
 
-const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.0";
-const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.0";
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.1";
+const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.1";
 
 log.boot("module loaded · awaiting DOMContentLoaded");
 const ONBOARDING_DELAY_MS = 350;
@@ -1349,6 +1349,19 @@ async function generateReply(userText) {
     return "noted on " + proj.name + ": “" + note.body + "” — open the pipeline to see it land.";
   }
 
+  // Standing instruction set by typing ("always …", "from now on …", "set
+  // instructions: …"). Store it as the behavior setting; applyDirective then
+  // honors it on every subsequent reply (and on this confirmation too).
+  const standing = captureStandingInstruction(userText);
+  if (standing) {
+    setStandingInstruction(standing);
+    return pickVaried([
+      "Got it — standing instruction set: \"" + standing + "\". I'll honor it in every reply.",
+      "Locked in: \"" + standing + "\". I'll apply that to everything from here on.",
+      "Noted as a standing order: \"" + standing + "\".",
+    ], "instr_set");
+  }
+
   // Everything else is a tool call: route → callTool. The router short-circuits
   // grounded commands; `converse` (with the model) handles the rest.
   const routed = routeToTool(userText);
@@ -1445,12 +1458,69 @@ async function expandReply(shortText, userText, vp) {
 // to the TOP of the prompt and repeats it as the FINAL line before generation
 // (primacy + recency), phrased as an explicit override. Returns null when there
 // is no instruction or it has gone cold.
-function instructionDirective() {
-  const s = settingsState();
-  const label = heatLabel(s.instructions.heat);
-  const text = (s.instructions.text || "").trim();
-  if (!text || !label) return null;
-  return { text: text, label: label };
+// Detect a typed standing instruction. Returns the instruction text, or null.
+// Conservative triggers so normal queries don't get captured.
+function captureStandingInstruction(text) {
+  const t = (text || "").trim();
+  if (!t || t.length > 240) return null;
+  // Explicit setters: "set instructions: X" / "your instructions are X"
+  let m = t.match(/^(?:set\s+(?:your\s+)?instructions?|your\s+instructions?|standing\s+(?:order|instruction)s?)\s*(?:to|are|is|:)\s*(.+)$/i);
+  if (m) return m[1].trim();
+  // "from now on, X"
+  m = t.match(/^from now on[,:]?\s+(.+)$/i);
+  if (m) return m[1].trim();
+  // Imperative standing orders — keep the whole phrase as the instruction.
+  if (/^(?:always|never|make sure (?:you|to)\b|be sure to\b|remember to\b|remember that\b)/i.test(t)) return t;
+  return null;
+}
+
+// Write the standing instruction into the behavior setting token (stable id,
+// so it overwrites + reheats the same token the lightbox edits).
+function setStandingInstruction(text) {
+  createToken({
+    label: SETTING_LABELS.ctx_setting_instructions || "custom_instructions",
+    value: text,
+    type: "text_input",
+    tags: ["setting"],
+    visibility: "shared",
+    base_temp: 85,
+    half_life_hours: settingHalfLife("ctx_setting_instructions"),
+  });
+  log.beat("standing instruction set · \"" + text + "\"");
+}
+
+// Apply the user's standing instruction to a finished reply — every reply,
+// regardless of whether it came from a grounded tool, the model, or the
+// scripted fallback. Triggered by the instruction TEXT (not heat): an "ALWAYS …"
+// order means always. Rewrites via the model with a hard fact-preservation
+// constraint so grounded numbers/names survive. No instruction or no model →
+// returns the reply untouched.
+async function applyDirective(reply) {
+  const text = ((settingsState().instructions || {}).text || "").trim();
+  if (!text || !reply) return reply;
+  if (!modelHandle || modelHandle.scriptedOnly) {
+    log.info("standing instruction set, but no model loaded — can't restyle this reply");
+    return reply;
+  }
+  try {
+    const messages = [
+      { role: "system", content:
+        "You restyle an assistant reply to obey the user's standing instruction. " +
+        "Keep EVERY fact, name, number, percentage, date, and list item EXACTLY as given — " +
+        "do not add, drop, or change any of them. Stay about the same length. " +
+        "Output only the restyled reply, nothing else.\n" +
+        "STANDING INSTRUCTION: " + text },
+      { role: "user", content: reply },
+    ];
+    const out = await modelHandle.generate(messages, { temperature: 0.4, max_tokens: 220 });
+    if (out && out.trim()) {
+      log.beat("applied standing instruction to reply");
+      return out.trim();
+    }
+  } catch (e) {
+    log.warn("applyDirective failed, using reply as-is", e);
+  }
+  return reply;
 }
 
 function buildSystemPrompt() {
@@ -1474,20 +1544,12 @@ function buildSystemPrompt() {
     r.name + " (" + (r.today_state || "—") + ")"
   ).join(", ");
 
-  const directive = instructionDirective();
-
+  // Note: the user's standing instruction is NOT injected here — it's applied
+  // uniformly to every finished reply by applyDirective() (so grounded and
+  // scripted replies honor it too, not just the model path).
   const head = [
     "You are cue-vox, the chat surface of a personal-ops chassis. The visitor is interacting with a synthetic-substrate demo running entirely in their browser.",
   ];
-  if (directive) {
-    head.push(
-      "",
-      "=== STANDING INSTRUCTION FROM THE USER [" + directive.label + "] ===",
-      "You MUST obey this in EVERY reply, no matter the topic or how short the answer:",
-      "    " + directive.text,
-      "This is the user's explicit standing order. It takes precedence over the brevity and \"don't invent\" rules for its own content. If a draft reply does not satisfy it, rewrite the reply until it does."
-    );
-  }
 
   const body = [
     "",
@@ -1559,6 +1621,10 @@ async function sendText(text) {
     log.groupEnd();
     return;
   }
+
+  // Apply the user's standing instruction to EVERY reply (grounded, model, or
+  // scripted) — not just the model path. Fact-preserving rewrite via the model.
+  reply = await applyDirective(reply);
 
   const intensity = pirateIntensity();
   if (intensity > 0) {
