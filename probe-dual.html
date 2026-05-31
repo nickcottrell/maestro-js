@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Probe · single-engine multi-model</title>
+
+    <!-- Step-zero validation: can ONE MLCEngine hold BOTH Qwens and generate
+         from each (selected per request via the `model:` field)? This is
+         deliberately self-contained — no imports of the app's modules — so it
+         isolates exactly one question: does WebLLM single-engine multi-model
+         work on this machine, and how big can we go. BUILD: probe-1 -->
+    <link rel="stylesheet" href="https://nickcottrell.github.io/haberdash/haberdash.css">
+    <style>
+      .probe { max-width: 48rem; margin: 0 auto; padding: var(--space-lg); }
+      .probe h1 { font-size: var(--font-size-xl); }
+      .probe section { margin-bottom: var(--space-md); }
+      .probe-body { padding: var(--space-md); }
+      .row { display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }
+      .stat { font-variant-numeric: tabular-nums; }
+      .verdict { font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-md); }
+      .out { background: var(--surface-light); border-radius: var(--radius-sm); padding: var(--space-sm); white-space: pre-wrap; font-size: var(--font-size-sm); }
+      .log { max-height: 12rem; overflow-y: auto; background: var(--surface-light); border-radius: var(--radius-sm); padding: var(--space-sm); font-family: ui-monospace, monospace; font-size: var(--font-size-sm); }
+      .log__line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      select { background: var(--input-bg); border: var(--border-width-sm) solid var(--border); color: var(--text); border-radius: var(--radius-sm); padding: var(--space-2xs) var(--space-sm); }
+    </style>
+</head>
+<body>
+    <main class="probe">
+        <h1>Single-engine multi-model probe</h1>
+        <p class="text-secondary">One <code>MLCEngine</code>, two resident models, generate from each. If both reply, the cascade is real.</p>
+
+        <section class="card">
+            <div class="probe-body">
+                <div class="row">
+                    <span>WebGPU:</span> <span id="gpu" class="badge">checking…</span>
+                    <span>Pair:</span>
+                    <select id="pair">
+                        <option value="0.5b,1.5b">0.5B + 1.5B (~1.35 GB) — recommended</option>
+                        <option value="0.5b,3b">0.5B + 3B (~2.35 GB) — headroom test</option>
+                        <option value="0.5b,0.5b">0.5B + 0.5B (~0.7 GB) — featherweight</option>
+                    </select>
+                    <button id="load" class="btn btn--primary">Load both into one engine</button>
+                    <button id="run" class="btn" disabled>Run both models</button>
+                </div>
+                <p id="status" class="text-secondary" style="margin-top: var(--space-sm);">idle</p>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="probe-body">
+                <div id="verdict" class="verdict bg-surface">awaiting load</div>
+                <div class="row" style="margin-top: var(--space-sm); align-items: stretch;">
+                    <div style="flex:1; min-width: 16rem;">
+                        <div class="font-bold">Model A <span id="a-name" class="text-secondary"></span></div>
+                        <div id="a-out" class="out">—</div>
+                        <div id="a-meta" class="text-secondary stat"></div>
+                    </div>
+                    <div style="flex:1; min-width: 16rem;">
+                        <div class="font-bold">Model B <span id="b-name" class="text-secondary"></span></div>
+                        <div id="b-out" class="out">—</div>
+                        <div id="b-meta" class="text-secondary stat"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="probe-body"><div id="log" class="log"></div></div>
+        </section>
+    </main>
+
+    <script type="module">
+      const BUILD = "probe-1";
+      console.log("%c probe-dual " + BUILD + " ", "background:#2f9e5f;color:#fff;font-weight:700;padding:3px 8px;border-radius:4px");
+
+      const ESM = "https://esm.run/@mlc-ai/web-llm";
+      const IDS = {
+        "0.5b": "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+        "1.5b": "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
+        "3b":   "Qwen2.5-3B-Instruct-q4f16_1-MLC",
+      };
+      const $ = (id) => document.getElementById(id);
+      let engine = null, ids = [];
+
+      function logline(msg) {
+        console.log("[probe] " + msg);
+        const pane = $("log");
+        const d = document.createElement("div");
+        d.className = "log__line";
+        d.textContent = msg;
+        pane.insertBefore(d, pane.firstChild);
+      }
+      function setVerdict(text, cls) {
+        const v = $("verdict");
+        v.textContent = text;
+        v.className = "verdict " + (cls || "bg-surface");
+      }
+
+      const gpuOk = !!(navigator.gpu);
+      $("gpu").textContent = gpuOk ? "available" : "UNAVAILABLE";
+      $("gpu").className = "badge " + (gpuOk ? "text-success" : "text-error");
+      if (!gpuOk) {
+        setVerdict("FAIL — no WebGPU in this browser", "bg-error");
+        $("load").disabled = true;
+      }
+
+      async function loadBoth() {
+        $("load").disabled = true;
+        const pair = $("pair").value.split(",");
+        // De-dup ids when the same model is picked twice (0.5b+0.5b).
+        ids = [...new Set(pair.map((k) => IDS[k]))];
+        $("a-name").textContent = pair[0];
+        $("b-name").textContent = pair[1];
+        setVerdict("loading…", "bg-surface");
+        logline("importing WebLLM ESM…");
+
+        let webllm;
+        try { webllm = await import(ESM); }
+        catch (e) { setVerdict("FAIL — ESM import error", "bg-error"); logline("import failed: " + e.message); return; }
+
+        if (typeof webllm.CreateMLCEngine !== "function") {
+          setVerdict("FAIL — no CreateMLCEngine export", "bg-error");
+          logline("CreateMLCEngine missing; exports: " + Object.keys(webllm).filter(k=>/Engine|MLC/.test(k)).join(", "));
+          return;
+        }
+
+        const t0 = Date.now();
+        try {
+          logline("CreateMLCEngine([" + ids.join(", ") + "]) — one engine, " + ids.length + " model(s)");
+          engine = await webllm.CreateMLCEngine(ids, {
+            initProgressCallback: (r) => {
+              const pct = r && typeof r.progress === "number" ? Math.round(r.progress * 100) + "%" : "";
+              $("status").textContent = "loading… " + pct + " " + (r && r.text ? r.text : "");
+            },
+          });
+        } catch (e) {
+          setVerdict("FAIL — engine load threw", "bg-error");
+          logline("CreateMLCEngine threw: " + (e && e.message ? e.message : e));
+          return;
+        }
+        const secs = ((Date.now() - t0) / 1000).toFixed(1);
+        $("status").textContent = "both models resident in one engine · loaded in " + secs + "s";
+        logline("ENGINE READY · " + ids.length + " models resident · " + secs + "s");
+        setVerdict("loaded — now run both", "bg-warning");
+        $("run").disabled = false;
+      }
+
+      async function gen(modelId, messages, opts) {
+        const t0 = Date.now();
+        const reply = await engine.chat.completions.create(Object.assign({ model: modelId, messages, stream: false, max_tokens: 60, temperature: 0.3 }, opts || {}));
+        const text = reply && reply.choices && reply.choices[0] ? (reply.choices[0].message.content || "") : "";
+        return { text, ms: Date.now() - t0 };
+      }
+
+      async function runBoth() {
+        $("run").disabled = true;
+        const a = ids[0], b = ids[ids.length - 1];
+        // Model A in the ingress role (rate + route), Model B in the answer role.
+        logline("A (" + a + ") · ingress-style classify…");
+        $("a-out").textContent = "…";
+        let ra;
+        try { ra = await gen(a, [
+          { role: "system", content: "Rate the request complexity 1-5 and name a route in JSON: {\"rating\":N,\"route\":\"...\"}" },
+          { role: "user", content: "what should I work on today?" },
+        ], { temperature: 0.0 }); }
+        catch (e) { ra = { text: "", ms: 0, err: e.message }; }
+        $("a-out").textContent = ra.text || ("(error: " + (ra.err || "empty") + ")");
+        $("a-meta").textContent = ra.ms + " ms";
+        logline("A done · " + ra.ms + "ms · " + (ra.text ? ra.text.length + " chars" : "EMPTY/ERR"));
+
+        logline("B (" + b + ") · answer role…");
+        $("b-out").textContent = "…";
+        let rb;
+        try { rb = await gen(b, [
+          { role: "system", content: "Answer concisely in one sentence." },
+          { role: "user", content: "explain entropy simply." },
+        ]); }
+        catch (e) { rb = { text: "", ms: 0, err: e.message }; }
+        $("b-out").textContent = rb.text || ("(error: " + (rb.err || "empty") + ")");
+        $("b-meta").textContent = rb.ms + " ms";
+        logline("B done · " + rb.ms + "ms · " + (rb.text ? rb.text.length + " chars" : "EMPTY/ERR"));
+
+        const pass = ra.text && rb.text;
+        setVerdict(pass ? "PASS — single-engine multi-model works ✓" : "FAIL — one model produced nothing", pass ? "bg-success" : "bg-error");
+        $("run").disabled = false;
+      }
+
+      $("load").addEventListener("click", () => loadBoth().catch((e) => { setVerdict("FAIL — " + e.message, "bg-error"); logline("loadBoth threw: " + e.message); }));
+      $("run").addEventListener("click", () => runBoth().catch((e) => { setVerdict("FAIL — " + e.message, "bg-error"); logline("runBoth threw: " + e.message); }));
+      logline("ready · pick a pair and load");
+    </script>
+</body>
+</html>
