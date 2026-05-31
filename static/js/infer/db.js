@@ -32,7 +32,7 @@ function nowStamp() { return Date.now(); }
 //   canonical: the softened query  · tags: retrieval index  · content: payload
 export function write(rec) {
   const record = Object.assign(
-    { id: ++_seq, kind: "turn", service: "chat", canonical: "", tags: [], content: "", rating: null },
+    { id: ++_seq, kind: "turn", service: "chat", canonical: "", tags: [], content: "", rating: null, volatile: false },
     rec,
     { ts: rec && rec.ts ? rec.ts : nowStamp() }
   );
@@ -69,6 +69,17 @@ export function recent(windowMs) {
 
 // Everything written after a timestamp — what the rolling summary consolidates.
 export function since(ts) { return store.filter((r) => r.ts > ts); }
+
+// Cache lookup by canonical key — the fast-path DB hit. Skips volatile records
+// (live-substrate tool results that must never be served stale). Most recent wins.
+export function lookup(canonical) {
+  const c = String(canonical || "").trim().toLowerCase();
+  for (let i = store.length - 1; i >= 0; i--) {
+    const r = store[i];
+    if (!r.volatile && r.canonical === c) return r;
+  }
+  return null;
+}
 
 export function all() { return store.slice(); }
 export function count() { return store.length; }

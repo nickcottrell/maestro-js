@@ -72,21 +72,21 @@
             <div class="result-card__metrics">
                 <div class="result-card__metric">
                     <span id="r-dbrate" class="result-card__metric-value text-success">0.0%</span>
-                    <span class="result-card__metric-label">DB hit</span>
+                    <span class="result-card__metric-label">DB hit (realtime)</span>
                 </div>
                 <div class="result-card__metric">
-                    <span id="r-inffree" class="result-card__metric-value">0.0%</span>
-                    <span class="result-card__metric-label">inf-free</span>
+                    <span id="r-fresh" class="result-card__metric-value text-info">0.0%</span>
+                    <span class="result-card__metric-label">model fresh</span>
                 </div>
                 <div class="result-card__metric">
-                    <span id="r-largeq" class="result-card__metric-value text-warning">0.000</span>
-                    <span class="result-card__metric-label">1.5B / q</span>
+                    <span id="r-tool" class="result-card__metric-value text-warning">0.0%</span>
+                    <span class="result-card__metric-label">tool</span>
                 </div>
             </div>
             <div class="lab-body">
                 <div class="lab-bar"><span class="lab-bar__label">DB</span><div class="progress progress--success"><div id="bar-db" class="progress__bar"></div></div></div>
-                <div class="lab-bar"><span class="lab-bar__label">buffer</span><div class="progress progress--info"><div id="bar-buffer" class="progress__bar"></div></div></div>
-                <div class="lab-bar"><span class="lab-bar__label">fresh</span><div class="progress progress--warning"><div id="bar-cold" class="progress__bar"></div></div></div>
+                <div class="lab-bar"><span class="lab-bar__label">fresh</span><div class="progress progress--info"><div id="bar-fresh" class="progress__bar"></div></div></div>
+                <div class="lab-bar"><span class="lab-bar__label">tool</span><div class="progress progress--warning"><div id="bar-tool" class="progress__bar"></div></div></div>
             </div>
         </section>
 
@@ -109,15 +109,11 @@
         <!-- Ledger: dense single strip -->
         <section class="card">
             <div class="ledger">
-                <span class="stat"><span id="m-queries" class="stat__n">0</span><span class="stat__l">q</span></span>
-                <span class="stat"><span id="m-dbhits" class="stat__n">0</span><span class="stat__l">db</span></span>
-                <span class="stat"><span id="m-bufferhits" class="stat__n">0</span><span class="stat__l">buf-hit</span></span>
-                <span class="stat"><span id="m-cold" class="stat__n">0</span><span class="stat__l">fresh</span></span>
-                <span class="stat"><span id="m-commits" class="stat__n">0</span><span class="stat__l">commits</span></span>
-                <span class="stat"><span id="m-buffer" class="stat__n">0</span><span class="stat__l">buf</span></span>
-                <span class="stat"><span id="m-small" class="stat__n">0</span><span class="stat__l">0.5B</span></span>
-                <span class="stat"><span id="m-large" class="stat__n">0</span><span class="stat__l">1.5B</span></span>
-                <span class="stat"><span id="m-revisecycles" class="stat__n">0</span><span class="stat__l">cyc</span></span>
+                <span class="stat"><span id="m-queries" class="stat__n">0</span><span class="stat__l">queries</span></span>
+                <span class="stat"><span id="m-dbhits" class="stat__n">0</span><span class="stat__l">db hits</span></span>
+                <span class="stat"><span id="m-fresh" class="stat__n">0</span><span class="stat__l">fresh</span></span>
+                <span class="stat"><span id="m-tool" class="stat__n">0</span><span class="stat__l">tool</span></span>
+                <span class="stat"><span id="m-records" class="stat__n">0</span><span class="stat__l">records</span></span>
             </div>
         </section>
 

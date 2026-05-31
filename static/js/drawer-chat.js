@@ -29,6 +29,13 @@ import {
 
 import { ServiceStreams } from "./dual-runtime.js";
 
+// The staged infer/ pipeline — the new reply path. The single engine holds both
+// Qwens; pipeline.run does ingress → flux → realtime/tool → egress. This
+// replaces the old loadModel/modelHandle/ServiceStreams converse tangle.
+import * as inferEngine from "./infer/engine.js";
+import * as pipeline from "./infer/pipeline.js";
+import * as inferDB from "./infer/db.js";
+
 import {
   initTTS,
   speak as ttsSpeak,
@@ -47,13 +54,47 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.3 · infer-8 · crystallization-debug";
+const BUILD = "v0.6.3 · infer-10 · gate+stem";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
 
 console.log("%c drawer-chat " + BUILD + " ", "background:#7d2fb4;color:#fff;font-weight:700;padding:3px 8px;border-radius:4px");
 log.boot("module loaded · BUILD " + BUILD);
+
+// ---------- Inference panel feed (new pipeline → runtime-lab.html) ----------
+// The panel is a pure monitor; the chat is the source of truth. We push two
+// message kinds over a BroadcastChannel (same-origin, works across the popped
+// panel window): per-reply "served" events and a periodic "snapshot" of the
+// Virtual DB + counters. The panel renders whatever arrives. This NEVER touches
+// the reply path — broadcasting failures are swallowed.
+const panelBus = (typeof BroadcastChannel !== "undefined") ? new BroadcastChannel("maestro-inference") : null;
+const panelMetrics = { queries: 0, db: 0, fresh: 0, tool: 0 };
+
+function panelEmit(msg) { if (panelBus) { try { panelBus.postMessage(msg); } catch (e) { /* closed */ } } }
+
+function panelSnapshot() {
+  panelEmit({ kind: "snapshot", db: inferDB.snapshot(), metrics: Object.assign({}, panelMetrics), engine: inferEngine.isReady() });
+}
+
+// Record one reply's outcome + push it to the panel.
+function panelServed(res) {
+  const d = res.decision || {};
+  panelMetrics.queries++;
+  if (res.source === "db") panelMetrics.db++;
+  else if (res.source === "tool") panelMetrics.tool++;
+  else panelMetrics.fresh++;
+  panelEmit({
+    kind: "served",
+    source: res.source, hit: !!res.hit,
+    canonical: d.canonical || "", route: d.route || "", rating: d.rating, tags: d.tags || [],
+    hits: (res.hits || []).map((h) => ({ canonical: h.record.canonical, why: h.why })),
+  });
+  panelSnapshot();
+}
+
+// The panel says hello when it opens; answer with an immediate snapshot.
+if (panelBus) panelBus.onmessage = (e) => { if (e.data && e.data.kind === "panel-hello") panelSnapshot(); };
 const ONBOARDING_DELAY_MS = 350;
 
 let fallback = null;       // parsed scripted-fallback.json
@@ -1529,58 +1570,37 @@ async function generateReply(userText) {
     ], "instr_set");
   }
 
-  // FRONT DOOR — every input is a query first. Soften its variance into a
-  // canonical form + the service that should handle it. The canonical form is
-  // the cache key, so paraphrases collapse to one DB entry per service.
-  // Soften variance → {canonical, service, route}. Wrapped so a front-door
-  // failure can NEVER break the reply — it falls back to plain regex routing.
-  let q;
+  // The reply path IS the infer/ pipeline now: ingress (rate → route gate →
+  // tag) → flux retrieve → realtime (1.5B) or tool → egress → crystallize.
+  // Wrapped so the pipeline can NEVER break the chat — any throw or empty
+  // answer degrades to a scripted reply and the chat keeps running.
   try {
-    q = inferenceStreams
-      ? await softenInput(userText)
-      : (() => { const r = routeToTool(userText); return { canonical: SIMPLE_KEY(userText), service: r.tool === "converse" ? "chat" : r.tool, route: r.tool === "converse" ? "chat" : "tool", tool: r.tool, args: r.args, via: "regex" }; })();
+    const res = await pipeline.run(userText, { tools: pipelineTools(userText), regexRoute: routeToTool });
+    const d = res.decision || {};
+    console.log("[reply] " + res.source + (res.hit ? "·cache" : "") + " · route=" + d.route + " r" + d.rating + " #" + (d.tags || []).join(",") + " · " + (res.reply || "").length + " chars");
+    panelServed(res); // push to the Inference panel
+    if (res.reply && res.reply.trim()) return res.reply;
+    log.warn("pipeline returned empty — scripted fallback");
   } catch (e) {
-    log.warn("soften failed — plain routing", e);
-    const r = routeToTool(userText);
-    q = { canonical: SIMPLE_KEY(userText), service: r.tool === "converse" ? "chat" : r.tool, route: r.tool === "converse" ? "chat" : "tool", tool: r.tool, args: r.args, via: "error-fallback" };
-  }
-  log.beat("soften · \"" + userText.slice(0, 30) + "\" → \"" + q.canonical + "\" · " + q.service + " (" + q.via + ")");
-  if (inferenceStreams) broadcastInference({ kind: "soften", raw: userText, canonical: q.canonical, service: q.service, route: q.route });
-
-  // DB-first on the canonical key — knowledge services serve realtime; volatile
-  // services (live substrate) always miss here and run fresh below.
-  if (inferenceStreams) {
-    const hit = await inferenceStreams.lookup(q.service, q.canonical);
-    if (hit) {
-      log.beat("inference · " + q.service + " DB hit · realtime serve");
-      broadcastInference({ kind: "served", query: q.canonical, service: q.service, via: "db" });
-      return hit.value;
-    }
-  }
-
-  const toolName = q.route === "tool" ? q.tool : "converse";
-  const toolArgs = q.route === "tool" ? (q.args || {}) : { text: userText };
-  const modelMode = (modelHandle && !modelHandle.scriptedOnly) ? "live" : "scripted";
-  console.log("[reply] model=" + modelMode + " route=" + q.route + "/" + q.service + " via=" + q.via + " canonical=\"" + q.canonical + "\" → calling " + toolName);
-  const res = await callTool(toolName, toolArgs, { userText: userText });
-  console.log("[reply] callTool " + toolName + " → ok=" + res.ok + " textLen=" + (res.result && res.result.text != null ? res.result.text.length : "null") + (res.error ? " ERROR=" + res.error : ""));
-  if (res.ok && res.result && res.result.text != null) {
-    if (inferenceStreams) {
-      // Seed the service's stream with the real answer so it crystallizes.
-      // (No-op for volatile services — their truth is the live substrate.)
-      inferenceStreams.observe(q.service, q.canonical, res.result.text);
-      broadcastInference({ kind: "served", query: q.canonical, service: q.service, via: q.route === "chat" ? "model" : "tool:" + toolName });
-    }
-    return res.result.text;
-  }
-
-  // Tool failed or returned nothing → fall back to converse, then scripted.
-  log.warn("tool · " + toolName + " · " + (res.error || "empty") + " · falling back to converse");
-  if (toolName !== "converse") {
-    const fb = await callTool("converse", { text: userText }, { userText: userText });
-    if (fb.ok && fb.result && fb.result.text != null) return fb.result.text;
+    log.error("pipeline.run threw — scripted fallback", e);
   }
   return scriptedReply(userText);
+}
+
+// Build the pipeline's tool map from the existing MCP-shaped registry: each
+// grounded tool wraps callTool and returns its text. `converse` is excluded —
+// the pipeline's realtime stage IS the conversational path now. Closes over the
+// current userText so arg-parsing tools still get their context.
+function pipelineTools(userText) {
+  const map = {};
+  for (const t of listTools()) {
+    if (t.name === "converse") continue;
+    map[t.name] = async (args) => {
+      const r = await callTool(t.name, args || {}, { userText: userText });
+      return r && r.ok && r.result && r.result.text != null ? r.result.text : "";
+    };
+  }
+  return map;
 }
 
 // ---------- model steering ----------
@@ -2062,38 +2082,32 @@ async function main() {
   const stale = document.getElementById("modelStatus");
   if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
 
-  // Boot the model + onboarding regardless of voice state.
+  // Boot the engine + onboarding regardless of voice state. ONE engine holds
+  // both Qwens (validated single-engine multi-model); the infer/ pipeline owns
+  // the reply path. modelHandle stays null on purpose — applyDirective and the
+  // legacy converse path passthrough cleanly when it's null. The engine loading
+  // can NEVER throw into a state that breaks the chat: on failure the pipeline
+  // degrades and replies fall back to scripted.
   setState("loading");
-  setModelLabel("loading model…");
+  setModelLabel("loading models…");
 
-  loadModel(rememberedVariant(), (p) => {
-    if (p && typeof p.progress === "number") {
-      setModelLabel("loading model… " + Math.round(p.progress * 100) + "%");
-    } else if (p && p.text) {
-      setModelLabel(p.text);
-    }
+  inferEngine.load((p) => {
+    if (p && typeof p.progress === "number") setModelLabel("loading models… " + Math.round(p.progress * 100) + "%");
+    else if (p && p.text) setModelLabel(p.text);
   })
-    .then((handle) => {
-      modelHandle = handle;
-      const scripted = handle && handle.scriptedOnly;
+    .then((ok) => {
       clearModelLabel();
-      setState(scripted ? "idle" : "ready");
-      chime(scripted ? "ping" : "affirmative");
-      log.beat("model handle bound · " + (scripted ? "scripted" : "ready"));
-      console.log("%c[model] " + (scripted ? "SCRIPTED (no live model — " + (handle && handle.reason ? handle.reason : "?") + ")" : "LIVE · " + (handle.variant || "?")) + " %c", "background:" + (scripted ? "#b4452f" : "#2f9e5f") + ";color:#fff;font-weight:700;padding:2px 6px;border-radius:4px", "");
-      // The crystallization sidecar must NEVER be able to take the chat offline.
-      // Isolate it so any setup error stays contained (and can't reach the
-      // .catch below, which would clobber modelHandle into scripted mode).
-      try { setupInferenceRuntime(); }
-      catch (e) { log.warn("inference setup failed — chat unaffected", e); }
+      setState(ok ? "ready" : "idle");
+      chime(ok ? "affirmative" : "ping");
+      console.log("%c[engine] " + (ok ? "READY · 0.5B + 1.5B in one engine" : "UNAVAILABLE — replies degrade to scripted") + " %c",
+        "background:" + (ok ? "#2f9e5f" : "#b4452f") + ";color:#fff;font-weight:700;padding:2px 6px;border-radius:4px", "");
+      setInterval(panelSnapshot, 1500); // keep the Inference panel live
+      panelSnapshot();
     })
     .catch((e) => {
-      log.error("initial model load threw", e);
-      modelHandle = { scriptedOnly: true, generate: async () => "" };
+      log.error("engine load threw — chat still runs (scripted)", e);
       clearModelLabel();
-      setState("error");
-      chime("error");
-      setTimeout(() => setState("idle"), 1500);
+      setState("idle");
     });
 
   // Greeting + onboarding fires immediately so the demo opens with motion.

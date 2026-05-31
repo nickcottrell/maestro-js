@@ -13,13 +13,29 @@ import { make as makeLog } from "../log.js";
 const log = makeLog("ingress");
 
 const CFG = {
-  FAST_MAX_RATING: 2, // rating <= this → fast path; above → escalate to realtime
+  FAST_MAX_RATING: 2, // rating <= this → fast path (0.5B); above → realtime (1.5B)
+  TOOL_MAX_RATING: 3, // a model-suggested tool only wins at/below this rating —
+                      // grounded tools are simple lookups; complex turns go realtime
 };
 export function configure(opts = {}) { for (const k in opts) if (k in CFG) CFG[k] = opts[k]; }
 export function config() { return Object.assign({}, CFG); }
 
 const SMALLTALK = /^\s*(hi|hey|hello|yo|sup|thanks?|thank you|ok(?:ay)?|cool|nice|great|who are you|what (?:can|else can) you do|what do you do|what are you|help|how are you|good (?:morning|afternoon|evening)|test(?:ing)?)\b/i;
 const KEY = (s) => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+
+// stem() — deterministic canonical normalizer so question-variants collapse to
+// ONE cache key. Strips leading framing verbs and trailing format qualifiers,
+// so "explain entropy in one sentence", "what is entropy", and "explain entropy"
+// all reduce to "entropy" — while "is entropy reversible" keeps its distinct
+// core. Transparent, no model. (The rich tags stay for flux retrieval.)
+const LEAD = /^(?:please\s+)?(?:can you|could you|would you|tell me about|tell me|explain|describe|define|what is|what's|whats|what are|give me|how about|show me|i want to know|do you know)\s+/;
+const TRAIL = /\s+(?:in one sentence|in a sentence|in short|in brief|briefly|simply|concisely|in detail|for me|please|exactly|quickly)$/;
+function stem(s) {
+  let t = KEY(s).replace(/[?.!,]+$/, "");
+  let prev;
+  do { prev = t; t = t.replace(LEAD, "").replace(TRAIL, "").trim(); } while (t !== prev && t);
+  return t || KEY(s);
+}
 const STOP = new Set(["the","a","an","is","are","was","to","of","in","on","for","and","or","what","how","why","do","does","can","i","you","it","this","that","me","my","so","ok"]);
 
 function autoTags(raw) {
@@ -49,9 +65,17 @@ export async function classify(input, opts = {}) {
   if (engine.isReady()) {
     const p = await triage(raw, toolNames);
     if (p) {
-      const tool = p.tool && toolNames.includes(p.tool) ? p.tool : null;
+      let tool = p.tool && toolNames.includes(p.tool) ? p.tool : null;
       const rating = clampRating(p.rating);
-      const route = tool ? "tool" : (rating <= CFG.FAST_MAX_RATING ? "fast" : "realtime");
+      // Tool wins only on low-rating turns. A complex (r4-5) question goes
+      // realtime even if the 0.5B proposed a tool — drop the (usually loose) tool.
+      let route;
+      if (tool && rating <= CFG.TOOL_MAX_RATING) {
+        route = "tool";
+      } else {
+        tool = null;
+        route = rating <= CFG.FAST_MAX_RATING ? "fast" : "realtime";
+      }
       const tags = p.tags && p.tags.length ? p.tags : autoTags(raw);
       return decide({ canonical: p.canonical || KEY(raw), tags, rating, tool, args: {}, route, via: "0.5b" });
     }
@@ -96,6 +120,9 @@ async function triage(raw, toolNames) {
 function clampRating(r) { r = parseInt(r, 10); if (!isFinite(r)) return 3; return Math.max(1, Math.min(5, r)); }
 
 function decide(d) {
+  // Normalize the cache key last, so every path (model / regex / fallback)
+  // benefits and variants collapse to one entry.
+  d.canonical = stem(d.canonical);
   log.beat("classify \"" + String(d.canonical).slice(0, 24) + "\" → " + d.route + (d.tool ? "/" + d.tool : "") + " · r" + d.rating + " · #" + (d.tags || []).join(" #") + " (" + d.via + ")");
   return d;
 }
