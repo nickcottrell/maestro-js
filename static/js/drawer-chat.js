@@ -22,9 +22,12 @@ import {
 
 import {
   loadModel,
+  loadInstance,
   mountModelPicker,
   rememberedVariant,
 } from "./webllm-loader.js";
+
+import { ServiceStreams } from "./dual-runtime.js";
 
 import {
   initTTS,
@@ -33,25 +36,118 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.6.2";
+} from "./voice.js?v=v0.6.3";
 
-import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.6.2";
+import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.6.3";
 
-import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.6.2";
+import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.6.3";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
 
-const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.2";
-const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.2";
+// Iteration build stamp — bump every change so a reload is verifiable. If the
+// console doesn't show THIS string, you're on stale code (open a fresh tab).
+const BUILD = "v0.6.3 · infer-8 · crystallization-debug";
 
-log.boot("module loaded · awaiting DOMContentLoaded");
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
+const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
+
+console.log("%c drawer-chat " + BUILD + " ", "background:#7d2fb4;color:#fff;font-weight:700;padding:3px 8px;border-radius:4px");
+log.boot("module loaded · BUILD " + BUILD);
 const ONBOARDING_DELAY_MS = 350;
 
 let fallback = null;       // parsed scripted-fallback.json
 let substrate = null;      // parsed substrate.json (read-only)
 let modelHandle = null;    // active WebLLM handle (or scripted-only sentinel)
 let onboardingPhase = "idle"; // idle | greeted | awaiting_project_name | done
+
+// ---------- crystallization sidecar (the fold-in) ----------
+// A fleet of per-service streams (ServiceStreams) sits beside the reply path.
+// The front door softens input variance into a canonical query + a service; the
+// knowledge service serves DB-first (realtime on repeats), volatile services run
+// fresh. The Inference cue-sheet panel observes all of this over a
+// BroadcastChannel — same-origin, so it works across the popped-out window.
+let inferenceStreams = null; // ServiceStreams — one crystallization stream per service
+let inferBus = null;
+let largeRequested = false; // lazy-load the 1.5B reviser only once a panel asks
+
+function broadcastInference(msg) {
+  if (!inferBus) return;
+  try { inferBus.postMessage(msg); } catch (e) { /* channel closed */ }
+}
+
+function inferenceHeartbeat() {
+  if (!inferenceStreams) return;
+  const snap = inferenceStreams.snapshot();
+  const dbItems = inferenceStreams.dbLog();
+  // EMIT the mock-DB entry summaries to the console each heartbeat, in
+  // TEMPORALLY NEUTRAL language (state + revision counts, no "Ns ago" / "just
+  // now" — those go stale on re-read; per the temporally-neutral policy). No
+  // real DB connector — it all lives in the browser across the 5-minute window.
+  if (dbItems.length) {
+    console.groupCollapsed("%c[mock-db]%c realtime window · " + dbItems.length + " entries", "color:#7fd4ff;font-weight:700", "color:inherit");
+    for (const it of dbItems) {
+      const state = it.state === "committed" ? "settled" : "held in realtime";
+      const rev = it.cycles ? "revised " + it.cycles + "×" : "unrevised";
+      console.log(it.service + " · \"" + it.key + "\" — " + state + ", " + rev + (it.value ? " — " + it.value : ""));
+    }
+    console.groupEnd();
+  }
+  broadcastInference({
+    kind: "snapshot",
+    dash: snap.agg,
+    services: snap.services,
+    buffer: inferenceStreams.bufferView(),
+    dbItems: dbItems,
+    largeReady: inferenceStreams.largeReady,
+  });
+}
+
+// When the Inference panel opens it says hello; that's our cue to start the
+// heartbeat and bring the real 1.5B reviser online (background, non-blocking).
+// The chat NEVER blocks on this — revision degenerates to the 0.5B until the
+// reviser lands. We surface download progress + failure so the panel can't sit
+// on an indefinite "loading…".
+function onPanelHello() {
+  inferenceHeartbeat();
+  if (largeRequested || !inferenceStreams) return;
+  largeRequested = true;
+  // NOTE: loading the 1.5B as a SECOND concurrent WebGPU engine can crash the
+  // shared GPU device and take the chat's 0.5B offline with it. Disabled until
+  // we switch to WebLLM's single-engine multi-model API. For now the cascade is
+  // single-engine: the 0.5B does soften + converse + revision. Robust, and still
+  // demonstrates the crystallization architecture.
+  log.beat("inference · single-engine mode (0.5B does revision too) — 1.5B reviser deferred");
+  broadcastInference({ kind: "reviser-failed", reason: "single-engine demo" });
+}
+
+function setupInferenceRuntime() {
+  if (!modelHandle || modelHandle.scriptedOnly) {
+    log.info("inference · no live model — crystallization sidecar disabled (scripted mode)");
+    return;
+  }
+  if (typeof BroadcastChannel !== "undefined") {
+    inferBus = new BroadcastChannel("maestro-inference");
+    inferBus.onmessage = (e) => {
+      if (e.data && e.data.kind === "panel-hello") onPanelHello();
+    };
+  }
+  inferenceStreams = new ServiceStreams({
+    small: modelHandle,
+    // The virtual architecture: everything lives in realtime in the local cache
+    // for a 5-minute window, virtualized between the two models. After the
+    // window (+ revision) it commits to the mock DB. The console DB-log makes
+    // the realtime layer visible immediately — you don't wait the 5 min to see it.
+    config: { WINDOW_MS: 5 * 60 * 1000, MIN_CYCLES: 1 },
+  });
+  // Every registered tool is a SERVICE — but a volatile one: it reads live
+  // substrate and must never serve stale. The "chat" knowledge service is the
+  // only one that crystallizes (DB-first on canonical keys).
+  for (const t of listTools()) inferenceStreams.markVolatile(t.name);
+  inferenceStreams.startTicks({ reviseMs: 4000, flushMs: 5000 });
+  setInterval(inferenceHeartbeat, 1500);
+  log.beat("inference · service streams live · " + listTools().length + " volatile + 1 crystallizing (chat)");
+}
 
 // ---------- bootstrap ----------
 
@@ -1320,6 +1416,77 @@ function routeToTool(text) {
   return { tool: intent, args: {} };
 }
 
+// ---------- query front door: soften variance, then filter to a service ----------
+//
+// Every input is a QUERY first. We normalize its variance into a canonical form
+// and decide which service handles it. Deterministic regex is the cheap
+// fast-path; the 0.5B softens variance for everything it doesn't catch. The
+// canonical form is the cache key, so paraphrases collapse to one DB entry.
+const SIMPLE_KEY = (s) => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+
+// Greetings / smalltalk / capability asks must NEVER route to a live-data tool.
+// The 0.5B over-eagerly picks tools ("hi" → what_should_i_push_on); this guard
+// is deterministic and reliable, so those go straight to the chat service.
+const SMALLTALK = /^\s*(hi|hey|hello|yo|sup|thanks?|thank you|ok(?:ay)?|cool|nice|great|who are you|what (?:can|else can) you do|what do you do|what are you|help|how are you|good (?:morning|afternoon|evening)|test(?:ing)?)\b/i;
+
+// Prefer the 1.5B reviser for softening once it's online — it's a much better
+// classifier/normalizer than the 0.5B. Until then the 0.5B does it.
+function softenModel() {
+  if (inferenceStreams && inferenceStreams.largeReady && inferenceStreams.large) return inferenceStreams.large;
+  return modelHandle;
+}
+
+async function modelSoften(rawText) {
+  const model = softenModel();
+  if (!model || model.scriptedOnly) return null;
+  const menu = listTools().filter((t) => t.name !== "converse").map((t) => t.name).join(", ");
+  const messages = [
+    { role: "system", content:
+      "Normalize the user's message into a canonical query and route it. Output ONLY JSON: " +
+      "{\"canonical\":\"...\",\"tool\":\"...\"}.\n" +
+      "canonical = the core ask, lowercase, no greetings/filler.\n" +
+      "tool = exactly one of [" + menu + "] ONLY if the message clearly wants that live data; otherwise \"null\".\n" +
+      "Examples:\n" +
+      "\"hey so what's heating up today?\" => {\"canonical\":\"what is hot today\",\"tool\":\"whats_hot\"}\n" +
+      "\"can you explain entropy simply\" => {\"canonical\":\"explain entropy\",\"tool\":\"null\"}\n" +
+      "\"what should i be working on\" => {\"canonical\":\"what should i push on\",\"tool\":\"what_should_i_push_on\"}\n" +
+      "\"hi there\" => {\"canonical\":\"greeting\",\"tool\":\"null\"}" },
+    { role: "user", content: rawText },
+  ];
+  let raw;
+  try { raw = await model.generate(messages, { temperature: 0.0, max_tokens: 50 }); }
+  catch (e) { return null; }
+  try {
+    const m = (raw || "").match(/\{[\s\S]*\}/);
+    if (!m) return null;
+    const obj = JSON.parse(m[0]);
+    const canonical = typeof obj.canonical === "string" ? SIMPLE_KEY(obj.canonical) : "";
+    let tool = (obj.tool && typeof obj.tool === "string") ? obj.tool.trim() : "";
+    if (tool === "null" || tool === "none" || tool === "converse" || !hasTool(tool)) tool = "";
+    return { canonical, tool };
+  } catch (e) { return null; }
+}
+
+async function softenInput(rawText) {
+  const raw = (rawText || "").trim();
+  // 1. Deterministic chat-guard: smalltalk/greetings/capability → chat, no tool.
+  if (SMALLTALK.test(raw)) {
+    return { canonical: SIMPLE_KEY(raw), service: "chat", route: "chat", via: "smalltalk" };
+  }
+  // 2. Regex fast-path: obvious grounded commands route for free.
+  const quick = routeToTool(raw);
+  if (quick.tool !== "converse") {
+    return { canonical: SIMPLE_KEY(raw), service: quick.tool, route: "tool", tool: quick.tool, args: quick.args, via: "regex" };
+  }
+  // 3. Model softens the rest: canonical query + optional tool filter.
+  const p = await modelSoften(raw);
+  if (p) {
+    if (p.tool) return { canonical: p.canonical || SIMPLE_KEY(raw), service: p.tool, route: "tool", tool: p.tool, args: {}, via: "model" };
+    if (p.canonical) return { canonical: p.canonical, service: "chat", route: "chat", via: "model" };
+  }
+  return { canonical: SIMPLE_KEY(raw), service: "chat", route: "chat", via: "fallback" };
+}
+
 async function generateReply(userText) {
   // Onboarding state machine still takes priority — it's a one-shot beat, not
   // a routed tool.
@@ -1362,18 +1529,54 @@ async function generateReply(userText) {
     ], "instr_set");
   }
 
-  // Everything else is a tool call: route → callTool. The router short-circuits
-  // grounded commands; `converse` (with the model) handles the rest.
-  const routed = routeToTool(userText);
-  log.beat("route · \"" + (userText.length > 40 ? userText.slice(0, 37) + "…" : userText) + "\" → " + routed.tool);
-  const res = await callTool(routed.tool, routed.args, { userText: userText });
+  // FRONT DOOR — every input is a query first. Soften its variance into a
+  // canonical form + the service that should handle it. The canonical form is
+  // the cache key, so paraphrases collapse to one DB entry per service.
+  // Soften variance → {canonical, service, route}. Wrapped so a front-door
+  // failure can NEVER break the reply — it falls back to plain regex routing.
+  let q;
+  try {
+    q = inferenceStreams
+      ? await softenInput(userText)
+      : (() => { const r = routeToTool(userText); return { canonical: SIMPLE_KEY(userText), service: r.tool === "converse" ? "chat" : r.tool, route: r.tool === "converse" ? "chat" : "tool", tool: r.tool, args: r.args, via: "regex" }; })();
+  } catch (e) {
+    log.warn("soften failed — plain routing", e);
+    const r = routeToTool(userText);
+    q = { canonical: SIMPLE_KEY(userText), service: r.tool === "converse" ? "chat" : r.tool, route: r.tool === "converse" ? "chat" : "tool", tool: r.tool, args: r.args, via: "error-fallback" };
+  }
+  log.beat("soften · \"" + userText.slice(0, 30) + "\" → \"" + q.canonical + "\" · " + q.service + " (" + q.via + ")");
+  if (inferenceStreams) broadcastInference({ kind: "soften", raw: userText, canonical: q.canonical, service: q.service, route: q.route });
+
+  // DB-first on the canonical key — knowledge services serve realtime; volatile
+  // services (live substrate) always miss here and run fresh below.
+  if (inferenceStreams) {
+    const hit = await inferenceStreams.lookup(q.service, q.canonical);
+    if (hit) {
+      log.beat("inference · " + q.service + " DB hit · realtime serve");
+      broadcastInference({ kind: "served", query: q.canonical, service: q.service, via: "db" });
+      return hit.value;
+    }
+  }
+
+  const toolName = q.route === "tool" ? q.tool : "converse";
+  const toolArgs = q.route === "tool" ? (q.args || {}) : { text: userText };
+  const modelMode = (modelHandle && !modelHandle.scriptedOnly) ? "live" : "scripted";
+  console.log("[reply] model=" + modelMode + " route=" + q.route + "/" + q.service + " via=" + q.via + " canonical=\"" + q.canonical + "\" → calling " + toolName);
+  const res = await callTool(toolName, toolArgs, { userText: userText });
+  console.log("[reply] callTool " + toolName + " → ok=" + res.ok + " textLen=" + (res.result && res.result.text != null ? res.result.text.length : "null") + (res.error ? " ERROR=" + res.error : ""));
   if (res.ok && res.result && res.result.text != null) {
+    if (inferenceStreams) {
+      // Seed the service's stream with the real answer so it crystallizes.
+      // (No-op for volatile services — their truth is the live substrate.)
+      inferenceStreams.observe(q.service, q.canonical, res.result.text);
+      broadcastInference({ kind: "served", query: q.canonical, service: q.service, via: q.route === "chat" ? "model" : "tool:" + toolName });
+    }
     return res.result.text;
   }
 
   // Tool failed or returned nothing → fall back to converse, then scripted.
-  log.warn("tool · " + routed.tool + " · " + (res.error || "empty") + " · falling back to converse");
-  if (routed.tool !== "converse") {
+  log.warn("tool · " + toolName + " · " + (res.error || "empty") + " · falling back to converse");
+  if (toolName !== "converse") {
     const fb = await callTool("converse", { text: userText }, { userText: userText });
     if (fb.ok && fb.result && fb.result.text != null) return fb.result.text;
   }
@@ -1877,6 +2080,12 @@ async function main() {
       setState(scripted ? "idle" : "ready");
       chime(scripted ? "ping" : "affirmative");
       log.beat("model handle bound · " + (scripted ? "scripted" : "ready"));
+      console.log("%c[model] " + (scripted ? "SCRIPTED (no live model — " + (handle && handle.reason ? handle.reason : "?") + ")" : "LIVE · " + (handle.variant || "?")) + " %c", "background:" + (scripted ? "#b4452f" : "#2f9e5f") + ";color:#fff;font-weight:700;padding:2px 6px;border-radius:4px", "");
+      // The crystallization sidecar must NEVER be able to take the chat offline.
+      // Isolate it so any setup error stays contained (and can't reach the
+      // .catch below, which would clobber modelHandle into scripted mode).
+      try { setupInferenceRuntime(); }
+      catch (e) { log.warn("inference setup failed — chat unaffected", e); }
     })
     .catch((e) => {
       log.error("initial model load threw", e);

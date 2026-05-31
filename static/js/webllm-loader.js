@@ -79,14 +79,14 @@ function scriptedOnlyHandle(reason) {
 }
 
 function liveHandle(engine, variant) {
-  return {
-    scriptedOnly: false,
-    variant: variant,
-    // generate(input, opts?)
-    //   input: string  -> wrapped as a single user message (legacy)
-    //          messages -> [{ role, content }, ...] passed through
-    //   opts.temperature, opts.max_tokens, opts.top_p, opts.stop — sampling
-    generate: async (input, opts) => {
+  // Serialize ALL generate() calls through this handle. One WebGPU engine can't
+  // run two inferences at once — soften, converse, and the revision loop all
+  // share this engine, so concurrent calls would error (and fall to scripted).
+  // The queue makes them wait their turn instead of colliding.
+  let queue = Promise.resolve();
+
+  function runGenerate(input, opts) {
+    return (async () => {
       if (!engine) throw new Error("[webllm-loader] engine not loaded");
       const gStart = Date.now();
       const messages = typeof input === "string"
@@ -120,6 +120,21 @@ function liveHandle(engine, variant) {
         log.error("generate failed", e);
         throw e;
       }
+    })();
+  }
+
+  return {
+    scriptedOnly: false,
+    variant: variant,
+    // generate(input, opts?)
+    //   input: string  -> wrapped as a single user message (legacy)
+    //          messages -> [{ role, content }, ...] passed through
+    //   opts.temperature, opts.max_tokens, opts.top_p, opts.stop — sampling
+    // Calls are queued (see above) so two never run on the engine at once.
+    generate: (input, opts) => {
+      const p = queue.then(() => runGenerate(input, opts));
+      queue = p.then(() => {}, () => {}); // advance the queue regardless of outcome
+      return p;
     },
     unload: async () => unloadModel(),
   };
@@ -195,6 +210,89 @@ export async function loadModel(variant, onProgress) {
   } catch (e) {
     log.error("load failed for " + v.id, e);
     setStatus("scripted mode — model load failed (" + (e && e.message ? e.message : "unknown") + ")");
+    return scriptedOnlyHandle("load failed: " + (e && e.message ? e.message : ""));
+  }
+}
+
+// ---------- independent instances (dual-resident cascade) ----------
+
+// loadInstance() loads a model WITHOUT touching the singleton activeEngine the
+// demo chassis uses. This is what makes a two-model cascade possible: the
+// runtime-lab holds a 0.5B handle AND a 1.5B handle resident at the same time,
+// each with its own generate()/unload(). The demo's loadModel() path is
+// unchanged. Memory cost is real (~350 MB + ~1 GB) — this is a local test rig,
+// not the shipped demo.
+function instanceHandle(engine, key) {
+  return {
+    scriptedOnly: false,
+    variant: key,
+    generate: async (input, opts) => {
+      if (!engine) throw new Error("[webllm-loader] instance engine not loaded");
+      const gStart = Date.now();
+      const messages = typeof input === "string"
+        ? [{ role: "user", content: input }]
+        : input;
+      const params = Object.assign({
+        messages: messages,
+        stream: false,
+        temperature: 0.4,
+        max_tokens: 200,
+      }, opts || {});
+      const reply = await engine.chat.completions.create(params);
+      const text = reply && reply.choices && reply.choices[0]
+        ? (reply.choices[0].message.content || "")
+        : "";
+      log.info("instance generate · " + key + " · " + text.length + " chars · " + (Date.now() - gStart) + "ms");
+      return text;
+    },
+    // Unloads ONLY this engine, never the demo's singleton.
+    unload: async () => {
+      if (engine && typeof engine.unload === "function") {
+        try { await engine.unload(); } catch (e) { /* ignore */ }
+      }
+    },
+  };
+}
+
+export async function loadInstance(variant, onProgress) {
+  const key = VARIANTS[variant] ? variant : DEFAULT_VARIANT;
+  const v = VARIANTS[key];
+
+  if (!webgpuAvailable()) {
+    log.warn("loadInstance · WebGPU unavailable — returning scripted-only handle for " + key);
+    return scriptedOnlyHandle("no webgpu");
+  }
+
+  log.beat("loadInstance · " + v.label);
+  let mod;
+  try {
+    mod = await importWebLLM();
+  } catch (e) {
+    log.error("loadInstance · failed to import WebLLM ESM", e);
+    return scriptedOnlyHandle("import failed");
+  }
+
+  try {
+    const initProgressCallback = (report) => {
+      if (typeof onProgress === "function") onProgress(report);
+    };
+    const loadStart = Date.now();
+    let engine;
+    if (typeof mod.CreateMLCEngine === "function") {
+      engine = await mod.CreateMLCEngine(v.id, { initProgressCallback });
+    } else if (typeof mod.MLCEngine === "function") {
+      engine = new mod.MLCEngine();
+      if (typeof engine.setInitProgressCallback === "function") {
+        engine.setInitProgressCallback(initProgressCallback);
+      }
+      await engine.reload(v.id);
+    } else {
+      throw new Error("WebLLM module has no MLCEngine or CreateMLCEngine export");
+    }
+    log.beat("loadInstance ready · " + v.label + " · " + ((Date.now() - loadStart) / 1000).toFixed(1) + "s");
+    return instanceHandle(engine, key);
+  } catch (e) {
+    log.error("loadInstance · load failed for " + v.id, e);
     return scriptedOnlyHandle("load failed: " + (e && e.message ? e.message : ""));
   }
 }
