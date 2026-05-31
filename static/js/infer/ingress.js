@@ -13,7 +13,10 @@ import { make as makeLog } from "../log.js";
 const log = makeLog("ingress");
 
 const CFG = {
-  FAST_MAX_RATING: 2, // rating <= this → fast path (0.5B); above → realtime (1.5B)
+  FAST_MAX_RATING: 3, // rating <= this → fast path (0.5B); >=4 → realtime (1.5B).
+                      // Boundary sits at "single-answer question vs multi-step
+                      // task" — where the 0.5B's rating IS reliable. r2-vs-r3
+                      // noise no longer matters since both route fast.
   TOOL_MAX_RATING: 3, // a model-suggested tool only wins at/below this rating —
                       // grounded tools are simple lookups; complex turns go realtime
 };
@@ -91,12 +94,15 @@ async function triage(raw, toolNames) {
     { role: "system", content:
       "Triage the user message. Output ONLY JSON: " +
       "{\"canonical\":\"<short lowercase filler-free restatement>\",\"tags\":[\"topic\"],\"rating\":<1-5>,\"tool\":\"<name or null>\"}.\n" +
-      "rating: 1 = trivial/greeting, 3 = a normal question, 5 = multi-step/complex.\n" +
+      "rating = HOW MANY STEPS to answer, NOT how advanced the topic is. An advanced topic answered in one shot is still low.\n" +
+      "  1 = greeting/trivial. 2 = a single fact, definition, or yes/no (even on a hard topic). 3 = one question needing a short explanation. 4-5 = multi-step, planning, or several sub-tasks.\n" +
       "tags: 1-3 lowercase topic words. tool: one of [" + menu + "] ONLY if the message clearly needs that live data, else null.\n" +
       "Examples:\n" +
       "\"hey what's heating up\" => {\"canonical\":\"what is hot\",\"tags\":[\"status\",\"hot\"],\"rating\":2,\"tool\":\"whats_hot\"}\n" +
       "\"explain entropy simply\" => {\"canonical\":\"explain entropy\",\"tags\":[\"physics\"],\"rating\":2,\"tool\":\"null\"}\n" +
-      "\"draft a plan to migrate the vault and check risks\" => {\"canonical\":\"plan vault migration with risks\",\"tags\":[\"vault\",\"planning\"],\"rating\":5,\"tool\":\"null\"}" },
+      "\"is entropy reversible?\" => {\"canonical\":\"is entropy reversible\",\"tags\":[\"physics\"],\"rating\":2,\"tool\":\"null\"}\n" +
+      "\"how does a transformer model work\" => {\"canonical\":\"how transformers work\",\"tags\":[\"ml\"],\"rating\":3,\"tool\":\"null\"}\n" +
+      "\"draft a step-by-step plan to migrate the vault and assess risks\" => {\"canonical\":\"plan vault migration with risks\",\"tags\":[\"vault\",\"planning\"],\"rating\":5,\"tool\":\"null\"}" },
     { role: "user", content: raw },
   ];
   let out;
