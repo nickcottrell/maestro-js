@@ -65,11 +65,11 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.4 · infer-37 · mobile-resilient-load";
+const BUILD = "v0.6.5 · infer-38 · directive-revival";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
-const DEMO_PATH = "./data/demo.json?v=v0.6.4";
+const DEMO_PATH = "./data/demo.json?v=v0.6.5";
 
 console.log("%c drawer-chat " + BUILD + " ", "background:#7d2fb4;color:#fff;font-weight:700;padding:3px 8px;border-radius:4px");
 log.boot("module loaded · BUILD " + BUILD);
@@ -1951,8 +1951,11 @@ function setStandingInstruction(text) {
 async function applyDirective(reply) {
   const text = ((settingsState().instructions || {}).text || "").trim();
   if (!text || !reply) return reply;
-  if (!modelHandle || modelHandle.scriptedOnly) {
-    log.info("standing instruction set, but no model loaded — can't restyle this reply");
+  // Route through the live inference engine, NOT the legacy modelHandle (which
+  // is null in the infer/ architecture — it only gets set if the model picker
+  // is touched, so the standing instruction silently no-opped on a fresh page).
+  if (!inferEngine.isReady()) {
+    log.info("standing instruction set, but engine not ready — can't restyle this reply");
     return reply;
   }
   // Honor the concise/expansive gate in the restyle too, or it would re-pad a
@@ -1973,7 +1976,7 @@ async function applyDirective(reply) {
         "STANDING INSTRUCTION: " + text },
       { role: "user", content: reply },
     ];
-    const out = await modelHandle.generate(messages, { temperature: 0.4, max_tokens: vp.maxTokens });
+    const out = await inferEngine.generate("realtime", messages, { temperature: 0.4, max_tokens: vp.maxTokens });
     if (out && out.trim()) {
       log.beat("applied standing instruction to reply");
       return out.trim();

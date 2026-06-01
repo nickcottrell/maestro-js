@@ -7,7 +7,7 @@
     { "n": 4, "q": "Is it reversible?" },
     { "n": 5, "q": "What's entropy, simply?" },
     { "n": 6, "q": "What have I asked you about so far?" },
-    { "n": 7, "q": "What rules govern how you answer?" },
+    { "n": 7, "q": "What are your policies?" },
     { "n": 8, "q": "What's heating up right now?", "setup": "turn the pirate slider UP" },
     { "n": 9, "q": "What should I focus on next?", "setup": "turn Concise Replies OFF" },
     { "n": 10, "q": "How's Deep Work doing?", "setup": "set a custom instruction: end every answer with a one-line takeaway" }

@@ -54,9 +54,10 @@ queryable substrate.
 
 ## C. Governance
 
-**7. "What rules govern how you answer?"**
-The policy skill — the system can cite the governance layers it runs under. A
-trust surface, not a black box.
+**7. "What are your policies?"**
+The policy skill — the system cites the governance layers it runs under
+(dumb-by-design, source-fidelity, cost-governor…). A trust surface, not a black
+box.
 
 ## D. Pinned modifiers (persistent, heat-weighted — set the pin, then re-paste)
 
