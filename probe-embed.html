@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Probe · embedding model (semantic hue)</title>
+
+    <!-- Step-zero for the semantic layer: does a real embedding model load in
+         the static capsule, and are its distances semantic (physics≈chemistry ≫
+         physics≈apples)? Also previews the production design: DOMAIN ANCHORS on
+         the hue wheel + embeddings — hue = nearest anchor, saturation = belonging
+         strength, raw embedding keeps fine distance for flux/tool-matching.
+         Self-contained, no app imports. BUILD: probe-embed-1 -->
+    <link rel="stylesheet" href="https://nickcottrell.github.io/haberdash/haberdash.css">
+    <style>
+      .probe { max-width: 50rem; margin: 0 auto; padding: var(--space-lg); }
+      .probe h1 { font-size: var(--font-size-xl); }
+      .probe section { margin-bottom: var(--space-md); }
+      .pb { padding: var(--space-md); }
+      .row { display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }
+      .verdict { font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-md); }
+      .term { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-2xs) 0; font-size: var(--font-size-sm); }
+      .sw { width: 1.1em; height: 1.1em; border-radius: 3px; flex: none; border: 1px solid rgba(128,128,128,0.4); }
+      .term__name { width: 11rem; }
+      .term__meta { color: var(--text-secondary); font-family: ui-monospace, monospace; }
+      .log { max-height: 10rem; overflow-y: auto; background: var(--surface-light); border-radius: var(--radius-sm); padding: var(--space-sm); font-family: ui-monospace, monospace; font-size: var(--font-size-sm); }
+      .log__line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      table { border-collapse: collapse; font-size: var(--font-size-sm); font-family: ui-monospace, monospace; }
+      td, th { padding: 0.2em 0.5em; text-align: center; }
+      input { background: var(--input-bg); border: var(--border-width-sm) solid var(--border); color: var(--text); border-radius: var(--radius-sm); padding: 0.3em 0.5em; }
+    </style>
+</head>
+<body>
+    <main class="probe">
+        <h1>Embedding probe — semantic hue</h1>
+        <p class="text-secondary">Loads an embedding model in the browser, anchors domains on the hue wheel, colors test terms by their nearest anchor, and checks that distances are actually semantic.</p>
+
+        <section class="card">
+            <div class="pb row">
+                <span>WebGPU:</span><span id="gpu" class="badge">checking…</span>
+                <button id="run" class="btn btn--primary">Load embedding model + run</button>
+                <span id="status" class="text-secondary">idle</span>
+            </div>
+        </section>
+
+        <section class="card"><div class="pb">
+            <div id="verdict" class="verdict bg-surface">awaiting run</div>
+        </div></section>
+
+        <section class="card"><div class="pb">
+            <div class="text-secondary" style="margin-bottom:var(--space-xs);">Test terms → nearest domain anchor (hue) · belonging (saturation)</div>
+            <div id="terms"></div>
+        </div></section>
+
+        <section class="card"><div class="pb">
+            <div class="text-secondary" style="margin-bottom:var(--space-xs);">Headline distances (cosine similarity)</div>
+            <div id="matrix"></div>
+        </div></section>
+
+        <section class="card"><div class="pb"><div id="log" class="log"></div></div></section>
+    </main>
+
+    <script type="module">
+      const BUILD = "probe-embed-1";
+      console.log("%c probe-embed " + BUILD + " ", "background:#7d2fb4;color:#fff;font-weight:700;padding:3px 8px;border-radius:4px");
+      const ESM = "https://esm.run/@mlc-ai/web-llm";
+      const $ = (id) => document.getElementById(id);
+
+      // Domains anchored around the wheel by relatedness (science↔tech adjacent,
+      // food far from science). hue in degrees.
+      const ANCHORS = [
+        { name: "science",   hue: 135 },
+        { name: "technology",hue: 195 },
+        { name: "finance",   hue: 255 },
+        { name: "law",       hue: 290 },
+        { name: "health",    hue: 345 },
+        { name: "sports",    hue: 70  },
+        { name: "food",      hue: 28  },
+        { name: "art",       hue: 100 },
+      ];
+      const TESTS = ["physics", "chemistry", "biology", "quantum entropy", "stock market", "apples", "banana bread", "painting", "basketball", "headache"];
+
+      function logline(m){ console.log("[probe] "+m); const p=$("log"); const d=document.createElement("div"); d.className="log__line"; d.textContent=m; p.insertBefore(d,p.firstChild); }
+      function setVerdict(t,c){ const v=$("verdict"); v.textContent=t; v.className="verdict "+(c||"bg-surface"); }
+      function hslHex(h,s,l){s/=100;l/=100;const k=(n)=>(n+h/30)%12;const a=s*Math.min(l,1-l);const f=(n)=>{const kk=k(n);return l-a*Math.max(-1,Math.min(kk-3,Math.min(9-kk,1)));};const to=(x)=>Math.round(255*x).toString(16).padStart(2,"0");return "#"+to(f(0))+to(f(8))+to(f(4));}
+      function cos(a,b){let d=0,na=0,nb=0;for(let i=0;i<a.length;i++){d+=a[i]*b[i];na+=a[i]*a[i];nb+=b[i]*b[i];}return d/(Math.sqrt(na)*Math.sqrt(nb)+1e-9);}
+
+      const gpuOk = !!navigator.gpu;
+      $("gpu").textContent = gpuOk ? "available" : "UNAVAILABLE";
+      $("gpu").className = "badge " + (gpuOk ? "text-success" : "text-error");
+      if (!gpuOk) { setVerdict("FAIL — no WebGPU", "bg-error"); $("run").disabled = true; }
+
+      async function run(){
+        $("run").disabled = true;
+        logline("importing WebLLM…");
+        let webllm;
+        try { webllm = await import(ESM); } catch(e){ setVerdict("FAIL — ESM import","bg-error"); logline("import: "+e.message); return; }
+
+        // Discover an embedding model from the prebuilt list (don't hardcode an id).
+        let embedId = null;
+        try {
+          const list = (webllm.prebuiltAppConfig && webllm.prebuiltAppConfig.model_list) || [];
+          const embeds = list.map(m => m.model_id).filter(id => /embed/i.test(id));
+          logline("embedding models available: " + (embeds.join(", ") || "NONE"));
+          // prefer a small one
+          embedId = embeds.find(id => /-s-|small|-q0f16|bge-small/i.test(id)) || embeds[0];
+        } catch(e){ logline("model_list probe failed: "+e.message); }
+        if (!embedId) { setVerdict("FAIL — no embedding model in prebuilt list","bg-error"); return; }
+        logline("using: " + embedId);
+        $("status").textContent = "loading " + embedId + "…";
+
+        let engine;
+        try {
+          engine = await webllm.CreateMLCEngine(embedId, { initProgressCallback: (r)=>{ if(r&&typeof r.progress==="number") $("status").textContent="loading… "+Math.round(r.progress*100)+"%"; } });
+        } catch(e){ setVerdict("FAIL — engine load: "+e.message,"bg-error"); logline("load: "+e.message); return; }
+        $("status").textContent = "embedding " + (ANCHORS.length+TESTS.length) + " terms…";
+
+        async function embed(texts){
+          const r = await engine.embeddings.create({ model: embedId, input: texts });
+          return r.data.map(d => d.embedding);
+        }
+
+        let anchorVecs, testVecs;
+        try {
+          anchorVecs = await embed(ANCHORS.map(a=>a.name));
+          testVecs = await embed(TESTS);
+        } catch(e){ setVerdict("FAIL — embeddings.create: "+e.message,"bg-error"); logline("embed: "+e.message); return; }
+        logline("embedded · dim=" + (testVecs[0] ? testVecs[0].length : "?"));
+
+        // Color each test term by nearest anchor (hue) + belonging strength (saturation).
+        const termsEl = $("terms"); termsEl.innerHTML = "";
+        for (let i=0;i<TESTS.length;i++){
+          const sims = ANCHORS.map((a,ai)=>({ a, s: cos(testVecs[i], anchorVecs[ai]) })).sort((x,y)=>y.s-x.s);
+          const top = sims[0];
+          const sat = Math.max(20, Math.min(95, Math.round((top.s)*120))); // belonging → saturation
+          const hex = hslHex(top.a.hue, sat, 52);
+          const row = document.createElement("div"); row.className="term";
+          const sw = document.createElement("span"); sw.className="sw"; sw.style.background=hex;
+          const nm = document.createElement("span"); nm.className="term__name"; nm.textContent=TESTS[i];
+          const mt = document.createElement("span"); mt.className="term__meta"; mt.textContent= hex+" · "+top.a.name+"("+top.s.toFixed(2)+") · "+sims[1].a.name+"("+sims[1].s.toFixed(2)+")";
+          row.appendChild(sw); row.appendChild(nm); row.appendChild(mt); termsEl.appendChild(row);
+        }
+
+        // Headline matrix: the physics/chemistry/apples question.
+        const head = ["physics","chemistry","biology","apples"];
+        const idx = head.map(h=>TESTS.indexOf(h));
+        let html = "<table><tr><th></th>"+head.map(h=>"<th>"+h.slice(0,4)+"</th>").join("")+"</tr>";
+        for (let r=0;r<head.length;r++){
+          html += "<tr><th>"+head[r]+"</th>";
+          for (let c=0;c<head.length;c++){ const v=cos(testVecs[idx[r]],testVecs[idx[c]]); html += "<td"+(r===c?"":" style='color:"+(v>0.5?"#2f9e5f":"#b4452f")+"'")+">"+v.toFixed(2)+"</td>"; }
+          html += "</tr>";
+        }
+        html += "</table>";
+        $("matrix").innerHTML = html;
+
+        const pc = cos(testVecs[TESTS.indexOf("physics")], testVecs[TESTS.indexOf("chemistry")]);
+        const pa = cos(testVecs[TESTS.indexOf("physics")], testVecs[TESTS.indexOf("apples")]);
+        const pass = pc > pa;
+        setVerdict(pass ? ("PASS — physics≈chemistry ("+pc.toFixed(2)+") ≫ physics≈apples ("+pa.toFixed(2)+") ✓") : ("FAIL — distances not semantic (pc "+pc.toFixed(2)+" vs pa "+pa.toFixed(2)+")"), pass?"bg-success":"bg-error");
+        $("status").textContent = "done";
+        logline("verdict: physics·chemistry="+pc.toFixed(2)+" physics·apples="+pa.toFixed(2));
+      }
+
+      $("run").addEventListener("click", ()=> run().catch(e=>{ setVerdict("FAIL — "+e.message,"bg-error"); logline("threw: "+e.message); }));
+      logline("ready · click to load + run");
+    </script>
+</body>
+</html>
