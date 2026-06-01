@@ -1532,6 +1532,12 @@ body {
   .lightbox__body .text-input {
     min-height: 200px;
   }
+
+  /* Roomier compose field on mobile — twice the base tap target so thumb
+     typing has space without immediately scrolling. Still resizable. */
+  .drawer-input textarea {
+    min-height: 88px;
+  }
 }
 
 /* ============================================
