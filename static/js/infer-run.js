@@ -6,7 +6,7 @@
 // Stub tools stand in for the real substrate so the tool route is exercisable.
 // This is the iteration loop — watch it work, tune the submodules, repeat.
 
-import * as engine from "./infer/engine.js";
+import * as engine from "./infer/engine.js?v=v0.6.4";
 import * as pipeline from "./infer/pipeline.js";
 import * as db from "./infer/db.js";
 import { make as makeLog } from "./log.js";

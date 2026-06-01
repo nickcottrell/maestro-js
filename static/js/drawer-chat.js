@@ -32,7 +32,7 @@ import { ServiceStreams } from "./dual-runtime.js";
 // The staged infer/ pipeline — the new reply path. The single engine holds both
 // Qwens; pipeline.run does ingress → flux → realtime/tool → egress. This
 // replaces the old loadModel/modelHandle/ServiceStreams converse tangle.
-import * as inferEngine from "./infer/engine.js";
+import * as inferEngine from "./infer/engine.js?v=v0.6.4";
 import * as pipeline from "./infer/pipeline.js";
 import * as inferDB from "./infer/db.js";
 import * as inferEmbed from "./infer/embed.js";
@@ -65,7 +65,7 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.3 · infer-36 · greeting-guard";
+const BUILD = "v0.6.4 · infer-37 · mobile-resilient-load";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
@@ -1050,6 +1050,49 @@ function chime(name) {
   if (typeof window !== "undefined" && typeof window.playSound === "function") {
     window.playSound(name);
   }
+}
+
+// Surfaced only when the crash-loop breaker tripped: the previous boot's heavy
+// model load OOM-killed the tab, so we stayed scripted this boot on purpose.
+// Offer an explicit, conservative retry (0.5B only — the set that should survive
+// where the heavy load did not). Tapping the status line drives it.
+let _engineRetrying = false;
+function showEngineRetry() {
+  setModelLabel("models off (load crashed last time) — tap to retry");
+  const targets = [
+    document.getElementById("canvasStatus"),
+    document.getElementById("drawerStatusText"),
+  ].filter(Boolean);
+
+  const doRetry = async () => {
+    if (_engineRetrying) return;
+    _engineRetrying = true;
+    setState("loading");
+    setModelLabel("retrying (0.5B)…");
+    const ok = await inferEngine.retry((p) => {
+      if (p && typeof p.progress === "number") setModelLabel("retrying… " + Math.round(p.progress * 100) + "%");
+      else if (p && p.text) setModelLabel(p.text);
+    });
+    clearModelLabel();
+    const tier = inferEngine.tier();
+    setState(ok ? "ready" : "idle");
+    chime(ok ? "affirmative" : "ping");
+    log.beat("engine retry · " + (ok ? "loaded tier=" + tier : "still unavailable — staying scripted"));
+    panelSnapshot();
+    if (ok && tier === "dual") inferSummary.start((rec, n) => {
+      panelEmit({ kind: "rollup", entries: n, summary: (rec && rec.content) || "" });
+      panelSnapshot();
+    });
+    _engineRetrying = false;
+    if (!ok) showEngineRetry(); // re-arm the affordance for another try
+  };
+
+  for (const el of targets) {
+    el.style.cursor = "pointer";
+    el.addEventListener("click", doRetry, { once: true });
+  }
+  // Also reachable from the console / other surfaces.
+  if (typeof window !== "undefined") window.retryEngine = doRetry;
 }
 
 function silenceLoops() {
@@ -2282,18 +2325,33 @@ async function main() {
   })
     .then((ok) => {
       clearModelLabel();
+      const tier = inferEngine.tier(); // "dual" | "small" | "scripted"
       setState(ok ? "ready" : "idle");
       chime(ok ? "affirmative" : "ping");
-      console.log("%c[engine] " + (ok ? "READY · 0.5B + 1.5B in one engine" : "UNAVAILABLE — replies degrade to scripted") + " %c",
-        "background:" + (ok ? "#2f9e5f" : "#b4452f") + ";color:#fff;font-weight:700;padding:2px 6px;border-radius:4px", "");
+      // Tier-aware READY banner. "small" means the 1.5B was skipped or unavailable
+      // and the whole cascade is running on the 0.5B — degraded, not broken.
+      const banner = tier === "dual"
+        ? "READY · 0.5B + 1.5B in one engine"
+        : tier === "small"
+          ? "READY · 0.5B only — 1.5B not loaded (cascade down-routes to small)"
+          : "UNAVAILABLE — replies degrade to scripted";
+      console.log("%c[engine] " + banner + " %c",
+        "background:" + (ok ? (tier === "dual" ? "#2f9e5f" : "#8a6d00") : "#b4452f") + ";color:#fff;font-weight:700;padding:2px 6px;border-radius:4px", "");
+      // Honest degraded surfacing: if the crash-loop breaker tripped, the prior
+      // boot's heavy load took the tab down. Tell the user and offer a retry
+      // rather than silently sitting in scripted mode.
+      if (!ok && inferEngine.breakerTripped()) showEngineRetry();
       setInterval(panelSnapshot, 1500); // keep the Inference panel live
       panelSnapshot();
-      // Rolling summary (read-repair heartbeat): the 1.5B consolidates the cache
-      // on a beat into a temporally-neutral summary. Only when the engine loaded.
-      if (ok) inferSummary.start((rec, n) => {
+      // Rolling summary (read-repair heartbeat) is the 1.5B's job: it consolidates
+      // the cache on a beat into a temporally-neutral summary. With no 1.5B
+      // resident, skip the heartbeat entirely — running it weakly on the 0.5B is
+      // less honest than a clean feature-loss. The per-turn realtime log stays.
+      if (ok && tier === "dual") inferSummary.start((rec, n) => {
         panelEmit({ kind: "rollup", entries: n, summary: (rec && rec.content) || "" });
         panelSnapshot();
       });
+      else if (ok) log.info("rolling-summary heartbeat OFF · tier=" + tier + " (no 1.5B; per-turn log only)");
     })
     .then(() => {
       // Bring the semantic embedder (MiniLM/transformers.js, WASM) online in the
