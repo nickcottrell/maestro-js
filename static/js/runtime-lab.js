@@ -14,7 +14,7 @@ const log = makeLog("infer-panel");
 
 // Panel build stamp — separate window from the chat, so it needs its OWN
 // reload. If the header doesn't show THIS string, the panel is stale.
-const PANEL_BUILD = "panel-3 · continuity";
+const PANEL_BUILD = "panel-4 · rolling-summary";
 console.log("%c runtime-lab " + PANEL_BUILD + " ", "background:#7d2fb4;color:#fff;font-weight:700;padding:3px 8px;border-radius:4px");
 
 const $ = (id) => document.getElementById(id);
@@ -78,8 +78,9 @@ function paintDB(records) {
     q.className = "ctx-row__q";
     q.textContent = r.service + " · " + r.canonical;
     const badge = document.createElement("span");
-    badge.className = "badge " + (r.state === "settled" ? "text-success" : "text-info");
-    badge.textContent = r.state + (r.volatile ? " · volatile" : "") + (r.rating != null ? " · r" + r.rating : "");
+    const isSummary = r.kind === "summary";
+    badge.className = "badge " + (isSummary ? "text-warning" : r.state === "settled" ? "text-success" : "text-info");
+    badge.textContent = (isSummary ? "↻ rollup · " : "") + r.state + (r.volatile ? " · volatile" : "") + (r.rating != null ? " · r" + r.rating : "");
     head.appendChild(q);
     head.appendChild(badge);
     row.appendChild(head);
@@ -169,6 +170,9 @@ function setupBus() {
     } else if (msg.kind === "served") {
       enterLive(true);
       onServed(msg);
+    } else if (msg.kind === "rollup") {
+      enterLive(true);
+      logline("↻ rollup — consolidated " + (msg.entries || 0) + " entries → summary" + (msg.summary ? ": " + String(msg.summary).slice(0, 60) : ""));
     }
   };
   let pings = 0;

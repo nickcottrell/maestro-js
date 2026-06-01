@@ -40,6 +40,7 @@ import * as inferResolve from "./infer/resolve.js";
 import * as inferFlux from "./infer/flux.js";
 import * as inferCodec from "./infer/codec.js";
 import * as inferPolicies from "./infer/policies.js";
+import * as inferSummary from "./infer/summary.js";
 
 // Continuity: the subject of the last self-contained chat turn. Follow-ups with
 // a pronoun resolve against it ("is it reversible?" + "entropy"). Stays stable
@@ -64,7 +65,7 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.3 · infer-30 · onboarding-on-pull";
+const BUILD = "v0.6.3 · infer-31 · rolling-summary";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
@@ -2227,6 +2228,12 @@ async function main() {
         "background:" + (ok ? "#2f9e5f" : "#b4452f") + ";color:#fff;font-weight:700;padding:2px 6px;border-radius:4px", "");
       setInterval(panelSnapshot, 1500); // keep the Inference panel live
       panelSnapshot();
+      // Rolling summary (read-repair heartbeat): the 1.5B consolidates the cache
+      // on a beat into a temporally-neutral summary. Only when the engine loaded.
+      if (ok) inferSummary.start((rec, n) => {
+        panelEmit({ kind: "rollup", entries: n, summary: (rec && rec.content) || "" });
+        panelSnapshot();
+      });
     })
     .then(() => {
       // Bring the semantic embedder (MiniLM/transformers.js, WASM) online in the
