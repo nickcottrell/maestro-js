@@ -16,16 +16,16 @@
     },
     {
       "slug": "inference",
-      "name": "Inference",
-      "icon": "🧠",
+      "name": "Monitor",
+      "icon": "📊",
       "order": 2,
-      "description": "Two-model crystallization runtime — a realtime dashboard plus a live view of the context the models hold before it crystallizes to the DB.",
+      "description": "Live view of the inference pipeline and the context it holds before it crystallizes.",
       "path": "./cue-sheets/inference.yaml",
       "panel": {
         "url": "./runtime-lab.html",
         "width": 720,
         "height": 1000,
-        "title": "Inference"
+        "title": "Monitor"
       }
     }
   ]
