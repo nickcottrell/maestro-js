@@ -54,7 +54,7 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.3 · infer-15 · spectral-gate";
+const BUILD = "v0.6.3 · infer-19 · details-guard";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
@@ -89,6 +89,7 @@ function panelServed(res) {
     source: res.source, hit: !!res.hit,
     canonical: d.canonical || "", route: d.route || "", rating: d.rating, tags: d.tags || [],
     spectral: d.spectral || null,
+    risk: d.risk || null,
     hits: (res.hits || []).map((h) => ({ canonical: h.record.canonical, why: h.why, score: h.score })),
   });
   panelSnapshot();
@@ -1276,11 +1277,13 @@ function parseDetailsCommand(text) {
     if (proj && !/^(?:it|that|this|them|those)$/i.test(proj)) return { project: proj };
   }
 
-  // Project-first: "<project> details|rundown|notes…", guarded against filler leads.
+  // Project-first: "<project> details|rundown|notes…", guarded against filler
+  // leads AND chat-command verbs ("summarize the migration notes" is a summarize
+  // request, not a lookup of a project called "summarize the migration").
   const pf = t.match(/^(.+?)\s+(?:details?|rundown|deep\s*dive|break\s*down|breakdown|full\s+picture|notes)\b/i);
   if (pf) {
     const proj = pf[1].trim();
-    if (proj && !/^(?:give|tell|show|get|what'?s?|whats|i|me|the|a|an|can|could|would|please|all|some|more|full)\b/i.test(proj)) {
+    if (proj && !/^(?:give|tell|show|get|what'?s?|whats|i|me|the|a|an|can|could|would|please|all|some|more|full|summari[sz]e|explain|describe|compare|list|draft|write|analy[sz]e|outline|plan|create|build|review)\b/i.test(proj)) {
       return { project: proj };
     }
   }

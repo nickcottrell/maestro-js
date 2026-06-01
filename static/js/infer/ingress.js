@@ -16,8 +16,9 @@ const log = makeLog("ingress");
 const CFG = {
   FAST_MAX_RATING: 3, // SUPERSEDED for the model path by the spectral gate
                       // (spectral.js THRESHOLD/MARGIN). Kept for reference.
-  TOOL_MAX_RATING: 3, // a model-suggested tool only wins at/below this rating —
-                      // grounded tools are simple lookups; complex turns go realtime
+  TOOL_MAX_RATING: 3, // (legacy) — model tool-routing dropped; tools are regex-only now
+  RISK_THRESHOLD: 0.5, // correctness-risk band center — above → escalate a simple
+                       // turn to the 1.5B (checkable yes/no facts)
 };
 export function configure(opts = {}) { for (const k in opts) if (k in CFG) CFG[k] = opts[k]; }
 export function config() { return Object.assign({}, CFG); }
@@ -62,13 +63,32 @@ function featureComplexity(raw) {
   return clamp01(c);
 }
 
+// correctnessRisk(raw) → 0..1, FREE. The risk that a cheap-and-confident answer
+// is plausibly WRONG — the entropy/Tenet case. Highest for yes/no polarity
+// claims about checkable facts (where flipping the answer is catastrophic),
+// lowest for subjective/open questions (where any reasonable answer is fine).
+// This is the second spectral axis: complexity asks "is it hard?", this asks
+// "will the 0.5B be confidently wrong?"
+const POLARITY_LEAD = /^(?:is|are|was|were|does|do|did|can|could|will|would|should|has|have|had|isn'?t|aren'?t|don'?t|won'?t)\b/;
+const FACTCHECK = /\b(true|false|correct|incorrect|right|wrong|real|reversible|irreversible|possible|impossible|safe|legal|valid|accurate|exists?|cause[sd]?|equals?|same|greater|faster|larger)\b/;
+const FACTUAL_LOOKUP = /^(?:what is|what's|whats|define|how many|how much|when did|when was|who |where is)\b/;
+const SUBJECTIVE = /\b(think|opinion|feel|prefer|favou?rite|should i|recommend|suggest|better than|your take)\b/;
+function correctnessRisk(raw) {
+  const t = KEY(raw);
+  let r = 0;
+  if (POLARITY_LEAD.test(t)) r += 0.55; // yes/no claim — a binary fact to get right
+  if (FACTCHECK.test(t)) r += 0.30;     // explicit fact-check / assertion vocabulary
+  if (FACTUAL_LOOKUP.test(t)) r += 0.25; // specific factual lookup (numbers, names)
+  if (SUBJECTIVE.test(t)) r -= 0.40;    // subjective/open → no single truth → low risk
+  return clamp01(r);
+}
+
 // classify(input, opts) → decision
-//   opts.toolNames: string[]  · opts.regexRoute: fn(raw) -> {tool, args}|null
+//   opts.regexRoute: fn(raw) -> {tool, args}|null  — the ONLY tool router.
 // decision = { canonical, tags[], rating, route:"fast"|"tool"|"realtime",
-//              tool, args, via }
+//              tool, args, via, spectral? }
 export async function classify(input, opts = {}) {
   const raw = String(input || "").trim();
-  const toolNames = opts.toolNames || [];
 
   // Deterministic fast-paths — free, no model.
   if (SMALLTALK.test(raw)) {
@@ -83,29 +103,38 @@ export async function classify(input, opts = {}) {
 
   // The 0.5B triage call.
   if (engine.isReady()) {
-    const p = await triage(raw, toolNames);
+    const p = await triage(raw);
     if (p) {
-      let tool = p.tool && toolNames.includes(p.tool) ? p.tool : null;
       const rating = clampRating(p.rating);
       const tags = p.tags && p.tags.length ? p.tags : autoTags(raw);
 
-      // Tool wins only on low-rating turns (grounded tools are simple lookups).
-      if (tool && rating <= CFG.TOOL_MAX_RATING) {
-        return decide({ canonical: p.canonical || KEY(raw), tags, rating, tool, args: {}, route: "tool", via: "0.5b" });
-      }
-      tool = null;
-
-      // SPECTRAL route gate (soft-bool). Estimate = blend of the model rating
-      // and free feature-complexity; confidence = how much they AGREE. The band
-      // widens when they disagree, so boundary cases get a policy (escalate)
-      // instead of a coin flip on a noisy integer.
+      // Tool routing is DETERMINISTIC-ONLY (the regex fast-path above). The
+      // 0.5B's tool suggestion is not honored — it mis-routes badly (e.g.
+      // "consciousness" -> whats_drifting, "summarize notes" -> project_details)
+      // AND mis-routes bypass the spectral gate. So the model path always goes
+      // chat → SPECTRAL route gate (soft-bool): estimate = blend of model rating
+      // + free feature-complexity; confidence = how much they AGREE; the band
+      // widens on disagreement so boundary cases get a policy, not a coin flip.
+      // (Model tool-routing returns later as spectral tool-matching — query hex
+      // vs tool hex by colorspace distance — not a 0.5B emitting a name.)
       const modelC = (rating - 1) / 4;
       const featC = featureComplexity(raw);
       const estimate = 0.5 * modelC + 0.5 * featC;
       const confidence = 1 - Math.abs(modelC - featC);
       const read = spectral.gate(estimate, confidence);
-      const route = spectral.resolve(read) === "high" ? "realtime" : "fast";
-      return decide({ canonical: p.canonical || KEY(raw), tags, rating, tool, args: {}, route, spectral: read, via: "0.5b" });
+      let route = spectral.resolve(read) === "high" ? "realtime" : "fast";
+
+      // Correctness-risk axis — escalate checkable yes/no facts to the 1.5B even
+      // when simple. The 0.5B is confidently wrong on these (entropy/Tenet);
+      // the 1.5B is far more reliable and yes/no answers are cheap. Boundary on
+      // this axis escalates too (when unsure if it's risky, be safe).
+      const riskEst = correctnessRisk(raw);
+      const riskRead = spectral.gate(riskEst, 0.8, { threshold: CFG.RISK_THRESHOLD, margin: 0.1 });
+      const riskHigh = riskRead.side === "high" || riskRead.side === "boundary";
+      let escalated = false;
+      if (route === "fast" && riskHigh) { route = "realtime"; escalated = true; }
+
+      return decide({ canonical: p.canonical || KEY(raw), tags, rating, tool: null, args: {}, route, spectral: read, risk: { estimate: riskEst, hex: riskRead.hex, escalated }, via: "0.5b" });
     }
   }
 
@@ -113,37 +142,36 @@ export async function classify(input, opts = {}) {
   return decide({ canonical: KEY(raw), tags: autoTags(raw), rating: 2, tool: null, args: {}, route: "fast", via: "fallback" });
 }
 
-async function triage(raw, toolNames) {
-  const menu = toolNames.length ? toolNames.join(", ") : "(none)";
+async function triage(raw) {
+  // Canonical + tags + rating ONLY. Tool routing is deterministic (regex), so
+  // the 0.5B doesn't juggle it — and is sharper at the rest for it.
   const messages = [
     { role: "system", content:
       "Triage the user message. Output ONLY JSON: " +
-      "{\"canonical\":\"<short lowercase filler-free restatement>\",\"tags\":[\"topic\"],\"rating\":<1-5>,\"tool\":\"<name or null>\"}.\n" +
+      "{\"canonical\":\"<short lowercase filler-free restatement>\",\"tags\":[\"topic\"],\"rating\":<1-5>}.\n" +
+      "canonical: keep the core ask in plain words — DO NOT invent snake_case identifiers.\n" +
       "rating = HOW MANY STEPS to answer, NOT how advanced the topic is. An advanced topic answered in one shot is still low.\n" +
       "  1 = greeting/trivial. 2 = a single fact, definition, or yes/no (even on a hard topic). 3 = one question needing a short explanation. 4-5 = multi-step, planning, or several sub-tasks.\n" +
-      "tags: 1-3 lowercase topic words. tool: one of [" + menu + "] ONLY if the message clearly needs that live data, else null.\n" +
+      "tags: 1-3 lowercase topic words.\n" +
       "Examples:\n" +
-      "\"hey what's heating up\" => {\"canonical\":\"what is hot\",\"tags\":[\"status\",\"hot\"],\"rating\":2,\"tool\":\"whats_hot\"}\n" +
-      "\"explain entropy simply\" => {\"canonical\":\"explain entropy\",\"tags\":[\"physics\"],\"rating\":2,\"tool\":\"null\"}\n" +
-      "\"is entropy reversible?\" => {\"canonical\":\"is entropy reversible\",\"tags\":[\"physics\"],\"rating\":2,\"tool\":\"null\"}\n" +
-      "\"how does a transformer model work\" => {\"canonical\":\"how transformers work\",\"tags\":[\"ml\"],\"rating\":3,\"tool\":\"null\"}\n" +
-      "\"draft a step-by-step plan to migrate the vault and assess risks\" => {\"canonical\":\"plan vault migration with risks\",\"tags\":[\"vault\",\"planning\"],\"rating\":5,\"tool\":\"null\"}" },
+      "\"explain entropy simply\" => {\"canonical\":\"explain entropy\",\"tags\":[\"physics\"],\"rating\":2}\n" +
+      "\"is entropy reversible?\" => {\"canonical\":\"is entropy reversible\",\"tags\":[\"physics\"],\"rating\":2}\n" +
+      "\"how does a transformer model work\" => {\"canonical\":\"how transformers work\",\"tags\":[\"ml\"],\"rating\":3}\n" +
+      "\"list the steps to set up the vault, then verify each\" => {\"canonical\":\"steps to set up and verify the vault\",\"tags\":[\"vault\"],\"rating\":5}\n" +
+      "\"draft a step-by-step plan to migrate the vault and assess risks\" => {\"canonical\":\"plan vault migration with risks\",\"tags\":[\"vault\",\"planning\"],\"rating\":5}" },
     { role: "user", content: raw },
   ];
   let out;
-  try { out = await engine.generate("ingress", messages, { temperature: 0.0, max_tokens: 90 }); }
+  try { out = await engine.generate("ingress", messages, { temperature: 0.0, max_tokens: 80 }); }
   catch (e) { log.warn("triage call failed", e); return null; }
   try {
     const m = String(out || "").match(/\{[\s\S]*\}/);
     if (!m) return null;
     const o = JSON.parse(m[0]);
-    let tool = o.tool && typeof o.tool === "string" ? o.tool.trim() : "";
-    if (tool === "null" || tool === "none" || tool === "converse") tool = "";
     return {
       canonical: typeof o.canonical === "string" ? KEY(o.canonical) : "",
       tags: Array.isArray(o.tags) ? o.tags.map((t) => String(t).toLowerCase()).filter(Boolean).slice(0, 3) : [],
       rating: o.rating,
-      tool: tool || null,
     };
   } catch (e) { return null; }
 }
@@ -155,7 +183,8 @@ function decide(d) {
   // benefits and variants collapse to one entry.
   d.canonical = stem(d.canonical);
   const sp = d.spectral ? " · " + d.spectral.hex + "[" + d.spectral.side + " e" + d.spectral.estimate.toFixed(2) + " c" + d.spectral.confidence.toFixed(2) + "]" : "";
-  log.beat("classify \"" + String(d.canonical).slice(0, 24) + "\" → " + d.route + (d.tool ? "/" + d.tool : "") + " · r" + d.rating + " · #" + (d.tags || []).join(" #") + sp + " (" + d.via + ")");
+  const rk = d.risk && d.risk.escalated ? " · ⚠risk " + d.risk.estimate.toFixed(2) + "→1.5B" : "";
+  log.beat("classify \"" + String(d.canonical).slice(0, 24) + "\" → " + d.route + (d.tool ? "/" + d.tool : "") + " · r" + d.rating + " · #" + (d.tags || []).join(" #") + sp + rk + " (" + d.via + ")");
   return d;
 }
 

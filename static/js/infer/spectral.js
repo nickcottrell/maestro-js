@@ -49,10 +49,15 @@ export function hex(estimate, confidence) {
 //   side: "low" | "high" | "boundary". The boundary policy (escalate/cheap)
 //   is applied by the CALLER via decide(); we just report the read so the
 //   caller can log/surface the raw soft-bool.
-export function gate(estimate, confidence) {
+export function gate(estimate, confidence, band) {
+  // band optionally overrides the default complexity band, so the same
+  // primitive serves multiple axes (complexity, correctness-risk, …).
+  const TH = band && band.threshold != null ? band.threshold : CFG.THRESHOLD;
+  const MG = band && band.margin != null ? band.margin : CFG.MARGIN;
+  const UW = band && band.unsureWiden != null ? band.unsureWiden : CFG.UNSURE_WIDEN;
   const e = clamp01(estimate), c = clamp01(confidence);
-  const margin = CFG.MARGIN + (1 - c) * CFG.UNSURE_WIDEN;
-  const lo = CFG.THRESHOLD - margin, hi = CFG.THRESHOLD + margin;
+  const margin = MG + (1 - c) * UW;
+  const lo = TH - margin, hi = TH + margin;
   let side;
   if (e >= hi) side = "high";
   else if (e <= lo) side = "low";

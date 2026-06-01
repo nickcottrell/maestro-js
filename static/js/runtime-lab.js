@@ -113,17 +113,20 @@ function onServed(msg) {
   const why = (msg.hits || []).length ? " ⟵ " + msg.hits.map((h) => h.canonical + (h.score != null ? "(" + h.score.toFixed(1) + ")" : "")).join(", ") : "";
   const tags = (msg.tags || []).length ? " #" + msg.tags.join(" #") : "";
   const sp = msg.spectral || null;
-  // Render a tiny color swatch for the spectral read, so the colorspace
-  // position of each turn is visible (hue=complexity, saturation=confidence).
+  // Spectral read as TEXT (legible + pasteable) AND a swatch (eyeball-able):
+  // hex, side, and estimate/confidence so you can read the colorspace position.
+  const spText = (sp && sp.hex)
+    ? " " + sp.hex + "·" + sp.side + "(e" + sp.estimate.toFixed(2) + " c" + sp.confidence.toFixed(2) + ")"
+    : "";
+  const rk = msg.risk && msg.risk.escalated ? " ⚠risk" + msg.risk.estimate.toFixed(2) + "→1.5B" : "";
   const line = document.createElement("div");
   line.className = "lab-log__line";
   if (sp && sp.hex) {
     const sw = document.createElement("span");
     sw.style.cssText = "display:inline-block;width:0.7em;height:0.7em;border-radius:2px;margin-right:0.35em;vertical-align:middle;background:" + sp.hex;
-    sw.title = sp.side + " · e" + sp.estimate.toFixed(2) + " · c" + sp.confidence.toFixed(2);
     line.appendChild(sw);
   }
-  line.appendChild(document.createTextNode("[" + tag + (msg.hit ? "·cache" : "") + "] \"" + String(msg.canonical || "").slice(0, 30) + "\" r" + (msg.rating != null ? msg.rating : "?") + tags + why));
+  line.appendChild(document.createTextNode("[" + tag + (msg.hit ? "·cache" : "") + "]" + spText + rk + " \"" + String(msg.canonical || "").slice(0, 28) + "\" r" + (msg.rating != null ? msg.rating : "?") + tags + why));
   const pane = $("lab-log");
   if (pane) { pane.insertBefore(line, pane.firstChild); while (pane.childElementCount > 80) pane.removeChild(pane.lastChild); }
 }
