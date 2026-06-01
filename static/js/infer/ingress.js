@@ -110,6 +110,7 @@ export async function classify(input, opts = {}) {
   // steer vectors; soft band (confidence = margin over runner-up). Boundary or
   // low STAYS CHAT (no routing on a weak guess). Cold-start (embeddings not yet
   // loaded) falls back to a regex no-arg match.
+  let steerNear = null; // best tool match that did NOT clear the band — for diagnosis
   if (embed.isReady()) {
     const m = await embed.matchTool(raw);
     if (m && m.tool) {
@@ -119,7 +120,8 @@ export async function classify(input, opts = {}) {
         const args = (rq && rq.tool === m.tool) ? (rq.args || {}) : {};
         return decide({ canonical: KEY(raw), tags: [m.tool], rating: 2, tool: m.tool, args, route: "tool", steer: { similarity: m.similarity, runnerUp: m.runnerUp }, via: "steer" });
       }
-      // boundary / low → not a tool → fall through to chat
+      // Didn't clear — record the near-miss so chat lines show what almost matched.
+      steerNear = { tool: m.tool, similarity: m.similarity, side: g.side };
     }
   } else if (rq && rq.tool && rq.tool !== "converse") {
     return decide({ canonical: KEY(raw), tags: [rq.tool], rating: 2, tool: rq.tool, args: rq.args || {}, route: "tool", via: "regex-cold" });
@@ -169,12 +171,12 @@ export async function classify(input, opts = {}) {
       const th = await embed.topicHue(domainProbe);
       const swatch = composeSwatch(th, read, escalation);
 
-      return decide({ canonical: p.canonical || KEY(raw), tags, rating, tool: null, args: {}, route, spectral: swatch, risk: { estimate: riskEst, hex: riskRead.hex, escalated }, via: "0.5b" });
+      return decide({ canonical: p.canonical || KEY(raw), tags, rating, tool: null, args: {}, route, spectral: swatch, risk: { estimate: riskEst, hex: riskRead.hex, escalated }, steerNear, via: "0.5b" });
     }
   }
 
   // No model / triage failed → treat as a simple chat turn.
-  return decide({ canonical: KEY(raw), tags: autoTags(raw), rating: 2, tool: null, args: {}, route: "fast", via: "fallback" });
+  return decide({ canonical: KEY(raw), tags: autoTags(raw), rating: 2, tool: null, args: {}, route: "fast", steerNear, via: "fallback" });
 }
 
 async function triage(raw) {
@@ -234,7 +236,8 @@ function decide(d) {
   d.canonical = stem(d.canonical);
   const sp = d.spectral ? " · " + d.spectral.hex + "[" + (d.spectral.domain ? d.spectral.domain + " b" + (d.spectral.belonging || 0).toFixed(2) + " " : "") + d.spectral.side + " e" + d.spectral.estimate.toFixed(2) + " esc" + (d.spectral.escalation != null ? d.spectral.escalation.toFixed(2) : "?") + "]" : "";
   const rk = d.risk && d.risk.escalated ? " · ⚠risk " + d.risk.estimate.toFixed(2) + "→1.5B" : "";
-  log.beat("classify \"" + String(d.canonical).slice(0, 24) + "\" → " + d.route + (d.tool ? "/" + d.tool : "") + " · r" + d.rating + " · #" + (d.tags || []).join(" #") + sp + rk + " (" + d.via + ")");
+  const nr = d.steerNear ? " · ~" + d.steerNear.tool + "(" + d.steerNear.similarity.toFixed(2) + " " + d.steerNear.side + ")" : "";
+  log.beat("classify \"" + String(d.canonical).slice(0, 24) + "\" → " + d.route + (d.tool ? "/" + d.tool : "") + " · r" + d.rating + " · #" + (d.tags || []).join(" #") + sp + rk + nr + " (" + d.via + ")");
   return d;
 }
 

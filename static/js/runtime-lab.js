@@ -12,6 +12,11 @@
 import { make as makeLog } from "./log.js";
 const log = makeLog("infer-panel");
 
+// Panel build stamp — separate window from the chat, so it needs its OWN
+// reload. If the header doesn't show THIS string, the panel is stale.
+const PANEL_BUILD = "panel-2 · steer-nearmiss";
+console.log("%c runtime-lab " + PANEL_BUILD + " ", "background:#7d2fb4;color:#fff;font-weight:700;padding:3px 8px;border-radius:4px");
+
 const $ = (id) => document.getElementById(id);
 
 let liveMode = false;
@@ -120,6 +125,7 @@ function onServed(msg) {
         + "·" + sp.side + "(e" + sp.estimate.toFixed(2) + (sp.escalation != null ? " esc" + sp.escalation.toFixed(2) : "") + ")"
     : "";
   const rk = msg.risk && msg.risk.escalated ? " ⚠risk" + msg.risk.estimate.toFixed(2) + "→1.5B" : "";
+  const nr = msg.steerNear ? " ~" + msg.steerNear.tool + "(" + msg.steerNear.similarity.toFixed(2) + ")" : "";
   const line = document.createElement("div");
   line.className = "lab-log__line";
   if (sp && sp.hex) {
@@ -127,7 +133,7 @@ function onServed(msg) {
     sw.style.cssText = "display:inline-block;width:0.7em;height:0.7em;border-radius:2px;margin-right:0.35em;vertical-align:middle;background:" + sp.hex;
     line.appendChild(sw);
   }
-  line.appendChild(document.createTextNode("[" + tag + (msg.hit ? "·cache" : "") + "]" + spText + rk + " \"" + String(msg.canonical || "").slice(0, 28) + "\" r" + (msg.rating != null ? msg.rating : "?") + tags + why));
+  line.appendChild(document.createTextNode("[" + tag + (msg.hit ? "·cache" : "") + "]" + spText + rk + nr + " \"" + String(msg.canonical || "").slice(0, 28) + "\" r" + (msg.rating != null ? msg.rating : "?") + tags + why));
   const pane = $("lab-log");
   if (pane) { pane.insertBefore(line, pane.firstChild); while (pane.childElementCount > 80) pane.removeChild(pane.lastChild); }
 }
@@ -157,6 +163,8 @@ function setupBus() {
       enterLive(msg.engine);
       paintMetrics(msg.metrics);
       paintDB(msg.db);
+      if (msg.embed) setStatus("large-status", "embed " + msg.embed + (msg.steer ? " · steer ✓" : " · steer —"),
+        (msg.embed === "ready" && msg.steer) ? "text-success" : msg.embed === "unavailable" ? "text-error" : "text-warning");
     } else if (msg.kind === "served") {
       enterLive(true);
       onServed(msg);
@@ -170,8 +178,11 @@ function setupBus() {
 }
 
 function wire() {
+  // Stamp the build into the visible header so panel staleness is obvious.
+  const h = document.querySelector(".lab__hed h1");
+  if (h) h.appendChild(document.createTextNode(" · " + PANEL_BUILD));
   setupBus();
-  log.boot("inference panel · observing maestro-inference (new pipeline)");
+  log.boot("inference panel · observing maestro-inference (new pipeline) · " + PANEL_BUILD);
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);

@@ -55,7 +55,7 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.3 · infer-23 · spectral-tools";
+const BUILD = "v0.6.3 · infer-25 · steer-nearmiss";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
@@ -75,7 +75,7 @@ const panelMetrics = { queries: 0, db: 0, fresh: 0, tool: 0 };
 function panelEmit(msg) { if (panelBus) { try { panelBus.postMessage(msg); } catch (e) { /* closed */ } } }
 
 function panelSnapshot() {
-  panelEmit({ kind: "snapshot", db: inferDB.snapshot(), metrics: Object.assign({}, panelMetrics), engine: inferEngine.isReady() });
+  panelEmit({ kind: "snapshot", db: inferDB.snapshot(), metrics: Object.assign({}, panelMetrics), engine: inferEngine.isReady(), embed: inferEmbed.status(), steer: inferEmbed.steerReady() });
 }
 
 // Record one reply's outcome + push it to the panel.
@@ -89,7 +89,7 @@ function panelServed(res) {
     kind: "served",
     source: res.source, hit: !!res.hit,
     canonical: d.canonical || "", route: d.route || "", rating: d.rating, tags: d.tags || [],
-    via: d.via || "", steer: d.steer || null,
+    via: d.via || "", steer: d.steer || null, steerNear: d.steerNear || null,
     spectral: d.spectral || null,
     risk: d.risk || null,
     hits: (res.hits || []).map((h) => ({ canonical: h.record.canonical, why: h.why, score: h.score })),

@@ -37,11 +37,14 @@ const ANCHORS = [
 
 let extractor = null;
 let ready = false;
+let failed = false;
 let loading = null;
 let anchorVecs = null;
 const cache = new Map(); // text -> vector (topics repeat; embed once)
 
 export function isReady() { return ready; }
+export function steerReady() { return !!toolVecs; }
+export function status() { return ready ? "ready" : (failed ? "unavailable" : (loading ? "loading" : "idle")); }
 export function anchors() { return ANCHORS.slice(); }
 
 // Load MiniLM + embed the anchors once. Non-blocking, idempotent, never throws.
@@ -51,12 +54,12 @@ export async function load(onProgress) {
   loading = (async () => {
     let tf;
     try { tf = await import(ESM); }
-    catch (e) { log.error("transformers.js import failed — embeddings unavailable", e); return false; }
+    catch (e) { log.error("transformers.js import failed — embeddings unavailable", e); failed = true; return false; }
     try {
       extractor = await tf.pipeline("feature-extraction", MODEL, { progress_callback: onProgress });
-    } catch (e) { log.error("MiniLM load failed", e); return false; }
+    } catch (e) { log.error("MiniLM load failed", e); failed = true; return false; }
     try { anchorVecs = await rawEmbed(ANCHORS.map((a) => a.terms)); }
-    catch (e) { log.error("anchor embed failed", e); return false; }
+    catch (e) { log.error("anchor embed failed", e); failed = true; return false; }
     ready = true;
     log.beat("embed ready · MiniLM · " + ANCHORS.length + " anchors · dim " + (anchorVecs[0] ? anchorVecs[0].length : "?"));
     return true;
@@ -130,4 +133,4 @@ export async function matchTool(text) {
   return { tool: top.name, similarity: top.sim, runnerUp: runner.name, margin: top.sim - runner.sim };
 }
 
-if (typeof window !== "undefined") window.InferEmbed = { load, embed, topicHue, matchTool, registerSteers, isReady, anchors };
+if (typeof window !== "undefined") window.InferEmbed = { load, embed, topicHue, matchTool, registerSteers, isReady, steerReady, status, anchors };
