@@ -37,6 +37,9 @@ import * as pipeline from "./infer/pipeline.js";
 import * as inferDB from "./infer/db.js";
 import * as inferEmbed from "./infer/embed.js";
 import * as inferResolve from "./infer/resolve.js";
+import * as inferFlux from "./infer/flux.js";
+import * as inferCodec from "./infer/codec.js";
+import * as inferPolicies from "./infer/policies.js";
 
 // Continuity: the subject of the last self-contained chat turn. Follow-ups with
 // a pronoun resolve against it ("is it reversible?" + "entropy"). Stays stable
@@ -61,7 +64,7 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.3 · infer-26 · continuity";
+const BUILD = "v0.6.3 · infer-29 · generic-mock-data";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
@@ -1359,6 +1362,78 @@ async function summarizeNotes(project, notes) {
   }
 }
 
+// A SKILL bundles the three parts of a tool: SKILL (run) + VOCAB (steer
+// descriptor that summons it) + DATA (what it reads; mock for now). Defining one
+// wires both the callable tool and its steer vector from a single object —
+// tool = skill + vocab + data.
+const SKILLS = []; // [{ name, steer }] — merged into the steer registry
+function defineSkill(s) {
+  defineTool(s.name, {
+    description: s.vocab,
+    inputSchema: NO_ARGS,
+    handler: (args, ctx) => s.run(args || {}, ctx || {}, s.data),
+  });
+  SKILLS.push({ name: s.name, steer: s.vocab });
+}
+
+function registerSkills() {
+  // recall — DATA is the live crystallized cache (memory, not mock substrate).
+  // Retrieves past entries semantically related to the ask, via flux over the
+  // whole cache. The one skill only this architecture can do.
+  defineSkill({
+    name: "recall",
+    vocab: "what have I asked about, what do you remember, recall, jog my memory, what did we discuss earlier, what have I explored, bring up what I said about, my history",
+    data: null,
+    run: (args, ctx) => {
+      const q = (ctx && ctx.userText) || "";
+      let recs = inferFlux.searchAll(q, [], 5).map((h) => h.record);
+      // Bare recall ("jog my memory", no topic word) → fall back to most recent.
+      if (!recs.length) recs = inferDB.all().filter((r) => !r.volatile).slice(-5).reverse();
+      if (!recs.length) return { text: "Nothing cached yet — ask me a few things first.", data: { recalled: 0 } };
+      const lines = recs.map((r) => {
+        const dec = inferCodec.decode(r.content || "");
+        return "• " + r.canonical + (dec.answer ? " — " + dec.answer.slice(0, 90) : "");
+      });
+      return { text: "Here's what you've explored:\n" + lines.join("\n"), data: { recalled: recs.length } };
+    },
+  });
+
+  // policy — DATA is the governance registry. Lets the system explain how it
+  // decides (citable governance, mirroring maestro's layers).
+  defineSkill({
+    name: "policy",
+    vocab: "what are your policies, your rules, how do you decide, what governs you, why did you do that, your governance, what principles do you follow",
+    data: inferPolicies.list(),
+    run: (args, ctx, data) => {
+      const lines = data.map((p) => "• " + p.name + " (" + p.layer + ") — " + p.rule);
+      return { text: "Governing policies:\n" + lines.join("\n"), data: { count: data.length } };
+    },
+  });
+
+  // --- mock-data skills: skill + vocab + DATA (mock for now) ---
+  defineSkill({
+    name: "weather",
+    vocab: "weather, forecast, temperature, is it raining, conditions outside, how's it looking out",
+    data: { today: "clear, 72°", tomorrow: "rain likely, 61°", weekend: "sunny, mid-70s" },
+    run: (args, ctx, d) => ({ text: "Today: " + d.today + ". Tomorrow: " + d.tomorrow + ". Weekend: " + d.weekend + ".", data: d }),
+  });
+
+  defineSkill({
+    name: "tasks",
+    vocab: "my tasks, todos, to-do list, what's on my plate, what do I need to do, action items",
+    data: [
+      { task: "draft the weekly report", done: false },
+      { task: "reply to the open email", done: false },
+      { task: "review the slides", done: true },
+    ],
+    run: (args, ctx, d) => {
+      const open = d.filter((t) => !t.done).map((t) => "☐ " + t.task);
+      const done = d.filter((t) => t.done).map((t) => "☑ " + t.task);
+      return { text: "Open:\n" + (open.join("\n") || "— nothing open") + (done.length ? "\nDone:\n" + done.join("\n") : ""), data: { open: open.length } };
+    },
+  });
+}
+
 function registerTools() {
   for (const name in SIMPLE_TOOLS) {
     defineTool(name, {
@@ -1466,6 +1541,7 @@ function registerTools() {
     handler: (args) => modelConverse(args.text || ""),
   });
 
+  registerSkills(); // skill = vocab + data bundles, defined alongside the tools
   log.boot("tools registered · " + listTools().map((t) => t.name).join(", "));
 }
 
@@ -2159,7 +2235,7 @@ async function main() {
       inferEmbed.load().then((ok) => {
         console.log("%c[embed] " + (ok ? "MiniLM ready — semantic hue live" : "unavailable — complexity-hue fallback") + " %c",
           "background:" + (ok ? "#2f9e5f" : "#8a6d00") + ";color:#fff;font-weight:700;padding:2px 6px;border-radius:4px", "");
-        if (ok) inferEmbed.registerSteers(TOOL_STEERS).then((r) =>
+        if (ok) inferEmbed.registerSteers(TOOL_STEERS.concat(SKILLS)).then((r) =>
           console.log("%c[steer] " + (r ? TOOL_STEERS.length + " tool steer vectors ready — spectral tool-matching live" : "steer register failed") + " %c",
             "background:" + (r ? "#2f9e5f" : "#b4452f") + ";color:#fff;font-weight:700;padding:2px 6px;border-radius:4px", ""));
       });

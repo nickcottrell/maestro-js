@@ -43,21 +43,14 @@ function tokenize(s) {
 }
 function uniq(arr) { return [...new Set(arr)]; }
 
-// retrieve(query, tags) → ranked relevant recent entries, each with a `why`.
-//   query: the (canonical) text being answered
-//   tags:  the ingress tags for this turn (the primary index)
-// Returns [{ record, score, why: { tags:[], keywords:[] } }], best first.
-export function retrieve(query, tags = []) {
+// Shared scorer: tag overlap + canonical (topic) match + content match + recency.
+function scoreOver(candidates, query, tags, max) {
   const qTokens = uniq(tokenize(query));
   const tagSet = new Set((tags || []).map((t) => String(t).toLowerCase()));
-  const candidates = db.recent(CFG.WINDOW_MS);
   const newest = candidates.reduce((m, r) => Math.max(m, r.ts), 0) || 1;
-
-  const scored = candidates
+  return candidates
     .map((r) => {
       const tagHits = (r.tags || []).filter((t) => tagSet.has(String(t).toLowerCase()));
-      // Split keyword hits: topic-identity (matches the entry's canonical) vs
-      // incidental (only in buried content). Topic matches weigh like a tag.
       const canonTokens = uniq(tokenize(r.canonical || ""));
       const contentTokens = uniq(tokenize(r.content || ""));
       const canonHits = qTokens.filter((t) => canonTokens.includes(t));
@@ -68,10 +61,21 @@ export function retrieve(query, tags = []) {
     })
     .filter((s) => s.score >= CFG.MIN_SCORE)
     .sort((a, b) => b.score - a.score || b.record.ts - a.record.ts)
-    .slice(0, CFG.MAX_CONTEXT);
+    .slice(0, max);
+}
 
-  log.info("retrieve \"" + String(query).slice(0, 30) + "\" · tags[" + [...tagSet].join(",") + "] → " + scored.length + "/" + candidates.length + " relevant");
+// retrieve(query, tags) → relevant entries in the RECENT window, for feeding the
+// realtime model context. [{ record, score, why }], best first.
+export function retrieve(query, tags = []) {
+  const scored = scoreOver(db.recent(CFG.WINDOW_MS), query, tags, CFG.MAX_CONTEXT);
+  log.info("retrieve \"" + String(query).slice(0, 30) + "\" → " + scored.length + " relevant");
   return scored;
+}
+
+// searchAll(query, tags, max) → relevant entries across the WHOLE cache, for the
+// user-facing recall skill (memory, not just the realtime window).
+export function searchAll(query, tags = [], max = 5) {
+  return scoreOver(db.all(), query, tags, max);
 }
 
 // Render retrieved entries as a compact context block for the model prompt.
@@ -84,5 +88,5 @@ export function asContext(hits) {
 }
 
 if (typeof window !== "undefined") {
-  window.InferFlux = { retrieve, asContext, configure, config };
+  window.InferFlux = { retrieve, searchAll, asContext, configure, config };
 }
