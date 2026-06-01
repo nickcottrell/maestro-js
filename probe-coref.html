@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Probe · 0.5B coref-rewrite (continuity)</title>
+
+    <!-- Step-zero for the continuity/resolve stage: can the 0.5B rewrite a
+         follow-up into a standalone query given the recent topic — AND leave
+         self-contained queries unchanged (the don't-over-resolve guard)?
+         Self-contained, loads only the 0.5B. BUILD: probe-coref-1 -->
+    <link rel="stylesheet" href="https://nickcottrell.github.io/haberdash/haberdash.css">
+    <style>
+      .probe { max-width: 56rem; margin: 0 auto; padding: var(--space-lg); }
+      .probe h1 { font-size: var(--font-size-xl); }
+      .probe section { margin-bottom: var(--space-md); }
+      .pb { padding: var(--space-md); }
+      .row { display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }
+      table { border-collapse: collapse; width: 100%; font-size: var(--font-size-sm); }
+      th, td { padding: 0.4em 0.6em; text-align: left; border-bottom: var(--border-width-sm) solid var(--border-light); vertical-align: top; }
+      .topic { color: var(--text-secondary); }
+      .got { font-weight: var(--font-weight-medium); }
+      .want { color: var(--text-secondary); font-style: italic; }
+      .ok { color: #2f9e5f; } .bad { color: #b4452f; }
+      .log { max-height: 9rem; overflow-y: auto; background: var(--surface-light); border-radius: var(--radius-sm); padding: var(--space-sm); font-family: ui-monospace, monospace; font-size: var(--font-size-sm); }
+      .log__line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    </style>
+</head>
+<body>
+    <main class="probe">
+        <h1>0.5B coref-rewrite probe</h1>
+        <p class="text-secondary">Given a recent topic, rewrite a follow-up into a standalone query — and leave self-contained queries unchanged. Read the "got" column: do follow-ups resolve, and do the self-contained ones pass through?</p>
+
+        <section class="card"><div class="pb row">
+            <button id="run" class="btn btn--primary">Load 0.5B + run</button>
+            <span id="status" class="text-secondary">idle</span>
+        </div></section>
+
+        <section class="card"><div class="pb">
+            <table id="tbl">
+              <tr><th>recent topic</th><th>follow-up</th><th>got (0.5B)</th><th>want</th></tr>
+            </table>
+        </div></section>
+
+        <section class="card"><div class="pb"><div id="log" class="log"></div></div></section>
+    </main>
+
+    <script type="module">
+      const BUILD = "probe-coref-1";
+      console.log("%c probe-coref " + BUILD + " ", "background:#7d2fb4;color:#fff;font-weight:700;padding:3px 8px;border-radius:4px");
+      const ESM = "https://esm.run/@mlc-ai/web-llm";
+      const MODEL = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
+      const $ = (id) => document.getElementById(id);
+
+      // (topic, follow-up, want). The last two are NEGATIVES — self-contained,
+      // must pass through unchanged (don't-over-resolve).
+      const CASES = [
+        { topic: "entropy", q: "is it reversible?", want: "is entropy reversible" },
+        { topic: "entropy", q: "why does it increase?", want: "why does entropy increase" },
+        { topic: "photosynthesis", q: "how does it work?", want: "how does photosynthesis work" },
+        { topic: "the vault migration", q: "what are the risks?", want: "what are the risks of the vault migration" },
+        { topic: "Deep Work", q: "what's its status?", want: "what is the status of Deep Work" },
+        { topic: "Paris", q: "how big is it?", want: "how big is Paris" },
+        { topic: "the markets", q: "and the downside?", want: "what is the downside of the markets" },
+        { topic: "entropy", q: "what is photosynthesis?", want: "UNCHANGED — self-contained" },
+        { topic: "entropy", q: "tell me a joke", want: "UNCHANGED — self-contained" },
+      ];
+
+      function logline(m){ console.log("[probe] "+m); const p=$("log"); const d=document.createElement("div"); d.className="log__line"; d.textContent=m; p.insertBefore(d,p.firstChild); }
+
+      async function run(){
+        $("run").disabled = true;
+        logline("importing WebLLM…");
+        let webllm;
+        try { webllm = await import(ESM); } catch(e){ $("status").textContent="ESM import failed: "+e.message; return; }
+        $("status").textContent = "loading " + MODEL + "…";
+        let engine;
+        try { engine = await webllm.CreateMLCEngine(MODEL, { initProgressCallback: (r)=>{ if(r&&typeof r.progress==="number") $("status").textContent="loading… "+Math.round(r.progress*100)+"%"; } }); }
+        catch(e){ $("status").textContent="load failed: "+e.message; logline("load: "+e.message); return; }
+        $("status").textContent = "rewriting " + CASES.length + " cases…";
+
+        async function resolve(topic, q){
+          const messages = [
+            { role: "system", content:
+              "The current topic of conversation is: \"" + topic + "\".\n" +
+              "The user sends a follow-up. If it refers to the topic (via 'it', 'that', 'its', or by leaving its subject implicit), rewrite it as a STANDALONE question that names the topic. " +
+              "If it already introduces its own subject, return it UNCHANGED.\n" +
+              "Reply with ONLY the resulting question — no preamble, no quotes." },
+            { role: "user", content: q },
+          ];
+          const r = await engine.chat.completions.create({ model: MODEL, messages, temperature: 0.0, max_tokens: 32, stream: false });
+          return (r.choices?.[0]?.message?.content || "").trim().replace(/^["']|["']$/g, "");
+        }
+
+        const tbl = $("tbl");
+        for (const c of CASES){
+          let got;
+          try { got = await resolve(c.topic, c.q); } catch(e){ got = "(error: " + e.message + ")"; }
+          const tr = document.createElement("tr");
+          const td = (cls, txt) => { const x=document.createElement("td"); x.className=cls; x.textContent=txt; return x; };
+          tr.appendChild(td("topic", c.topic));
+          tr.appendChild(td("", c.q));
+          tr.appendChild(td("got", got));
+          tr.appendChild(td("want", c.want));
+          tbl.appendChild(tr);
+          logline(c.q + " → " + got);
+        }
+        $("status").textContent = "done — read the 'got' column";
+      }
+
+      $("run").addEventListener("click", ()=> run().catch(e=>{ $("status").textContent="threw: "+e.message; logline("threw: "+e.message); }));
+      logline("ready · click to load + run");
+    </script>
+</body>
+</html>

@@ -14,7 +14,7 @@ const log = makeLog("infer-panel");
 
 // Panel build stamp — separate window from the chat, so it needs its OWN
 // reload. If the header doesn't show THIS string, the panel is stale.
-const PANEL_BUILD = "panel-2 · steer-nearmiss";
+const PANEL_BUILD = "panel-3 · continuity";
 console.log("%c runtime-lab " + PANEL_BUILD + " ", "background:#7d2fb4;color:#fff;font-weight:700;padding:3px 8px;border-radius:4px");
 
 const $ = (id) => document.getElementById(id);
@@ -126,6 +126,7 @@ function onServed(msg) {
     : "";
   const rk = msg.risk && msg.risk.escalated ? " ⚠risk" + msg.risk.estimate.toFixed(2) + "→1.5B" : "";
   const nr = msg.steerNear ? " ~" + msg.steerNear.tool + "(" + msg.steerNear.similarity.toFixed(2) + ")" : "";
+  const rs = msg.resolved ? " ↪from:\"" + String(msg.resolved.from).slice(0, 20) + "\"" : "";
   const line = document.createElement("div");
   line.className = "lab-log__line";
   if (sp && sp.hex) {
@@ -133,7 +134,7 @@ function onServed(msg) {
     sw.style.cssText = "display:inline-block;width:0.7em;height:0.7em;border-radius:2px;margin-right:0.35em;vertical-align:middle;background:" + sp.hex;
     line.appendChild(sw);
   }
-  line.appendChild(document.createTextNode("[" + tag + (msg.hit ? "·cache" : "") + "]" + spText + rk + nr + " \"" + String(msg.canonical || "").slice(0, 28) + "\" r" + (msg.rating != null ? msg.rating : "?") + tags + why));
+  line.appendChild(document.createTextNode("[" + tag + (msg.hit ? "·cache" : "") + "]" + spText + rk + nr + rs + " \"" + String(msg.canonical || "").slice(0, 28) + "\" r" + (msg.rating != null ? msg.rating : "?") + tags + why));
   const pane = $("lab-log");
   if (pane) { pane.insertBefore(line, pane.firstChild); while (pane.childElementCount > 80) pane.removeChild(pane.lastChild); }
 }

@@ -36,6 +36,12 @@ import * as inferEngine from "./infer/engine.js";
 import * as pipeline from "./infer/pipeline.js";
 import * as inferDB from "./infer/db.js";
 import * as inferEmbed from "./infer/embed.js";
+import * as inferResolve from "./infer/resolve.js";
+
+// Continuity: the subject of the last self-contained chat turn. Follow-ups with
+// a pronoun resolve against it ("is it reversible?" + "entropy"). Stays stable
+// across a thread of follow-ups; resets when a new self-contained turn arrives.
+let lastTopic = null;
 
 import {
   initTTS,
@@ -55,7 +61,7 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.3 · infer-25 · steer-nearmiss";
+const BUILD = "v0.6.3 · infer-26 · continuity";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
@@ -90,6 +96,7 @@ function panelServed(res) {
     source: res.source, hit: !!res.hit,
     canonical: d.canonical || "", route: d.route || "", rating: d.rating, tags: d.tags || [],
     via: d.via || "", steer: d.steer || null, steerNear: d.steerNear || null,
+    resolved: res.resolved || null,
     spectral: d.spectral || null,
     risk: d.risk || null,
     hits: (res.hits || []).map((h) => ({ canonical: h.record.canonical, why: h.why, score: h.score })),
@@ -1604,11 +1611,22 @@ async function generateReply(userText) {
   // tag) → flux retrieve → realtime (1.5B) or tool → egress → crystallize.
   // Wrapped so the pipeline can NEVER break the chat — any throw or empty
   // answer degrades to a scripted reply and the chat keeps running.
+  // CONTINUITY — resolve a pronoun follow-up against the recent topic before
+  // the pipeline runs. Gated on a pronoun, so self-contained queries are never
+  // touched. The resolved query then routes/caches normally.
+  const r0 = inferResolve.resolve(userText, lastTopic);
+  const queryText = r0.text;
+  if (r0.followup) console.log("[resolve] \"" + userText + "\" → \"" + queryText + "\" (topic: " + lastTopic + ")");
+
   try {
-    const res = await pipeline.run(userText, { tools: pipelineTools(userText), regexRoute: routeToTool });
+    const res = await pipeline.run(queryText, { tools: pipelineTools(queryText), regexRoute: routeToTool });
+    res.resolved = r0.followup ? { from: userText, to: queryText } : null;
     const d = res.decision || {};
     console.log("[reply] " + res.source + (res.hit ? "·cache" : "") + " · route=" + d.route + " r" + d.rating + " #" + (d.tags || []).join(",") + " · " + (res.reply || "").length + " chars");
     panelServed(res); // push to the Inference panel
+    // Update the topic ONLY on a self-contained chat turn (not a follow-up, not
+    // a tool, not smalltalk) — keeps the subject stable across a follow-up thread.
+    if (!r0.followup && (d.via === "0.5b" || d.via === "fallback") && d.canonical) lastTopic = d.canonical;
     if (res.reply && res.reply.trim()) return res.reply;
     log.warn("pipeline returned empty — scripted fallback");
   } catch (e) {
