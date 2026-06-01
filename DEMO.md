@@ -5,6 +5,14 @@ each question into the chat in order and narrate the benefit. Everything here
 maps to real tools, skills, the actual substrate (projects like **Deep Work**
 and **Garden Rebuild**), and the three pinned modifiers — nothing is invented.
 
+**Quick start:** type **demo** in the chat and it prints these questions (from
+`data/demo.json`) so you can paste them one at a time. No narration, just the
+deck.
+
+**Fresh-page defaults** (assume this is the starting point): custom instructions
+**blank**, pirate **off**, Concise Replies **on**. So every answer in steps 1–7
+is already terse — that *is* the Concise pin working, which we reveal in step 9.
+
 **Setup:** open the **Monitor** panel (📊 in the Do menu) and keep it beside the
 chat. It shows the route, the source (tool / model / DB-cache), and the
 crystallization happening live as you paste. That panel *is* the "show the
@@ -57,9 +65,10 @@ The pinned slider modulates every reply live. Same question as #1, now in pirate
 voice — and the higher the slider, the stronger. The pin is persistent context,
 weighted by heat.
 
-**9. Pin "be concise," then paste: "What should I focus on next?"**
-The brevity pin reshapes output — a tight, terse answer (what_should_i_push_on)
-instead of a paragraph.
+**9. Toggle Concise Replies OFF, then paste: "What should I focus on next?"**
+It's on by default, so every answer so far has been tight — turn it off and the
+same kind of question opens up. The pin controls verbosity; the audience has
+been feeling it work the whole time without knowing.
 
 **10. Pin a custom instruction (e.g. "end every answer with a one-line
 takeaway"), then paste: "How's Deep Work doing?"**

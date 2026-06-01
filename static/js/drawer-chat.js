@@ -69,6 +69,7 @@ const BUILD = "v0.6.4 · infer-37 · mobile-resilient-load";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
+const DEMO_PATH = "./data/demo.json?v=v0.6.4";
 
 console.log("%c drawer-chat " + BUILD + " ", "background:#7d2fb4;color:#fff;font-weight:700;padding:3px 8px;border-radius:4px");
 log.boot("module loaded · BUILD " + BUILD);
@@ -183,6 +184,7 @@ const ONBOARDING_DELAY_MS = 350;
 
 let fallback = null;       // parsed scripted-fallback.json
 let substrate = null;      // parsed substrate.json (read-only)
+let demoDeck = null;       // parsed demo.json — the canonical walkthrough questions
 let modelHandle = null;    // active WebLLM handle (or scripted-only sentinel)
 let onboardingPhase = "idle"; // idle | greeted | awaiting_project_name | done
 
@@ -2047,6 +2049,26 @@ function buildMessages(userText) {
   ];
 }
 
+// "demo" (or "/demo") is a deterministic command, not a model turn: it prints
+// the canonical walkthrough questions from data/demo.json so they can be pasted
+// one at a time. Pure text, no model call, no modifiers applied — the questions
+// must survive verbatim (pirate/concise/directive would mangle them).
+function isDemoCommand(text) {
+  return /^\/?demo$/i.test((text || "").trim());
+}
+
+function renderDemoDeck() {
+  if (!demoDeck || !Array.isArray(demoDeck.questions)) {
+    return "Demo deck unavailable — data/demo.json didn't load.";
+  }
+  const lines = demoDeck.questions.map((item) => {
+    const tag = item.setup ? " [" + item.setup + "]" : "";
+    return item.n + "." + tag + " " + item.q;
+  });
+  const intro = demoDeck.intro ? demoDeck.intro + "\n\n" : "";
+  return intro + lines.join("\n");
+}
+
 async function sendText(text) {
   if (!text || !text.trim()) return;
   text = text.trim();
@@ -2057,6 +2079,19 @@ async function sendText(text) {
 
   appendCard("user", text);
   chime("affirmative");
+
+  // Deterministic command: print the walkthrough questions and stop. Never
+  // touches the model, never runs applyDirective/pirate (which would rewrite
+  // the questions). The deck is the artifact; the operator pastes from it.
+  if (isDemoCommand(text)) {
+    appendCard("assistant", renderDemoDeck());
+    silenceLoops();
+    setState("ready");
+    chime("ping");
+    log.info("demo deck rendered · deterministic command (no model call)");
+    log.groupEnd();
+    return;
+  }
 
   // Active use keeps the pinned settings warm in the heat index, so they hold
   // their influence while the visitor is engaged and cool once they walk away.
@@ -2271,6 +2306,7 @@ async function main() {
   log.boot("main() starting");
   fallback = await loadJSON(FALLBACK_PATH);
   substrate = await loadJSON(SUBSTRATE_PATH);
+  demoDeck = await loadJSON(DEMO_PATH);
   // Re-anchor the synthetic week to today so dates never read stale.
   if (substrate && window.reanchorSubstrate) substrate = window.reanchorSubstrate(substrate);
   // If the user pushed a take (today), work from that surface snapshot instead.
