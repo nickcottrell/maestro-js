@@ -9,14 +9,13 @@
 // model entirely.
 
 import * as engine from "./engine.js";
+import * as spectral from "./spectral.js";
 import { make as makeLog } from "../log.js";
 const log = makeLog("ingress");
 
 const CFG = {
-  FAST_MAX_RATING: 3, // rating <= this → fast path (0.5B); >=4 → realtime (1.5B).
-                      // Boundary sits at "single-answer question vs multi-step
-                      // task" — where the 0.5B's rating IS reliable. r2-vs-r3
-                      // noise no longer matters since both route fast.
+  FAST_MAX_RATING: 3, // SUPERSEDED for the model path by the spectral gate
+                      // (spectral.js THRESHOLD/MARGIN). Kept for reference.
   TOOL_MAX_RATING: 3, // a model-suggested tool only wins at/below this rating —
                       // grounded tools are simple lookups; complex turns go realtime
 };
@@ -45,6 +44,24 @@ function autoTags(raw) {
   return [...new Set(String(raw).toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 4 && !STOP.has(t)))].slice(0, 2);
 }
 
+const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+
+// featureComplexity(raw) → 0..1, FREE (no model). A cheap second opinion on how
+// multi-step the request is, used to (a) blend with the model's rating for the
+// spectral estimate and (b) gauge confidence by agreement with the model.
+const PLAN_VERBS = /\b(plan|draft|outline|steps?|step-by-step|compare|analy[sz]e|assess|design|implement|migrate|strategy|list|break down|walk me through|evaluate|summari[sz]e|write)\b/g;
+const SIMPLE_LEAD = /^(?:what is|what's|whats|define|who is|who's|when|where|which|is|are|does|do|can)\b/;
+function featureComplexity(raw) {
+  const t = KEY(raw);
+  let c = 0;
+  c += Math.min((t.match(PLAN_VERBS) || []).length, 3) * 0.18;
+  const conj = (t.match(/\b(?:and|then|also|plus|after|before|while)\b/g) || []).length + (t.match(/,/g) || []).length;
+  c += Math.min(conj, 3) * 0.1;
+  if (t.length > 160) c += 0.2; else if (t.length > 80) c += 0.1;
+  if (SIMPLE_LEAD.test(t)) c -= 0.3;
+  return clamp01(c);
+}
+
 // classify(input, opts) → decision
 //   opts.toolNames: string[]  · opts.regexRoute: fn(raw) -> {tool, args}|null
 // decision = { canonical, tags[], rating, route:"fast"|"tool"|"realtime",
@@ -70,17 +87,25 @@ export async function classify(input, opts = {}) {
     if (p) {
       let tool = p.tool && toolNames.includes(p.tool) ? p.tool : null;
       const rating = clampRating(p.rating);
-      // Tool wins only on low-rating turns. A complex (r4-5) question goes
-      // realtime even if the 0.5B proposed a tool — drop the (usually loose) tool.
-      let route;
-      if (tool && rating <= CFG.TOOL_MAX_RATING) {
-        route = "tool";
-      } else {
-        tool = null;
-        route = rating <= CFG.FAST_MAX_RATING ? "fast" : "realtime";
-      }
       const tags = p.tags && p.tags.length ? p.tags : autoTags(raw);
-      return decide({ canonical: p.canonical || KEY(raw), tags, rating, tool, args: {}, route, via: "0.5b" });
+
+      // Tool wins only on low-rating turns (grounded tools are simple lookups).
+      if (tool && rating <= CFG.TOOL_MAX_RATING) {
+        return decide({ canonical: p.canonical || KEY(raw), tags, rating, tool, args: {}, route: "tool", via: "0.5b" });
+      }
+      tool = null;
+
+      // SPECTRAL route gate (soft-bool). Estimate = blend of the model rating
+      // and free feature-complexity; confidence = how much they AGREE. The band
+      // widens when they disagree, so boundary cases get a policy (escalate)
+      // instead of a coin flip on a noisy integer.
+      const modelC = (rating - 1) / 4;
+      const featC = featureComplexity(raw);
+      const estimate = 0.5 * modelC + 0.5 * featC;
+      const confidence = 1 - Math.abs(modelC - featC);
+      const read = spectral.gate(estimate, confidence);
+      const route = spectral.resolve(read) === "high" ? "realtime" : "fast";
+      return decide({ canonical: p.canonical || KEY(raw), tags, rating, tool, args: {}, route, spectral: read, via: "0.5b" });
     }
   }
 
@@ -129,7 +154,8 @@ function decide(d) {
   // Normalize the cache key last, so every path (model / regex / fallback)
   // benefits and variants collapse to one entry.
   d.canonical = stem(d.canonical);
-  log.beat("classify \"" + String(d.canonical).slice(0, 24) + "\" → " + d.route + (d.tool ? "/" + d.tool : "") + " · r" + d.rating + " · #" + (d.tags || []).join(" #") + " (" + d.via + ")");
+  const sp = d.spectral ? " · " + d.spectral.hex + "[" + d.spectral.side + " e" + d.spectral.estimate.toFixed(2) + " c" + d.spectral.confidence.toFixed(2) + "]" : "";
+  log.beat("classify \"" + String(d.canonical).slice(0, 24) + "\" → " + d.route + (d.tool ? "/" + d.tool : "") + " · r" + d.rating + " · #" + (d.tags || []).join(" #") + sp + " (" + d.via + ")");
   return d;
 }
 

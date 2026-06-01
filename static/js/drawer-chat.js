@@ -54,7 +54,7 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.3 · infer-14 · flux-canon-weight";
+const BUILD = "v0.6.3 · infer-15 · spectral-gate";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
@@ -88,6 +88,7 @@ function panelServed(res) {
     kind: "served",
     source: res.source, hit: !!res.hit,
     canonical: d.canonical || "", route: d.route || "", rating: d.rating, tags: d.tags || [],
+    spectral: d.spectral || null,
     hits: (res.hits || []).map((h) => ({ canonical: h.record.canonical, why: h.why, score: h.score })),
   });
   panelSnapshot();

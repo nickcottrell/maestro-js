@@ -112,7 +112,20 @@ function onServed(msg) {
     : "model·" + (msg.source || "fresh");
   const why = (msg.hits || []).length ? " ⟵ " + msg.hits.map((h) => h.canonical + (h.score != null ? "(" + h.score.toFixed(1) + ")" : "")).join(", ") : "";
   const tags = (msg.tags || []).length ? " #" + msg.tags.join(" #") : "";
-  logline("[" + tag + (msg.hit ? "·cache" : "") + "] \"" + String(msg.canonical || "").slice(0, 32) + "\" r" + (msg.rating != null ? msg.rating : "?") + tags + why);
+  const sp = msg.spectral || null;
+  // Render a tiny color swatch for the spectral read, so the colorspace
+  // position of each turn is visible (hue=complexity, saturation=confidence).
+  const line = document.createElement("div");
+  line.className = "lab-log__line";
+  if (sp && sp.hex) {
+    const sw = document.createElement("span");
+    sw.style.cssText = "display:inline-block;width:0.7em;height:0.7em;border-radius:2px;margin-right:0.35em;vertical-align:middle;background:" + sp.hex;
+    sw.title = sp.side + " · e" + sp.estimate.toFixed(2) + " · c" + sp.confidence.toFixed(2);
+    line.appendChild(sw);
+  }
+  line.appendChild(document.createTextNode("[" + tag + (msg.hit ? "·cache" : "") + "] \"" + String(msg.canonical || "").slice(0, 30) + "\" r" + (msg.rating != null ? msg.rating : "?") + tags + why));
+  const pane = $("lab-log");
+  if (pane) { pane.insertBefore(line, pane.firstChild); while (pane.childElementCount > 80) pane.removeChild(pane.lastChild); }
 }
 
 // ---------- live wiring ----------
