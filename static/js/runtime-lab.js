@@ -108,7 +108,7 @@ function paintServices(records) {
 
 function onServed(msg) {
   const tag = msg.source === "db" ? "DB·realtime"
-    : msg.source === "tool" ? "tool"
+    : msg.source === "tool" ? ("tool" + (msg.steer ? "·steer" + msg.steer.similarity.toFixed(2) : msg.via === "regex-cmd" ? "·cmd" : ""))
     : "model·" + (msg.source || "fresh");
   const why = (msg.hits || []).length ? " ⟵ " + msg.hits.map((h) => h.canonical + (h.score != null ? "(" + h.score.toFixed(1) + ")" : "")).join(", ") : "";
   const tags = (msg.tags || []).length ? " #" + msg.tags.join(" #") : "";
@@ -116,7 +116,8 @@ function onServed(msg) {
   // Spectral read as TEXT (legible + pasteable) AND a swatch (eyeball-able):
   // hex, side, and estimate/confidence so you can read the colorspace position.
   const spText = (sp && sp.hex)
-    ? " " + sp.hex + "·" + sp.side + "(e" + sp.estimate.toFixed(2) + " c" + sp.confidence.toFixed(2) + ")"
+    ? " " + sp.hex + (sp.domain ? "·" + sp.domain + "(b" + (sp.belonging || 0).toFixed(2) + ")" : "")
+        + "·" + sp.side + "(e" + sp.estimate.toFixed(2) + (sp.escalation != null ? " esc" + sp.escalation.toFixed(2) : "") + ")"
     : "";
   const rk = msg.risk && msg.risk.escalated ? " ⚠risk" + msg.risk.estimate.toFixed(2) + "→1.5B" : "";
   const line = document.createElement("div");

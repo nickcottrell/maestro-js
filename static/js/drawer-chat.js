@@ -35,6 +35,7 @@ import { ServiceStreams } from "./dual-runtime.js";
 import * as inferEngine from "./infer/engine.js";
 import * as pipeline from "./infer/pipeline.js";
 import * as inferDB from "./infer/db.js";
+import * as inferEmbed from "./infer/embed.js";
 
 import {
   initTTS,
@@ -54,7 +55,7 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.3 · infer-19 · details-guard";
+const BUILD = "v0.6.3 · infer-23 · spectral-tools";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
@@ -88,6 +89,7 @@ function panelServed(res) {
     kind: "served",
     source: res.source, hit: !!res.hit,
     canonical: d.canonical || "", route: d.route || "", rating: d.rating, tags: d.tags || [],
+    via: d.via || "", steer: d.steer || null,
     spectral: d.spectral || null,
     risk: d.risk || null,
     hits: (res.hits || []).map((h) => ({ canonical: h.record.canonical, why: h.why, score: h.score })),
@@ -97,6 +99,30 @@ function panelServed(res) {
 
 // The panel says hello when it opens; answer with an immediate snapshot.
 if (panelBus) panelBus.onmessage = (e) => { if (e.data && e.data.kind === "panel-hello") panelSnapshot(); };
+
+// ---------- tool steer descriptors (the op-package analog) ----------
+// Each tool ships a short, HONEST description of what it's for. Embedded into
+// steer vectors; ingress routes fuzzy/no-arg queries by nearest steer (soft
+// band, boundary stays chat). Adding a tool = adding its descriptor — no
+// central router. NOT reverse-engineered from any test prompt.
+const TOOL_STEERS = [
+  { name: "whats_hot", steer: "what is hot, trending, heating up, most active, top of the heat map" },
+  { name: "whats_drifting", steer: "what is cooling off, drifting, going quiet, losing momentum, neglected" },
+  { name: "what_should_i_push_on", steer: "what should I work on next, focus on, priorities, what to advance" },
+  { name: "today_summary", steer: "today's overview, what is happening today, the day, weather and schedule" },
+  { name: "tracks_list", steer: "list my tracks and projects, show everything I am working on" },
+  { name: "routines_summary", steer: "my routines, habits, recurring tasks, daily practices" },
+  { name: "bands", steer: "signal bands, band coherence, the gravity field reading" },
+  { name: "calendar_tomorrow", steer: "what is on my calendar tomorrow, tomorrow's schedule and events" },
+  { name: "calendar_next_week", steer: "next week's calendar, schedule and events for the upcoming week" },
+  { name: "horizon", steer: "the horizon, upcoming commitments, what is coming over the next sixty days" },
+  { name: "status_on", steer: "status of a specific project or track, how it is doing, where it stands" },
+  { name: "project_details", steer: "full details, rundown, notes, and breakdown of a specific project" },
+  { name: "add_track", steer: "add or create a new track, project, or item to work on" },
+  { name: "add_note", steer: "add a note, jot something down, record a note on a project" },
+  { name: "routine_status", steer: "status of a routine or habit, how a recurring task is going" },
+  { name: "help", steer: "help, list of available commands, how to use this" },
+];
 const ONBOARDING_DELAY_MS = 350;
 
 let fallback = null;       // parsed scripted-fallback.json
@@ -2107,6 +2133,18 @@ async function main() {
         "background:" + (ok ? "#2f9e5f" : "#b4452f") + ";color:#fff;font-weight:700;padding:2px 6px;border-radius:4px", "");
       setInterval(panelSnapshot, 1500); // keep the Inference panel live
       panelSnapshot();
+    })
+    .then(() => {
+      // Bring the semantic embedder (MiniLM/transformers.js, WASM) online in the
+      // background — separate runtime, never blocks the chat. Topic hue + future
+      // semantic flux ride it; until ready, swatches fall back to complexity hex.
+      inferEmbed.load().then((ok) => {
+        console.log("%c[embed] " + (ok ? "MiniLM ready — semantic hue live" : "unavailable — complexity-hue fallback") + " %c",
+          "background:" + (ok ? "#2f9e5f" : "#8a6d00") + ";color:#fff;font-weight:700;padding:2px 6px;border-radius:4px", "");
+        if (ok) inferEmbed.registerSteers(TOOL_STEERS).then((r) =>
+          console.log("%c[steer] " + (r ? TOOL_STEERS.length + " tool steer vectors ready — spectral tool-matching live" : "steer register failed") + " %c",
+            "background:" + (r ? "#2f9e5f" : "#b4452f") + ";color:#fff;font-weight:700;padding:2px 6px;border-radius:4px", ""));
+      });
     })
     .catch((e) => {
       log.error("engine load threw — chat still runs (scripted)", e);

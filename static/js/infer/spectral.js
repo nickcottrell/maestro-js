@@ -38,6 +38,10 @@ function hslHex(h, s, l) {
   return "#" + to(f(0)) + to(f(8)) + to(f(4));
 }
 
+// Direct HSL→hex, for callers composing a swatch from multiple axes (e.g. the
+// semantic swatch: H=domain, S=belonging, L=escalation).
+export function hsl(h, s, l) { return hslHex(h, s, l); }
+
 // hex(estimate, confidence) → the spectral address of a soft signal.
 export function hex(estimate, confidence) {
   const e = clamp01(estimate), c = clamp01(confidence);

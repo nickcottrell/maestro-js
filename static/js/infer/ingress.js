@@ -10,6 +10,7 @@
 
 import * as engine from "./engine.js";
 import * as spectral from "./spectral.js";
+import * as embed from "./embed.js";
 import { make as makeLog } from "../log.js";
 const log = makeLog("ingress");
 
@@ -19,6 +20,8 @@ const CFG = {
   TOOL_MAX_RATING: 3, // (legacy) — model tool-routing dropped; tools are regex-only now
   RISK_THRESHOLD: 0.5, // correctness-risk band center — above → escalate a simple
                        // turn to the 1.5B (checkable yes/no facts)
+  TOOL_STEER_THRESHOLD: 0.42, // cosine band center for routing a query to a tool
+                              // by its steer vector; boundary/low stays chat
 };
 export function configure(opts = {}) { for (const k in opts) if (k in CFG) CFG[k] = opts[k]; }
 export function config() { return Object.assign({}, CFG); }
@@ -90,15 +93,36 @@ function correctnessRisk(raw) {
 export async function classify(input, opts = {}) {
   const raw = String(input || "").trim();
 
-  // Deterministic fast-paths — free, no model.
+  // Smalltalk → chat, free.
   if (SMALLTALK.test(raw)) {
     return decide({ canonical: KEY(raw), tags: ["smalltalk"], rating: 1, tool: null, route: "fast", via: "smalltalk" });
   }
-  if (typeof opts.regexRoute === "function") {
-    const r = opts.regexRoute(raw);
-    if (r && r.tool && r.tool !== "converse") {
-      return decide({ canonical: KEY(raw), tags: [r.tool], rating: 2, tool: r.tool, args: r.args || {}, route: "tool", via: "regex" });
+
+  // Explicit parameterized commands (regex extracted real args — "status on X",
+  // "note on X: Y") are precise command syntax; trust regex for those (it also
+  // gets the args embeddings can't). Args-bearing only.
+  const rq = (typeof opts.regexRoute === "function") ? opts.regexRoute(raw) : null;
+  if (rq && rq.tool && rq.tool !== "converse" && rq.args && Object.values(rq.args).some((v) => v)) {
+    return decide({ canonical: KEY(raw), tags: [rq.tool], rating: 2, tool: rq.tool, args: rq.args, route: "tool", via: "regex-cmd" });
+  }
+
+  // SPECTRAL TOOL-STEERING — everything fuzzy/no-arg. Match the query to tool
+  // steer vectors; soft band (confidence = margin over runner-up). Boundary or
+  // low STAYS CHAT (no routing on a weak guess). Cold-start (embeddings not yet
+  // loaded) falls back to a regex no-arg match.
+  if (embed.isReady()) {
+    const m = await embed.matchTool(raw);
+    if (m && m.tool) {
+      const conf = Math.max(0, Math.min(1, m.margin * 4));
+      const g = spectral.gate(m.similarity, conf, { threshold: CFG.TOOL_STEER_THRESHOLD, margin: 0.06 });
+      if (g.side === "high") {
+        const args = (rq && rq.tool === m.tool) ? (rq.args || {}) : {};
+        return decide({ canonical: KEY(raw), tags: [m.tool], rating: 2, tool: m.tool, args, route: "tool", steer: { similarity: m.similarity, runnerUp: m.runnerUp }, via: "steer" });
+      }
+      // boundary / low → not a tool → fall through to chat
     }
+  } else if (rq && rq.tool && rq.tool !== "converse") {
+    return decide({ canonical: KEY(raw), tags: [rq.tool], rating: 2, tool: rq.tool, args: rq.args || {}, route: "tool", via: "regex-cold" });
   }
 
   // The 0.5B triage call.
@@ -134,7 +158,18 @@ export async function classify(input, opts = {}) {
       let escalated = false;
       if (route === "fast" && riskHigh) { route = "realtime"; escalated = true; }
 
-      return decide({ canonical: p.canonical || KEY(raw), tags, rating, tool: null, args: {}, route, spectral: read, risk: { estimate: riskEst, hex: riskRead.hex, escalated }, via: "0.5b" });
+      // SEMANTIC SWATCH: H = domain (nearest embedding anchor), S = belonging,
+      // L = escalation pressure (how much it wants the 1.5B = max of complexity
+      // & risk). Falls back to the complexity-only hex until the embedder loads.
+      const escalation = Math.max(read.estimate, riskEst);
+      // Probe the TAGS (the 0.5B's distilled topic words) for domain hue — they
+      // match the anchor granularity far better than the full phrase (which
+      // dilutes the domain signal). Canonical is the fallback / reserved for flux.
+      const domainProbe = tags.length ? tags.join(" ") : (p.canonical || KEY(raw));
+      const th = await embed.topicHue(domainProbe);
+      const swatch = composeSwatch(th, read, escalation);
+
+      return decide({ canonical: p.canonical || KEY(raw), tags, rating, tool: null, args: {}, route, spectral: swatch, risk: { estimate: riskEst, hex: riskRead.hex, escalated }, via: "0.5b" });
     }
   }
 
@@ -178,11 +213,26 @@ async function triage(raw) {
 
 function clampRating(r) { r = parseInt(r, 10); if (!isFinite(r)) return 3; return Math.max(1, Math.min(5, r)); }
 
+// Compose the swatch from the semantic hue (if the embedder is ready) + the
+// routing read. H = domain hue, S = belonging (15-95%), L = escalation (light =
+// easy, darker = wants the 1.5B). Carries the routing read fields too, so the
+// panel keeps showing side/estimate/confidence. Falls back to the complexity
+// hex when embeddings aren't ready yet.
+function composeSwatch(th, read, escalation) {
+  const base = { side: read.side, estimate: read.estimate, confidence: read.confidence, escalation };
+  if (th) {
+    const S = Math.round(Math.max(15, Math.min(95, th.belonging * 150)));
+    const L = Math.round(40 + (1 - escalation) * 28); // 40 (heavy/realtime) .. 68 (light/fast)
+    return Object.assign(base, { hex: spectral.hsl(th.hue, S, L), domain: th.domain, belonging: th.belonging });
+  }
+  return Object.assign(base, { hex: read.hex, domain: null, belonging: null });
+}
+
 function decide(d) {
   // Normalize the cache key last, so every path (model / regex / fallback)
   // benefits and variants collapse to one entry.
   d.canonical = stem(d.canonical);
-  const sp = d.spectral ? " · " + d.spectral.hex + "[" + d.spectral.side + " e" + d.spectral.estimate.toFixed(2) + " c" + d.spectral.confidence.toFixed(2) + "]" : "";
+  const sp = d.spectral ? " · " + d.spectral.hex + "[" + (d.spectral.domain ? d.spectral.domain + " b" + (d.spectral.belonging || 0).toFixed(2) + " " : "") + d.spectral.side + " e" + d.spectral.estimate.toFixed(2) + " esc" + (d.spectral.escalation != null ? d.spectral.escalation.toFixed(2) : "?") + "]" : "";
   const rk = d.risk && d.risk.escalated ? " · ⚠risk " + d.risk.estimate.toFixed(2) + "→1.5B" : "";
   log.beat("classify \"" + String(d.canonical).slice(0, 24) + "\" → " + d.route + (d.tool ? "/" + d.tool : "") + " · r" + d.rating + " · #" + (d.tags || []).join(" #") + sp + rk + " (" + d.via + ")");
   return d;
