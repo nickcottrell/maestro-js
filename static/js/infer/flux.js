@@ -17,10 +17,14 @@ const log = makeLog("flux");
 
 const CFG = {
   WINDOW_MS: 5 * 60 * 1000, // realtime horizon
-  MAX_CONTEXT: 5,           // most relevant entries returned
-  MIN_SCORE: 1,             // overlap floor to count as relevant
+  MAX_CONTEXT: 4,           // most relevant entries returned (denser context)
+  MIN_SCORE: 2,             // relevance floor: a TAG match (=2) or >=2 keyword
+                            // overlaps. Cuts single-shared-word noise.
   TAG_WEIGHT: 2,            // a shared tag is worth this many keyword hits
-  RECENCY_WEIGHT: 0.5,      // tie-breaker nudge for newer entries (0..1 of one hit)
+  CANON_KW_WEIGHT: 2,       // a query word matching the entry's CANONICAL (its
+                            // topic identity) is as strong as a tag — tags are
+                            // noisy (0.5B inconsistent), so the topic word carries.
+  RECENCY_WEIGHT: 0.5,      // tie-breaker nudge for newer entries (never qualifies alone)
 };
 
 export function configure(opts = {}) {
@@ -52,10 +56,15 @@ export function retrieve(query, tags = []) {
   const scored = candidates
     .map((r) => {
       const tagHits = (r.tags || []).filter((t) => tagSet.has(String(t).toLowerCase()));
-      const kwHits = uniq(tokenize((r.canonical || "") + " " + (r.content || "")).filter((t) => qTokens.includes(t)));
+      // Split keyword hits: topic-identity (matches the entry's canonical) vs
+      // incidental (only in buried content). Topic matches weigh like a tag.
+      const canonTokens = uniq(tokenize(r.canonical || ""));
+      const contentTokens = uniq(tokenize(r.content || ""));
+      const canonHits = qTokens.filter((t) => canonTokens.includes(t));
+      const contentHits = qTokens.filter((t) => contentTokens.includes(t) && !canonTokens.includes(t));
       const recency = newest > 0 ? (r.ts / newest) * CFG.RECENCY_WEIGHT : 0;
-      const score = tagHits.length * CFG.TAG_WEIGHT + kwHits.length + recency;
-      return { record: r, score, why: { tags: tagHits, keywords: kwHits } };
+      const score = tagHits.length * CFG.TAG_WEIGHT + canonHits.length * CFG.CANON_KW_WEIGHT + contentHits.length + recency;
+      return { record: r, score, why: { tags: tagHits, keywords: uniq([...canonHits, ...contentHits]) } };
     })
     .filter((s) => s.score >= CFG.MIN_SCORE)
     .sort((a, b) => b.score - a.score || b.record.ts - a.record.ts)

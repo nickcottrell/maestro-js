@@ -110,7 +110,7 @@ function onServed(msg) {
   const tag = msg.source === "db" ? "DB·realtime"
     : msg.source === "tool" ? "tool"
     : "model·" + (msg.source || "fresh");
-  const why = (msg.hits || []).length ? " ⟵ " + msg.hits.map((h) => h.canonical).join(", ") : "";
+  const why = (msg.hits || []).length ? " ⟵ " + msg.hits.map((h) => h.canonical + (h.score != null ? "(" + h.score.toFixed(1) + ")" : "")).join(", ") : "";
   const tags = (msg.tags || []).length ? " #" + msg.tags.join(" #") : "";
   logline("[" + tag + (msg.hit ? "·cache" : "") + "] \"" + String(msg.canonical || "").slice(0, 32) + "\" r" + (msg.rating != null ? msg.rating : "?") + tags + why);
 }
