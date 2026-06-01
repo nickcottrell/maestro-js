@@ -65,7 +65,7 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.3 · infer-35 · keyword-fastpath";
+const BUILD = "v0.6.3 · infer-36 · greeting-guard";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
@@ -1629,6 +1629,13 @@ const SIMPLE_KEY = (s) => String(s || "").trim().toLowerCase().replace(/\s+/g, "
 // is deterministic and reliable, so those go straight to the chat service.
 const SMALLTALK = /^\s*(hi|hey|hello|yo|sup|thanks?|thank you|ok(?:ay)?|cool|nice|great|who are you|what (?:can|else can) you do|what do you do|what are you|help|how are you|good (?:morning|afternoon|evening)|test(?:ing)?)\b/i;
 
+// A PURE greeting/ack — the WHOLE message is a hello (end-anchored, so "hello,
+// what's hot" still routes to the tool). These never need the model: a greeting
+// is answered from the scripted bank, instantly, even before the engine has
+// finished loading and on devices without WebGPU. Dumb-by-design: don't spend
+// inference on "hi".
+const GREETING = /^\s*(?:hi|hey|hello|hiya|howdy|yo|sup|greetings|good (?:morning|afternoon|evening)|how are you|how'?s it going|what'?s up|thanks?|thank you|ok(?:ay)?|cool|nice|great|test(?:ing)?)[\s!.,?]*$/i;
+
 // Prefer the 1.5B reviser for softening once it's online — it's a much better
 // classifier/normalizer than the 0.5B. Until then the 0.5B does it.
 function softenModel() {
@@ -1727,6 +1734,14 @@ async function generateReply(userText) {
       "Locked in: \"" + standing + "\". I'll apply that to everything from here on.",
       "Noted as a standing order: \"" + standing + "\".",
     ], "instr_set");
+  }
+
+  // Pure greeting/ack — answer from the scripted bank, no model. This is the
+  // first thing a visitor types, and it must work the instant the page loads
+  // (engine still downloading) and on devices without WebGPU. A greeting is not
+  // a substrate query, so it never reaches the "unknown" fallback.
+  if (GREETING.test(userText)) {
+    return responseFor("greeting") || "Hey — try \"what's hot\" or \"help\".";
   }
 
   // The reply path IS the infer/ pipeline now: ingress (rate → route gate →

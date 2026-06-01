@@ -42,6 +42,11 @@
       "Filed {{name}} as a new track ({{hex}}). The pipeline just picked up a fresh band of color.",
       "{{name}} is on the board now ({{hex}}) — check the pipeline for the new band."
     ],
+    "greeting": [
+      "Hey — I read your substrate. Ask me \"what's hot\", \"what should I push on\", or type \"help\".",
+      "Hi. I'm wired to the local pipeline here. Try \"what's hot\", \"today\", or \"help\" to see what I can read.",
+      "Hello — ready when you are. \"what's hot\", \"what's drifting\", or \"help\" are good first asks."
+    ],
     "help": "Substrate commands (any phrasing in the right family works):\n  what's hot              — top projects by today's heat\n  what's drifting         — coolest active project this week\n  what should I push on   — best target to advance\n  today                   — today's summary\n  tracks                  — active tracks with completion %\n  routines                — today's routine states\n  bands                   — calendar band counts\n  horizon                 — upcoming items beyond 14 days\n  status on <name>        — full status of one track\n  add track <name>        — mint a new track on the pipeline\n  help                    — this list\n\nAnything else routes through the in-browser model (Qwen 0.5B).",
     "unknown": [
       "I don't have a substrate answer for that one. Type 'help' to see what I can read.",
