@@ -106,10 +106,20 @@ export async function classify(input, opts = {}) {
     return decide({ canonical: KEY(raw), tags: [rq.tool], rating: 2, tool: rq.tool, args: rq.args, route: "tool", via: "regex-cmd" });
   }
 
-  // SPECTRAL TOOL-STEERING — everything fuzzy/no-arg. Match the query to tool
-  // steer vectors; soft band (confidence = margin over runner-up). Boundary or
-  // low STAYS CHAT (no routing on a weak guess). Cold-start (embeddings not yet
-  // loaded) falls back to a regex no-arg match.
+  // KEYWORD FAST-PATH — a no-arg regex match (detectIntent's weighted keyword
+  // scorer: "hot", "drifting", "routines") is HIGH-PRECISION and robust to
+  // filler. "what's hot right now?" scores hot=3 here but only 0.23 on the steer
+  // vector — short-query embeddings are noisy. So the regex is the workhorse for
+  // keyworded tools; embed-steer below is the SUPPLEMENT for keyword-less
+  // phrasings ("anything losing steam?") the scorer can't catch.
+  if (rq && rq.tool && rq.tool !== "converse") {
+    return decide({ canonical: KEY(raw), tags: [rq.tool], rating: 2, tool: rq.tool, args: rq.args || {}, route: "tool", via: "regex" });
+  }
+
+  // SPECTRAL TOOL-STEERING — only reached when the keyword scorer found no
+  // trigger word. Match the query to tool steer vectors; soft band (confidence =
+  // margin over runner-up). Boundary or low STAYS CHAT (no routing on a weak
+  // guess).
   let steerNear = null; // best tool match that did NOT clear the band — for diagnosis
   if (embed.isReady()) {
     const m = await embed.matchTool(raw);
@@ -117,14 +127,11 @@ export async function classify(input, opts = {}) {
       const conf = Math.max(0, Math.min(1, m.margin * 4));
       const g = spectral.gate(m.similarity, conf, { threshold: CFG.TOOL_STEER_THRESHOLD, margin: 0.06 });
       if (g.side === "high") {
-        const args = (rq && rq.tool === m.tool) ? (rq.args || {}) : {};
-        return decide({ canonical: KEY(raw), tags: [m.tool], rating: 2, tool: m.tool, args, route: "tool", steer: { similarity: m.similarity, runnerUp: m.runnerUp }, via: "steer" });
+        return decide({ canonical: KEY(raw), tags: [m.tool], rating: 2, tool: m.tool, args: {}, route: "tool", steer: { similarity: m.similarity, runnerUp: m.runnerUp }, via: "steer" });
       }
       // Didn't clear — record the near-miss so chat lines show what almost matched.
       steerNear = { tool: m.tool, similarity: m.similarity, side: g.side };
     }
-  } else if (rq && rq.tool && rq.tool !== "converse") {
-    return decide({ canonical: KEY(raw), tags: [rq.tool], rating: 2, tool: rq.tool, args: rq.args || {}, route: "tool", via: "regex-cold" });
   }
 
   // The 0.5B triage call.

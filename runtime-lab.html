@@ -67,6 +67,17 @@
             </span>
         </header>
 
+        <!-- Validation suite — one check per subsystem, run on demand -->
+        <section class="card">
+            <div class="result-card__header">
+                <div class="result-card__title">Validation suite
+                    <button id="suite-run" class="btn btn--sm btn--primary">Run suite</button>
+                    <span id="suite-score" class="badge"></span>
+                </div>
+            </div>
+            <div class="lab-body"><div id="suite-results" class="ctx-list"></div></div>
+        </section>
+
         <!-- The falsifiable triple -->
         <section class="result-card">
             <div class="result-card__metrics">

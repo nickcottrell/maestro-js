@@ -14,7 +14,7 @@ const log = makeLog("infer-panel");
 
 // Panel build stamp — separate window from the chat, so it needs its OWN
 // reload. If the header doesn't show THIS string, the panel is stale.
-const PANEL_BUILD = "panel-4 · rolling-summary";
+const PANEL_BUILD = "panel-5 · run-suite";
 console.log("%c runtime-lab " + PANEL_BUILD + " ", "background:#7d2fb4;color:#fff;font-weight:700;padding:3px 8px;border-radius:4px");
 
 const $ = (id) => document.getElementById(id);
@@ -173,6 +173,28 @@ function setupBus() {
     } else if (msg.kind === "rollup") {
       enterLive(true);
       logline("↻ rollup — consolidated " + (msg.entries || 0) + " entries → summary" + (msg.summary ? ": " + String(msg.summary).slice(0, 60) : ""));
+    } else if (msg.kind === "suite-start") {
+      const r = $("suite-results"); if (r) r.innerHTML = "";
+      setStatus("suite-score", "running…", "text-warning");
+    } else if (msg.kind === "suite-step") {
+      const r = $("suite-results");
+      if (r) {
+        const row = document.createElement("div");
+        row.className = "ctx-row";
+        const mark = document.createElement("span");
+        mark.className = "badge " + (msg.pass ? "text-success" : "text-error");
+        mark.textContent = msg.pass ? "✓" : "✗";
+        const lbl = document.createElement("span");
+        lbl.style.cssText = "margin-left:0.4em";
+        lbl.textContent = msg.label + " — \"" + msg.q + "\" → " + msg.source;
+        row.appendChild(mark); row.appendChild(lbl);
+        r.appendChild(row);
+      }
+    } else if (msg.kind === "suite-done") {
+      const all = msg.passed === msg.total;
+      setStatus("suite-score", msg.passed + "/" + msg.total, all ? "text-success" : "text-warning");
+      const btn = $("suite-run"); if (btn) btn.disabled = false;
+      logline("suite · " + msg.passed + "/" + msg.total + " green");
     }
   };
   let pings = 0;
@@ -187,6 +209,14 @@ function wire() {
   const h = document.querySelector(".lab__hed h1");
   if (h) h.appendChild(document.createTextNode(" · " + PANEL_BUILD));
   setupBus();
+  // Run-suite button → tell the chat to run the validation suite (reverse channel).
+  const sb = $("suite-run");
+  if (sb) sb.addEventListener("click", () => {
+    if (!bus) return;
+    sb.disabled = true;
+    setStatus("suite-score", "running…", "text-warning");
+    try { bus.postMessage({ kind: "run-suite" }); } catch (e) { sb.disabled = false; }
+  });
   log.boot("inference panel · observing maestro-inference (new pipeline) · " + PANEL_BUILD);
 }
 

@@ -65,7 +65,7 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.3 · infer-31 · rolling-summary";
+const BUILD = "v0.6.3 · infer-35 · keyword-fastpath";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
@@ -108,8 +108,53 @@ function panelServed(res) {
   panelSnapshot();
 }
 
-// The panel says hello when it opens; answer with an immediate snapshot.
-if (panelBus) panelBus.onmessage = (e) => { if (e.data && e.data.kind === "panel-hello") panelSnapshot(); };
+// ---------- validation suite (panel → chat reverse channel) ----------
+// Seven checks, one per subsystem, ordered so state accumulates. Runs each
+// through the real pipeline (with continuity), checks the result, and reports
+// each step to the panel green/red. The panel's "Run suite" button triggers it
+// over the channel — the bidirectional step.
+const SUITE = [
+  { q: "hi", label: "fast path", check: (r) => r.source === "fast" },
+  { q: "what's hot right now?", label: "tool-steering", check: (r) => r.source === "tool" && r.decision.tool === "whats_hot" },
+  { q: "what is entropy?", label: "route + hue + crystallize", check: (r) => r.source !== "tool" && r.source !== "error" },
+  { q: "is it reversible?", label: "continuity + risk", check: (r) => !!r.resolved && !!(r.decision.risk && r.decision.risk.escalated) },
+  { q: "what's entropy, simply?", label: "cache hit", check: (r) => r.source === "db" },
+  { q: "what have I asked about?", label: "recall", check: (r) => r.decision.tool === "recall" },
+  { q: "what are your policies?", label: "policy", check: (r) => r.decision.tool === "policy" },
+];
+
+async function runSuite() {
+  log.beat("run-suite · " + SUITE.length + " checks");
+  panelEmit({ kind: "suite-start", total: SUITE.length });
+  let topic = null, passed = 0;
+  for (let i = 0; i < SUITE.length; i++) {
+    const c = SUITE[i];
+    const r0 = inferResolve.resolve(c.q, topic);
+    let res;
+    try { res = await pipeline.run(r0.text, { tools: pipelineTools(r0.text), regexRoute: routeToTool }); }
+    catch (e) { res = { source: "error", decision: {}, reply: "" }; }
+    res.decision = res.decision || {};
+    res.resolved = r0.followup ? { from: c.q, to: r0.text } : null;
+    if (!r0.followup && (res.decision.via === "0.5b" || res.decision.via === "fallback") && res.decision.canonical) topic = res.decision.canonical;
+    let pass = false; try { pass = !!c.check(res); } catch (e) { pass = false; }
+    if (pass) passed++;
+    var near = res.decision.steerNear ? " (~" + res.decision.steerNear.tool + " " + res.decision.steerNear.similarity.toFixed(2) + ")" : "";
+    console.log("%c[suite] " + (pass ? "✓" : "✗") + " " + c.label + " — \"" + c.q + "\" → " + res.source + near,
+      "color:" + (pass ? "#2f9e5f" : "#b4452f") + ";font-weight:600");
+    panelEmit({ kind: "suite-step", i: i, label: c.label, q: c.q, pass: pass, source: res.source });
+  }
+  panelEmit({ kind: "suite-done", passed: passed, total: SUITE.length });
+  console.log("%c[suite] " + passed + "/" + SUITE.length + " green", "background:" + (passed === SUITE.length ? "#2f9e5f" : "#8a6d00") + ";color:#fff;font-weight:700;padding:2px 6px;border-radius:4px");
+  return passed;
+}
+if (typeof window !== "undefined") window.InferSuite = { run: runSuite };
+
+// The panel says hello when it opens (→ snapshot) and can trigger the suite.
+if (panelBus) panelBus.onmessage = (e) => {
+  const m = e.data || {};
+  if (m.kind === "panel-hello") panelSnapshot();
+  else if (m.kind === "run-suite") runSuite();
+};
 
 // ---------- tool steer descriptors (the op-package analog) ----------
 // Each tool ships a short, HONEST description of what it's for. Embedded into
