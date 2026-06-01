@@ -243,7 +243,20 @@
           break;
 
         case 'pull_history':
-          dispatch('pull_history_result', { entries: [] });
+          // The demo instructions ARE the history you pull in. Onboarding is off
+          // by default (drawer-chat doesn't auto-show it); pulling surfaces the
+          // greeting + instruction line, single-sourced from scripted-fallback.json.
+          fetch('data/scripted-fallback.json')
+            .then(function (r) { return r.json(); })
+            .then(function (fb) {
+              var entries = [];
+              if (fb && fb.greeting) entries.push({ assistant: fb.greeting, timestamp: 'intro-1' });
+              ((fb && fb.onboarding_lines) || []).forEach(function (line, i) {
+                entries.push({ assistant: line, timestamp: 'intro-' + (i + 2) });
+              });
+              dispatch('pull_history_result', { entries: entries });
+            })
+            .catch(function () { dispatch('pull_history_result', { entries: [] }); });
           break;
 
         case 'request_prompt_file':

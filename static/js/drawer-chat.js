@@ -64,7 +64,7 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.3 · infer-29 · generic-mock-data";
+const BUILD = "v0.6.3 · infer-30 · onboarding-on-pull";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
@@ -2246,8 +2246,10 @@ async function main() {
       setState("idle");
     });
 
-  // Greeting + onboarding fires immediately so the demo opens with motion.
-  runOnboarding();
+  // Onboarding (greeting + instruction line) is OFF by default — the chat opens
+  // clean. The two instruction messages load when the visitor clicks "pull"
+  // (substrate-stub's pull_history returns them as the pulled-in history).
+  // runOnboarding() is left defined for reference / optional re-enable.
 }
 
 function showVoiceUnlockButton() {
