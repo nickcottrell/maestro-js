@@ -30,8 +30,15 @@ export async function run(input, opts = {}) {
     const cached = db.lookup(decision.canonical);
     if (cached) {
       const dec = codec.decode(cached.content);
-      log.beat("DB HIT · \"" + decision.canonical + "\" · realtime serve");
-      return { reply: dec.answer || cached.content, source: "db", decision, hits: [], hit: true };
+      // Only serve a cache hit that carries a real answer. An empty answer core
+      // is a failed generation that should never have been cached — treat it as
+      // a miss and regenerate. NEVER fall back to cached.content: that is the
+      // raw codec shorthand (the wire format), not surface prose.
+      if (dec.answer && dec.answer.trim()) {
+        log.beat("DB HIT · \"" + decision.canonical + "\" · realtime serve");
+        return { reply: dec.answer, source: "db", decision, hits: [], hit: true };
+      }
+      log.warn("DB hit skipped · \"" + decision.canonical + "\" · empty answer core — regenerating");
     }
   }
 

@@ -32,7 +32,7 @@ import { ServiceStreams } from "./dual-runtime.js";
 // The staged infer/ pipeline — the new reply path. The single engine holds both
 // Qwens; pipeline.run does ingress → flux → realtime/tool → egress. This
 // replaces the old loadModel/modelHandle/ServiceStreams converse tangle.
-import * as inferEngine from "./infer/engine.js?v=v0.6.4";
+import * as inferEngine from "./infer/engine.js";
 import * as pipeline from "./infer/pipeline.js";
 import * as inferDB from "./infer/db.js";
 import * as inferEmbed from "./infer/embed.js";

@@ -23,6 +23,10 @@ export function mint(decision, answer, opts = {}) {
     answer: answer || "",
   };
   const shorthand = codec.encode(rec);
+  // A record with no answer is a failed generation, not knowledge. Mark it
+  // volatile so the cache never serves it — otherwise one empty answer poisons
+  // every future lookup for that canonical (db.lookup skips volatile records).
+  const hasAnswer = !!(rec.answer && String(rec.answer).trim());
   const record = db.write({
     kind: opts.kind || "turn",
     service: opts.service || (decision.tool ? decision.tool : "chat"),
@@ -30,7 +34,7 @@ export function mint(decision, answer, opts = {}) {
     tags: rec.tags,
     rating: rec.rating,
     content: shorthand,
-    volatile: opts.volatile != null ? opts.volatile : !!decision.tool,
+    volatile: opts.volatile != null ? opts.volatile : (!!decision.tool || !hasAnswer),
   });
   log.beat("mint · " + record.service + " · \"" + rec.canonical + "\"" + (record.volatile ? " (volatile)" : ""));
   return { reply: answer, shorthand, record };
