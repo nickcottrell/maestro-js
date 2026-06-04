@@ -1,0 +1,73 @@
+/* line-one.css -- layout only. Components come from Haberdash; this just
+   places the front door and spaces its parts. Tokens fall back gracefully. */
+
+.line-one {
+    max-width: 32rem;
+    margin: 0 auto;
+    padding: var(--space-lg, 2rem) var(--space-md, 1rem);
+}
+
+.line-one__header {
+    margin-bottom: var(--space-lg, 2rem);
+}
+
+.line-one__title {
+    margin: 0 0 var(--space-2xs, 0.25rem);
+}
+
+.line-one__lede {
+    margin: 0;
+    color: var(--color-text-muted, #666);
+}
+
+/* Sandbox gate: the form stays hidden until the backdoor fragment opens it.
+   Hidden by default (no flash before JS runs); revealed only when the gate
+   sets body[data-gate="open"]. */
+.line-one__form {
+    display: none;
+    flex-direction: column;
+    gap: var(--space-md, 1rem);
+}
+
+body[data-gate="open"] .line-one__form {
+    display: flex;
+}
+
+body[data-gate="locked"] .line-one__lede::after {
+    content: " \2014 private sandbox";
+    color: var(--color-text-muted, #888);
+}
+
+.line-one__field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2xs, 0.25rem);
+}
+
+.line-one__label {
+    font-size: var(--font-size-sm, 0.875rem);
+}
+
+.line-one__label em {
+    color: var(--color-text-muted, #888);
+    font-style: normal;
+}
+
+.line-one__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-md, 1rem);
+}
+
+.line-one__status {
+    margin: 0;
+    font-size: var(--font-size-sm, 0.875rem);
+}
+
+.line-one__status[data-kind="ok"] {
+    color: var(--color-success, #2e7d32);
+}
+
+.line-one__status[data-kind="error"] {
+    color: var(--color-danger, #c62828);
+}

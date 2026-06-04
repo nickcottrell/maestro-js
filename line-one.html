@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Line One</title>
+
+    <!-- Haberdash CSS (base components + default tokens) -->
+    <link rel="stylesheet" href="https://nickcottrell.github.io/haberdash/haberdash.css">
+    <link rel="stylesheet" href="static/css/line-one.css">
+</head>
+<body>
+    <main class="line-one">
+        <header class="line-one__header">
+            <h1 class="line-one__title">Line One</h1>
+            <p class="line-one__lede">Leave a message. It lands behind the wall.</p>
+        </header>
+
+        <form class="line-one__form" id="lineOneForm" novalidate>
+            <label class="line-one__field">
+                <span class="line-one__label">Your name <em>(optional)</em></span>
+                <input class="form__input" type="text" id="senderInput" name="sender"
+                       autocomplete="name" maxlength="120">
+            </label>
+
+            <label class="line-one__field">
+                <span class="line-one__label">Message</span>
+                <textarea class="form__input" id="messageInput" name="message" rows="5"
+                          maxlength="4000" required placeholder="What's on your mind?"></textarea>
+            </label>
+
+            <div class="line-one__actions">
+                <button class="btn btn--primary" type="submit" id="sendButton">Send</button>
+                <p class="line-one__status" id="status" role="status" aria-live="polite"></p>
+            </div>
+        </form>
+    </main>
+
+    <script src="static/js/line-one.js"></script>
+</body>
+</html>
