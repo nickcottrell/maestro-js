@@ -6,13 +6,16 @@
     <title>Monitor — maestro-js</title>
 
     <script>
-      window.MAESTRO_JS = { version: "v0.6.5", built: "2026-06-01" };
+      window.MAESTRO_JS = { version: "v0.6.9", built: "2026-06-10" };
     </script>
 
     <link rel="stylesheet" href="https://nickcottrell.github.io/haberdash/haberdash.css">
-    <link id="themeSheet" rel="stylesheet" href="static/css/cue-vox-theme.css?v=v0.6.3">
-    <link id="spectraThemeSheet" rel="stylesheet" href="static/css/spectra-theme.css?v=v0.6.3">
-    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.6.3">
+
+    <!-- Spectra live VRGB tokens injected here at runtime by the shared loader. -->
+    <style id="vrgb-tokens">/* Tokens injected here by the Spectra Theme Loader */</style>
+    <script src="static/js/spectra-theme-loader.js?v=v0.6.9"></script>
+
+    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.6.9">
 
     <!-- LAYOUT/PLACEMENT ONLY. No colors — all from Haberdash tokens. -->
     <style>
@@ -137,13 +140,16 @@
     <script>
       (function () {
         var box = document.getElementById("themeToggleInput");
-        var theme = document.getElementById("themeSheet");
-        var spectra = document.getElementById("spectraThemeSheet");
+        var vrgbTokens = document.getElementById("vrgb-tokens");
         var stored = localStorage.getItem("cue-vox-theme");
         var on = (stored !== "off");
         function apply(state) {
-          if (theme) theme.disabled = !state;
-          if (spectra) spectra.disabled = !state;
+          // Live theme lives in #vrgb-tokens; off clears it, on restores the
+          // stashed CSS once the loader has fetched it (window._spectraCSS).
+          if (vrgbTokens) {
+            if (!state) vrgbTokens.textContent = "";
+            else if (window._spectraCSS) vrgbTokens.textContent = window._spectraCSS;
+          }
           if (box) box.checked = state;
         }
         apply(on);
@@ -154,6 +160,6 @@
       })();
     </script>
 
-    <script type="module" src="static/js/runtime-lab.js?v=v0.6.3"></script>
+    <script type="module" src="static/js/runtime-lab.js?v=v0.6.9"></script>
 </body>
 </html>

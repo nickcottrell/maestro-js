@@ -9,7 +9,7 @@
          revalidated). This is the human-visible build label: bump it on every
          deploy. Read it any time in the console with  MAESTRO_JS.version -->
     <script>
-      window.MAESTRO_JS = { version: "v0.6.8", built: "2026-06-10" };
+      window.MAESTRO_JS = { version: "v0.6.9", built: "2026-06-10" };
       console.log(
         "%c maestro-js " + window.MAESTRO_JS.version +
         " %c " + window.MAESTRO_JS.built + " ",
@@ -26,61 +26,16 @@
     <!-- Spectra Theme (live tokens injected here at runtime) -->
     <style id="vrgb-tokens">/* Tokens injected here by the Spectra Theme Loader */</style>
 
-    <!-- Spectra Theme Loader — fetch the live VRGB theme from the Spectra
-         endpoint. The live node is the single source of truth: no static
-         fallback, no build-time snapshot. Mirrors cue-vox
-         (tools/cue-vox/templates/index.html). -->
-    <script>
-        const THEME_NODE_ID = 'haberdash-ui-theme';
-        const API_BASE = 'https://zf8klzvd4k.execute-api.us-east-2.amazonaws.com/prod';
-
-        async function loadTheme() {
-            try {
-                const nodeResponse = await fetch(`${API_BASE}/api/node?node_id=${THEME_NODE_ID}`);
-                const nodeData = await nodeResponse.json();
-
-                if (nodeData.unstyled || !nodeData.vrgb) {
-                    console.log('Spectra node is unstyled — no theme to apply');
-                    return;
-                }
-
-                const params = new URLSearchParams({
-                    d1_hsl: nodeData.vrgb.d1_hsl.join(','),
-                    d2_lab: nodeData.vrgb.d2_lab.join(','),
-                    d3_lab: nodeData.vrgb.d3_lab.join(','),
-                    d4_lab: nodeData.vrgb.d4_lab.join(',')
-                });
-
-                const generateResponse = await fetch(`${API_BASE}/api/generate?${params}`);
-                const generateData = await generateResponse.json();
-
-                if (generateData.tokens) {
-                    const cssRules = generateData.tokens.__css_rules__ || '';
-                    const tokenCSS = Object.entries(generateData.tokens)
-                        .filter(([k]) => k !== '__css_rules__')
-                        .map(([k, v]) => `${k}: ${v};`)
-                        .join(' ');
-                    const finalCSS = `:root { ${tokenCSS} }\n\n${cssRules}`;
-                    // Stash for theme toggle restore (app.js reads window._spectraCSS)
-                    window._spectraCSS = finalCSS;
-                    if (localStorage.getItem("cue-vox-theme") !== "off") {
-                        document.getElementById('vrgb-tokens').textContent = finalCSS;
-                    }
-                    console.log('✓ Loaded Spectra theme');
-                }
-            } catch (error) {
-                console.log('Spectra theme fetch failed:', error);
-            }
-        }
-
-        loadTheme();
-    </script>
+    <!-- Spectra Theme Loader — live VRGB theme from the Spectra endpoint,
+         injected into #vrgb-tokens above. Single source of truth: no snapshot,
+         no fallback. Shared across index / pipeline / monitor. -->
+    <script src="static/js/spectra-theme-loader.js?v=v0.6.9"></script>
 
     <!-- Shared icon glyphs -->
-    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.6.8">
+    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.6.9">
 
     <!-- Layout/Structure (cue-vox-specific) -->
-    <link rel="stylesheet" href="static/css/style.css?v=v0.6.8">
+    <link rel="stylesheet" href="static/css/style.css?v=v0.6.9">
 
     <!-- maestro-js state dot extensions: loading (amber) + ready (green) -->
     <style>
@@ -108,10 +63,10 @@
     <script src="https://cdn.jsdelivr.net/npm/marked@14/marked.min.js"></script>
 
     <!-- Branded console logger — fires startup banner; classic scripts read window.SpectraLog -->
-    <script type="module" src="static/js/log.js?v=v0.6.8"></script>
+    <script type="module" src="static/js/log.js?v=v0.6.9"></script>
 
     <!-- WebLLM loader (Ninja B owns; safe to include early so it preloads) -->
-    <script type="module" src="static/js/webllm-loader.js?v=v0.6.8"></script>
+    <script type="module" src="static/js/webllm-loader.js?v=v0.6.9"></script>
 </head>
 <body>
     <!-- Drop Viewer Overlay -->
@@ -270,25 +225,25 @@
 
     <!-- Take primitive (window.MaestroTakes): push snapshots shared via
          localStorage across the chat + pipeline windows. -->
-    <script src="static/js/takes.js?v=v0.6.8"></script>
+    <script src="static/js/takes.js?v=v0.6.9"></script>
 
     <!-- Re-anchors the synthetic week to today (window.reanchorSubstrate).
          Classic script so both the drawer module and pipeline.js can call it;
          must load before drawer-chat runs. -->
-    <script src="static/js/substrate-date.js?v=v0.6.8"></script>
+    <script src="static/js/substrate-date.js?v=v0.6.9"></script>
 
     <!-- Substrate stub: fakes Socket.IO + Flask backend. MUST load before app.js. -->
-    <script src="static/js/substrate-stub.js?v=v0.6.8"></script>
+    <script src="static/js/substrate-stub.js?v=v0.6.9"></script>
 
     <!-- Token model (Ninja B owns) -->
-    <script type="module" src="static/js/tokens.js?v=v0.6.8"></script>
+    <script type="module" src="static/js/tokens.js?v=v0.6.9"></script>
 
     <!-- Application Script -->
-    <script src="static/js/app.js?v=v0.6.8"></script>
+    <script src="static/js/app.js?v=v0.6.9"></script>
 
     <!-- Drawer chat wiring (Ninja B owns; binds drawer to substrate-stub + WebLLM + voice).
          voice.js (TTS + push-to-talk) loads once as a module import of this file, so
          window.SpectraVoice and the drawer share a single instance/state. -->
-    <script type="module" src="static/js/drawer-chat.js?v=v0.6.8"></script>
+    <script type="module" src="static/js/drawer-chat.js?v=v0.6.9"></script>
 </body>
 </html>
