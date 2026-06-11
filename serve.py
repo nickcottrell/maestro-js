@@ -37,6 +37,7 @@ import json
 import os
 import re
 import secrets
+import subprocess
 import sys
 import time
 import urllib.error
@@ -46,6 +47,7 @@ from http.server import HTTPServer, SimpleHTTPRequestHandler
 _MODEL = os.environ.get("CUEVAULT_MODEL", "qwen2.5:7b-instruct-q4_K_M")
 _OLLAMA = os.environ.get("CUEVAULT_OLLAMA", "http://localhost:11434").rstrip("/")
 _VAULT = os.environ.get("CUEVAULT_VAULT", "").strip()
+_VAULT_PY = os.environ.get("CUEVAULT_VAULT_PY", sys.executable)
 _CAP_TTL = int(os.environ.get("CUEVAULT_CAP_TTL", "43200"))
 
 # --- bouncer state (in-memory; broker restart -> re-pair) ---------------------
@@ -107,15 +109,43 @@ def _ollama_generate(prompt, timeout=120):
 
 def _vault_save(prompt, reply):
     """Land one exchange in the local Jeff vault as a take. Best-effort; a save
-    failure NEVER blocks the reply."""
+    failure NEVER blocks the reply -- the conversation is the deliverable, the
+    take is the durable record.
+
+    Prefer the vault's OWN declared tool (tools-in-vaults): shell to
+    cuevault_land so the landing capability travels with the vault. If the
+    target has no tool surface, or the call fails, fall back to a dumb flat-file
+    take so a record still lands. Returns the take slug/filename, or None.
+    """
     if not _VAULT or not os.path.isdir(_VAULT):
         return None
+
+    # 1. Through the vault's own tool, if it declares one.
+    server = os.path.join(_VAULT, "app", "mcp", "server.py")
+    if os.path.isfile(server):
+        try:
+            args = {"prompt": prompt, "reply": reply, "model": _MODEL, "channel": "web"}
+            proc = subprocess.run(
+                [_VAULT_PY, server, "--call", "cuevault_land", "--json", json.dumps(args)],
+                capture_output=True, text=True, timeout=20,
+                cwd=os.path.dirname(server),
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                rec = json.loads(proc.stdout.strip())
+                if rec.get("landed"):
+                    return rec.get("slug")
+        except Exception:
+            pass  # fall through to the dumb drop
+
+    # 2. Fallback: a flat take in the vault's takes/ dir (or its root).
     try:
         stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        takes_dir = os.path.join(_VAULT, "takes")
+        dest = takes_dir if os.path.isdir(takes_dir) else _VAULT
         take = {"kind": "deep_infer", "minted_at": stamp, "model": _MODEL,
                 "prompt": prompt, "reply": reply}
         name = "take-deepinfer-%s.json" % stamp
-        with open(os.path.join(_VAULT, name), "w") as fh:
+        with open(os.path.join(dest, name), "w") as fh:
             json.dump(take, fh, indent=2)
         return name
     except Exception:
