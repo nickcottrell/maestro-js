@@ -235,8 +235,13 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
 
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    server = HTTPServer(("", port), NoCacheHandler)
-    print(f"maestro-js dev server · http://localhost:{port}/ · no-store cache headers")
+    # Bind loopback-only by default: this broker fronts a local model, so it must
+    # not be reachable from the LAN. Presence is the moat -- you reach it by being
+    # ON this machine, not on this network. Override with CUEVAULT_HOST only if
+    # you deliberately want a wider bind.
+    host = os.environ.get("CUEVAULT_HOST", "127.0.0.1")
+    server = HTTPServer((host, port), NoCacheHandler)
+    print(f"maestro-js dev server · http://localhost:{port}/ · bind {host} · no-store cache headers")
     print(f"  cuevault broker · model {_MODEL} · ollama {_OLLAMA} · vault {_VAULT or '(none)'}")
     print("  ┌─────────────────────────────────────────────┐")
     print("  │  PAIRING CODE:  %-29s│" % _pretty_code(_PAIRING_CODE))
