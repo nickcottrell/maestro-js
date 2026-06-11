@@ -65,7 +65,7 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.6 · infer-38 · live-spectra-theme";
+const BUILD = "v0.6.7 · infer-38 · live-theme-no-fallback";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
