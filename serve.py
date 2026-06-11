@@ -6,9 +6,120 @@ Run: python3 serve.py [port]   (default 8765)
 Plain python3 -m http.server sends ETag + caches aggressively, so JS/CSS
 edits don't surface without a hard refresh. This wrapper sends
 Cache-Control: no-store on every response so the browser always pulls fresh.
+
+CUEVAULT LOCAL BROKER + BOUNCER
+-------------------------------
+This server brokers the static chassis's `deep_infer` tool to a bigger local
+model -- but only for a PAIRED caller. The bouncer is the gate:
+
+  1. On startup the broker prints a PAIRING CODE to this console (out of band --
+     the human reads it here and types it into the web face). In real CueVault
+     this is the SD Reader displaying it; here it is stdout.
+  2. The page POSTs the code to /api/pair. On match the broker mints a
+     capability token, BINDS it to the page's Origin, and returns it. The page
+     stores it and presents it on every /api/infer call.
+  3. /api/infer requires a valid, unexpired, origin-matched capability. No
+     token -> 401. Wrong origin -> 401. This is what stops a random local page
+     (or a DNS-rebinding tab) from driving your machine.
+
+The pairing code is the disposable that travels; the model/vault never do. On
+public Pages there is no broker at all, so the tool degrades to "not connected."
+
+Config via env (local dev only; intentionally absent by default):
+    CUEVAULT_MODEL    ollama model tag  (default: qwen2.5:7b-instruct-q4_K_M)
+    CUEVAULT_OLLAMA   ollama base url   (default: http://localhost:11434)
+    CUEVAULT_VAULT    path to a Jeff vault dir; each exchange saved there as a
+                      take. Absent -> inference still works, no save.
+    CUEVAULT_CAP_TTL  capability lifetime in seconds (default: 43200 = 12h)
 """
+import hmac
+import json
+import os
+import re
+import secrets
 import sys
+import time
+import urllib.error
+import urllib.request
 from http.server import HTTPServer, SimpleHTTPRequestHandler
+
+_MODEL = os.environ.get("CUEVAULT_MODEL", "qwen2.5:7b-instruct-q4_K_M")
+_OLLAMA = os.environ.get("CUEVAULT_OLLAMA", "http://localhost:11434").rstrip("/")
+_VAULT = os.environ.get("CUEVAULT_VAULT", "").strip()
+_CAP_TTL = int(os.environ.get("CUEVAULT_CAP_TTL", "43200"))
+
+# --- bouncer state (in-memory; broker restart -> re-pair) ---------------------
+# Unambiguous alphabet (no 0/O/1/I/L) so the code is easy to read off a console
+# and type into a field without transcription errors.
+_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+_PAIRING_CODE = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(8))
+# token -> {"origin": str|None, "expires": float}
+_CAPS = {}
+
+
+def _norm_code(s):
+    """Normalize a typed code: drop punctuation/space, uppercase. So 'abcd-efgh',
+    'ABCDEFGH', and 'abcd efgh' all compare equal to the printed code."""
+    return re.sub(r"[^A-Za-z0-9]", "", s or "").upper()
+
+
+def _pretty_code(code):
+    return code[:4] + "-" + code[4:]
+
+
+def _mint_capability(origin):
+    token = secrets.token_hex(24)
+    _CAPS[token] = {"origin": origin or None, "expires": time.time() + _CAP_TTL}
+    return token
+
+
+def _check_capability(token, origin):
+    """Return (ok, reason). A capability is good only if it exists, has not
+    expired, and -- if it was bound to an origin at pair time -- the request's
+    Origin matches exactly. An origin-bound cap with a missing/mismatched Origin
+    is rejected, so a stolen browser token cannot be replayed from a CLI."""
+    cap = _CAPS.get(token or "")
+    if not cap:
+        return False, "not paired"
+    if time.time() > cap["expires"]:
+        _CAPS.pop(token, None)
+        return False, "capability expired -- re-pair"
+    if cap["origin"]:
+        if origin != cap["origin"]:
+            return False, "origin mismatch"
+    return True, ""
+
+
+def _ollama_generate(prompt, timeout=120):
+    """Run the prompt against the local Ollama model. Returns the reply text.
+    Raises on failure so the caller reports honestly rather than fabricating."""
+    payload = json.dumps({"model": _MODEL, "prompt": prompt, "stream": False}).encode()
+    req = urllib.request.Request(
+        _OLLAMA + "/api/generate",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode("utf-8", "replace"))
+    return (data.get("response") or "").strip()
+
+
+def _vault_save(prompt, reply):
+    """Land one exchange in the local Jeff vault as a take. Best-effort; a save
+    failure NEVER blocks the reply."""
+    if not _VAULT or not os.path.isdir(_VAULT):
+        return None
+    try:
+        stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        take = {"kind": "deep_infer", "minted_at": stamp, "model": _MODEL,
+                "prompt": prompt, "reply": reply}
+        name = "take-deepinfer-%s.json" % stamp
+        with open(os.path.join(_VAULT, name), "w") as fh:
+            json.dump(take, fh, indent=2)
+        return name
+    except Exception:
+        return None
 
 
 class NoCacheHandler(SimpleHTTPRequestHandler):
@@ -18,11 +129,90 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         self.send_header("Expires", "0")
         super().end_headers()
 
+    def _send_json(self, code, payload):
+        body = json.dumps(payload).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_body(self):
+        length = int(self.headers.get("Content-Length", 0) or 0)
+        raw = self.rfile.read(length).decode("utf-8", "replace") if length else ""
+        try:
+            return json.loads(raw) if raw.strip() else {}
+        except json.JSONDecodeError:
+            return None
+
+    def _bearer(self):
+        auth = self.headers.get("Authorization", "")
+        return auth[7:].strip() if auth.startswith("Bearer ") else ""
+
+    def do_POST(self):
+        if self.path == "/api/pair":
+            self._handle_pair()
+        elif self.path == "/api/infer":
+            self._handle_infer()
+        else:
+            self._send_json(404, {"error": "no route"})
+
+    def _handle_pair(self):
+        data = self._read_body()
+        if data is None:
+            self._send_json(400, {"error": "invalid json"})
+            return
+        supplied = _norm_code(data.get("code", ""))
+        # Constant-time compare so a wrong code leaks no timing signal.
+        if not supplied or not hmac.compare_digest(supplied, _PAIRING_CODE):
+            self._send_json(401, {"error": "bad pairing code"})
+            return
+        origin = self.headers.get("Origin")
+        token = _mint_capability(origin)
+        print("  cuevault · paired %s · cap minted (ttl %ds)" % (origin or "(cli)", _CAP_TTL))
+        self._send_json(200, {"token": token, "origin": origin, "ttl": _CAP_TTL})
+
+    def _handle_infer(self):
+        ok, reason = _check_capability(self._bearer(), self.headers.get("Origin"))
+        if not ok:
+            self._send_json(401, {"error": reason})
+            return
+
+        data = self._read_body()
+        if data is None:
+            self._send_json(400, {"error": "invalid json"})
+            return
+        prompt = (data.get("prompt") or "").strip()
+        if not prompt:
+            self._send_json(400, {"error": "empty prompt"})
+            return
+        if len(prompt) > 8000:
+            self._send_json(413, {"error": "prompt too long"})
+            return
+
+        try:
+            reply = _ollama_generate(prompt)
+        except urllib.error.URLError as e:
+            self._send_json(503, {"error": "model unreachable: %s" % e.reason})
+            return
+        except Exception as e:
+            self._send_json(500, {"error": "inference failed: %s" % e})
+            return
+
+        saved = _vault_save(prompt, reply)
+        self._send_json(200, {"reply": reply, "model": _MODEL, "saved": saved})
+
 
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     server = HTTPServer(("", port), NoCacheHandler)
     print(f"maestro-js dev server · http://localhost:{port}/ · no-store cache headers")
+    print(f"  cuevault broker · model {_MODEL} · ollama {_OLLAMA} · vault {_VAULT or '(none)'}")
+    print("  ┌─────────────────────────────────────────────┐")
+    print("  │  PAIRING CODE:  %-29s│" % _pretty_code(_PAIRING_CODE))
+    print("  │  type  pair: %-32s│" % _pretty_code(_PAIRING_CODE))
+    print("  │  in the web drawer to unlock the big model.   │")
+    print("  └─────────────────────────────────────────────┘")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

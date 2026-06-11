@@ -65,7 +65,7 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.9 · infer-38 · shared-theme-loader";
+const BUILD = "v0.6.11 · infer-40 · cuevault-bouncer";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
@@ -1525,6 +1525,14 @@ function registerSkills() {
   });
 }
 
+// ---------- CueVault capability (the bouncer's client half) ----------
+// The capability token minted at pair time, kept per-origin in localStorage and
+// presented as a Bearer on every /api/infer call. Cleared on unpair or on a 401
+// (expired / revoked / origin mismatch), which forces a re-pair.
+const CUEVAULT_CAP_KEY = "cuevault:cap";
+function cuevaultCap() { try { return localStorage.getItem(CUEVAULT_CAP_KEY) || ""; } catch (e) { return ""; } }
+function cuevaultSetCap(t) { try { if (t) localStorage.setItem(CUEVAULT_CAP_KEY, t); else localStorage.removeItem(CUEVAULT_CAP_KEY); } catch (e) { /* storage off */ } }
+
 function registerTools() {
   for (const name in SIMPLE_TOOLS) {
     defineTool(name, {
@@ -1533,6 +1541,90 @@ function registerTools() {
       handler: () => ({ text: responseFor(name), data: {} }),
     });
   }
+
+  // pair — the bouncer's handshake. Takes the code printed in the broker console
+  // and trades it for a capability token, which the broker binds to THIS origin.
+  // The code is the disposable that travels; the model and vault never do.
+  defineTool("pair", {
+    description: "pair this web face with the local CueVault broker using the code printed in the broker console (unlocks deep_infer)",
+    inputSchema: {
+      type: "object",
+      properties: { code: { type: "string", description: "the pairing code, e.g. ABCD-EFGH" } },
+      required: ["code"],
+    },
+    handler: async (args) => {
+      const code = String((args && args.code) || "").trim();
+      if (!code) return { text: "Paste the pairing code from the broker console: pair: XXXX-XXXX", data: { ok: false } };
+      try {
+        const r = await fetch("/api/pair", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: code }),
+        });
+        const body = await r.json().catch(() => ({}));
+        if (!r.ok || !body || !body.token) {
+          const why = (body && body.error) ? body.error : ("status " + r.status);
+          return { text: "Pairing failed — " + why + ".", data: { ok: false } };
+        }
+        cuevaultSetCap(body.token);
+        const hrs = Math.round((body.ttl || 0) / 3600);
+        return { text: "Paired with the local broker — the big model is unlocked for ~" + hrs + "h. Try: deep: <your prompt>", data: { ok: true } };
+      } catch (e) {
+        return { text: "No broker to pair with. Start the CueVault broker (serve.py) on this machine first.", data: { ok: false, connected: false } };
+      }
+    },
+  });
+
+  // unpair — forget the capability on this device. The broker keeps its copy
+  // until it expires, but this face can no longer present it.
+  defineTool("unpair", {
+    description: "forget the local CueVault pairing on this device (locks deep_infer)",
+    inputSchema: NO_ARGS,
+    handler: () => { cuevaultSetCap(""); return { text: "Unpaired. deep_infer is locked until you pair again.", data: { ok: true } }; },
+  });
+
+  // deep_infer — the CueVault door, now gated by the bouncer. Presents the
+  // capability token; on 401 it drops the token and asks for a re-pair. Only
+  // works when the local broker is running; on public Pages the fetch fails and
+  // we say so plainly rather than fake a reply (source-fidelity).
+  defineTool("deep_infer", {
+    description: "send a prompt to the bigger local model (Qwen via the local CueVault broker) for heavyweight reasoning or long-form writing; the exchange is saved to the local vault. Requires pairing first.",
+    inputSchema: {
+      type: "object",
+      properties: { prompt: { type: "string", description: "the full prompt for the big model" } },
+      required: ["prompt"],
+    },
+    handler: async (args) => {
+      const prompt = String((args && args.prompt) || "").trim();
+      if (!prompt) return { text: "Give me a prompt for the big model.", data: { ok: false } };
+      const token = cuevaultCap();
+      if (!token) return { text: "Not paired yet. Read the code from the broker console and type: pair: XXXX-XXXX", data: { ok: false, paired: false } };
+      try {
+        const r = await fetch("/api/infer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+          body: JSON.stringify({ prompt: prompt }),
+        });
+        if (r.status === 401) {
+          cuevaultSetCap("");
+          const b = await r.json().catch(() => ({}));
+          return { text: "The door rejected the pairing (" + ((b && b.error) || "401") + "). Re-pair: pair: XXXX-XXXX", data: { ok: false, paired: false } };
+        }
+        const body = await r.json().catch(() => ({}));
+        if (!r.ok || !body || typeof body.reply !== "string") {
+          const why = (body && body.error) ? body.error : ("status " + r.status);
+          return { text: "The big model didn't answer — " + why + ".", data: { ok: false } };
+        }
+        const tail = body.saved ? "\n\n_landed in vault as " + body.saved + "_" : "";
+        return { text: body.reply + tail, data: { ok: true, model: body.model, saved: body.saved } };
+      } catch (e) {
+        return {
+          text: "The local model isn't connected. Run the CueVault broker (serve.py) on this machine to reach the big Qwen.",
+          data: { ok: false, connected: false },
+        };
+      }
+    },
+  });
 
   defineTool("status_on", {
     description: "full status of one track (project) or routine by name",
@@ -1639,6 +1731,17 @@ function registerTools() {
 // Map a user message to a tool call: the deterministic router picks the tool
 // and fills its args; anything unrecognized routes to `converse`.
 function routeToTool(text) {
+  // CueVault bouncer + door, deterministic so they fire every time:
+  //   "pair: <code>"   trades the broker's code for a capability token
+  //   "unpair"         forgets the capability on this device
+  //   "deep: <prompt>" routes to the bigger local model (gated by the capability)
+  // deep_infer / pair / unpair are also real tools the in-browser model can pick.
+  const pairM = /^\s*pair:\s*([\s\S]+)$/i.exec(text || "");
+  if (pairM && pairM[1].trim()) return { tool: "pair", args: { code: pairM[1].trim() } };
+  if (/^\s*unpair\s*$/i.test(text || "")) return { tool: "unpair", args: {} };
+  const deepM = /^\s*deep:\s*([\s\S]+)$/i.exec(text || "");
+  if (deepM && deepM[1].trim()) return { tool: "deep_infer", args: { prompt: deepM[1].trim() } };
+
   // Soften the opener first so politeness ("please", "can you …") never blocks a
   // tool. The original text still reaches the model in the converse fallback.
   const t = stripPolitePrefix(text);
