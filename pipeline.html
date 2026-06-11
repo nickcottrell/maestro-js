@@ -9,7 +9,7 @@
          revalidated). Keep in step with index.html; bump on every deploy.
          Read it in the console with  MAESTRO_JS.version -->
     <script>
-      window.MAESTRO_JS = { version: "v0.6.5", built: "2026-06-01", view: "pipeline" };
+      window.MAESTRO_JS = { version: "v0.6.9", built: "2026-06-10", view: "pipeline" };
       console.log(
         "%c maestro-js " + window.MAESTRO_JS.version +
         " %c pipeline · " + window.MAESTRO_JS.built + " ",
@@ -25,12 +25,14 @@
          but Haberdash itself stays so the off state is vanilla Haberdash. -->
     <link rel="stylesheet" href="https://nickcottrell.github.io/haberdash/haberdash.css">
 
-    <!-- Spectra-injected VRGB tokens override Haberdash defaults. In the
-         maestro-js this is the snapshotted theme that Ninja A captured. -->
-    <link id="vrgb-tokens" rel="stylesheet" href="./static/css/spectra-theme.css?v=v0.6.2">
+    <!-- Spectra live VRGB tokens override Haberdash defaults. Injected at
+         runtime by the shared loader below; the onstage/backstage style toggle
+         flips this layer via its .disabled flag (see pipeline.js). -->
+    <style id="vrgb-tokens">/* Tokens injected here by the Spectra Theme Loader */</style>
+    <script src="./static/js/spectra-theme-loader.js?v=v0.6.9"></script>
 
     <!-- Pipeline layout-only CSS: positioning + substrate-hide rules. -->
-    <link id="pipelineStyle" rel="stylesheet" href="./static/css/pipeline.css?v=v0.6.2">
+    <link id="pipelineStyle" rel="stylesheet" href="./static/css/pipeline.css?v=v0.6.9">
 
     <!-- Substrate mode CSS, lifted verbatim from the live layout.html so
          the substrate-toggle on the dock keeps working in the demo. -->
@@ -596,9 +598,9 @@
     </div>
 
     <!-- Take primitive (window.MaestroTakes) — Push mints a snapshot here. -->
-    <script src="./static/js/takes.js?v=v0.6.2" defer></script>
+    <script src="./static/js/takes.js?v=v0.6.9" defer></script>
     <!-- Re-anchors the synthetic week to today; defer keeps it before pipeline.js. -->
-    <script src="./static/js/substrate-date.js?v=v0.6.2" defer></script>
-    <script src="./static/js/pipeline.js?v=v0.6.2" defer></script>
+    <script src="./static/js/substrate-date.js?v=v0.6.9" defer></script>
+    <script src="./static/js/pipeline.js?v=v0.6.9" defer></script>
 </body>
 </html>
