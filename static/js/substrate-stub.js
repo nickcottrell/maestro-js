@@ -411,6 +411,17 @@
 
   function stubFetch(input, init) {
     var url = (typeof input === 'string') ? input : (input && input.url) || '';
+    // Pass external (cross-origin) calls straight to the real network. The stub
+    // only fakes this demo's OWN same-origin backend; services like the Spectra
+    // theme endpoint (…amazonaws.com/prod/api/...) legitimately carry "/api/" in
+    // their path and must not be intercepted.
+    if (/^https?:\/\//i.test(url)) {
+      try {
+        if (new URL(url).origin !== window.location.origin) {
+          return realFetch(input, init);
+        }
+      } catch (e) { /* malformed URL — fall through to path matching */ }
+    }
     // Pass through anything that isn't /api/.
     if (url.indexOf('/api/') === -1) {
       return realFetch(input, init);
