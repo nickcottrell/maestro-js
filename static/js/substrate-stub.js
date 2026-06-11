@@ -432,6 +432,14 @@
     var apiIdx = path.indexOf('/api/');
     path = path.slice(apiIdx);
 
+    // CueVault broker endpoints are REAL even on the same origin: in local dev
+    // the broker serves BOTH the page AND /api/pair, /api/infer, so the
+    // cross-origin test above won't catch them. Never stub these -- let them
+    // reach the broker, or pairing/inference silently 404s against the stub.
+    if (path.indexOf('/api/pair') === 0 || path.indexOf('/api/infer') === 0) {
+      return realFetch(input, init);
+    }
+
     // Route table -- exact and prefix matches.
     if (path === '/api/gallery' || path.indexOf('/api/gallery?') === 0) {
       // POST = save; GET = list. Either way: empty/ok in demo.

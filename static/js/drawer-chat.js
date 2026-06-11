@@ -65,7 +65,7 @@ const log = makeLog("drawer");
 
 // Iteration build stamp — bump every change so a reload is verifiable. If the
 // console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.11 · infer-40 · cuevault-bouncer";
+const BUILD = "v0.6.12 · infer-41 · cuevault-live-pair";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
 const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
@@ -1525,13 +1525,92 @@ function registerSkills() {
   });
 }
 
-// ---------- CueVault capability (the bouncer's client half) ----------
+// ---------- CueVault capability + broker (the bouncer's client half) ----------
 // The capability token minted at pair time, kept per-origin in localStorage and
-// presented as a Bearer on every /api/infer call. Cleared on unpair or on a 401
-// (expired / revoked / origin mismatch), which forces a re-pair.
+// presented as a Bearer on every /api call. Cleared on unpair or on a 401
+// (expired / revoked / origin mismatch), which forces a re-pair. The broker URL
+// is configurable because the public github.io face must be TOLD where its
+// local broker lives; same-origin local dev resolves to the same default.
 const CUEVAULT_CAP_KEY = "cuevault:cap";
+const CUEVAULT_BROKER_KEY = "cuevault:broker";
+const CUEVAULT_BROKER_DEFAULT = "http://localhost:8765";
+
 function cuevaultCap() { try { return localStorage.getItem(CUEVAULT_CAP_KEY) || ""; } catch (e) { return ""; } }
 function cuevaultSetCap(t) { try { if (t) localStorage.setItem(CUEVAULT_CAP_KEY, t); else localStorage.removeItem(CUEVAULT_CAP_KEY); } catch (e) { /* storage off */ } }
+function cuevaultBroker() { try { return (localStorage.getItem(CUEVAULT_BROKER_KEY) || CUEVAULT_BROKER_DEFAULT).replace(/\/+$/, ""); } catch (e) { return CUEVAULT_BROKER_DEFAULT; } }
+function cuevaultSetBroker(url) { try { if (url) localStorage.setItem(CUEVAULT_BROKER_KEY, url.replace(/\/+$/, "")); } catch (e) { /* storage off */ } }
+
+// Trade a pairing code for a capability token. Throws on transport failure (no
+// broker reachable); returns {ok:false,error} on a refusal the broker answered.
+async function cuevaultPairRequest(code) {
+  const r = await fetch(cuevaultBroker() + "/api/pair", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: code }),
+  });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok || !body || !body.token) {
+    return { ok: false, error: (body && body.error) ? body.error : ("status " + r.status) };
+  }
+  cuevaultSetCap(body.token);
+  return { ok: true, ttl: body.ttl || 0 };
+}
+
+// ---------- pairing lightbox (reuses the Haberdash #pairLightbox markup) ------
+function cuevaultPairStatus(text, kind) {
+  const s = document.getElementById("pairStatus");
+  if (s) { s.textContent = text || ""; s.dataset.kind = kind || ""; }
+}
+
+function cuevaultOpenPair() {
+  const box = document.getElementById("pairLightbox");
+  if (!box) return;
+  const broker = document.getElementById("pairBroker");
+  const code = document.getElementById("pairCode");
+  if (broker) broker.value = cuevaultBroker();
+  if (code) code.value = "";
+  cuevaultPairStatus("", "");
+  box.style.display = "";
+  if (code) setTimeout(() => code.focus(), 60);
+}
+
+function cuevaultClosePair() {
+  const box = document.getElementById("pairLightbox");
+  if (box) box.style.display = "none";
+}
+
+async function cuevaultSubmitPair() {
+  const codeEl = document.getElementById("pairCode");
+  const brokerEl = document.getElementById("pairBroker");
+  const code = (codeEl && codeEl.value || "").trim();
+  if (brokerEl && brokerEl.value.trim()) cuevaultSetBroker(brokerEl.value.trim());
+  if (!code) { cuevaultPairStatus("Paste the code the broker printed.", "error"); return; }
+  cuevaultPairStatus("Pairing…", "");
+  try {
+    const res = await cuevaultPairRequest(code);
+    if (res.ok) { cuevaultPairStatus("Connected.", "ok"); setTimeout(cuevaultClosePair, 750); }
+    else { cuevaultPairStatus("Failed: " + res.error, "error"); }
+  } catch (err) {
+    cuevaultPairStatus("No broker reachable at " + cuevaultBroker() + ". Is it running?", "error");
+  }
+}
+
+function cuevaultWirePair() {
+  const link = document.getElementById("cuevaultConnectLink");
+  if (link) link.addEventListener("click", (ev) => { ev.preventDefault(); cuevaultOpenPair(); });
+  const box = document.getElementById("pairLightbox");
+  if (!box) return;
+  const submit = document.getElementById("pairSubmitBtn");
+  const cancel = document.getElementById("pairCancelBtn");
+  const close = document.getElementById("pairClose");
+  const backdrop = document.getElementById("pairBackdrop");
+  if (submit) submit.addEventListener("click", cuevaultSubmitPair);
+  [cancel, close, backdrop].forEach((el) => { if (el) el.addEventListener("click", cuevaultClosePair); });
+  box.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") { ev.preventDefault(); cuevaultSubmitPair(); }
+    else if (ev.key === "Escape") { cuevaultClosePair(); }
+  });
+}
 
 function registerTools() {
   for (const name in SIMPLE_TOOLS) {
@@ -1556,21 +1635,12 @@ function registerTools() {
       const code = String((args && args.code) || "").trim();
       if (!code) return { text: "Paste the pairing code from the broker console: pair: XXXX-XXXX", data: { ok: false } };
       try {
-        const r = await fetch("/api/pair", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code: code }),
-        });
-        const body = await r.json().catch(() => ({}));
-        if (!r.ok || !body || !body.token) {
-          const why = (body && body.error) ? body.error : ("status " + r.status);
-          return { text: "Pairing failed — " + why + ".", data: { ok: false } };
-        }
-        cuevaultSetCap(body.token);
-        const hrs = Math.round((body.ttl || 0) / 3600);
+        const res = await cuevaultPairRequest(code);
+        if (!res.ok) return { text: "Pairing failed — " + res.error + ".", data: { ok: false } };
+        const hrs = Math.round((res.ttl || 0) / 3600);
         return { text: "Paired with the local broker — the big model is unlocked for ~" + hrs + "h. Try: deep: <your prompt>", data: { ok: true } };
       } catch (e) {
-        return { text: "No broker to pair with. Start the CueVault broker (serve.py) on this machine first.", data: { ok: false, connected: false } };
+        return { text: "No broker to pair with. Start the CueVault broker on this machine first.", data: { ok: false, connected: false } };
       }
     },
   });
@@ -1598,17 +1668,21 @@ function registerTools() {
       const prompt = String((args && args.prompt) || "").trim();
       if (!prompt) return { text: "Give me a prompt for the big model.", data: { ok: false } };
       const token = cuevaultCap();
-      if (!token) return { text: "Not paired yet. Read the code from the broker console and type: pair: XXXX-XXXX", data: { ok: false, paired: false } };
+      if (!token) {
+        cuevaultOpenPair();
+        return { text: "Not connected yet — opening the connect panel. Paste the code your broker printed.", data: { ok: false, paired: false } };
+      }
       try {
-        const r = await fetch("/api/infer", {
+        const r = await fetch(cuevaultBroker() + "/api/infer", {
           method: "POST",
           headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
           body: JSON.stringify({ prompt: prompt }),
         });
         if (r.status === 401) {
           cuevaultSetCap("");
+          cuevaultOpenPair();
           const b = await r.json().catch(() => ({}));
-          return { text: "The door rejected the pairing (" + ((b && b.error) || "401") + "). Re-pair: pair: XXXX-XXXX", data: { ok: false, paired: false } };
+          return { text: "The door rejected the pairing (" + ((b && b.error) || "401") + ") — opening the connect panel to re-pair.", data: { ok: false, paired: false } };
         }
         const body = await r.json().catch(() => ({}));
         if (!r.ok || !body || typeof body.reply !== "string") {
@@ -1618,8 +1692,9 @@ function registerTools() {
         const tail = body.saved ? "\n\n_landed in vault as " + body.saved + "_" : "";
         return { text: body.reply + tail, data: { ok: true, model: body.model, saved: body.saved } };
       } catch (e) {
+        cuevaultOpenPair();
         return {
-          text: "The local model isn't connected. Run the CueVault broker (serve.py) on this machine to reach the big Qwen.",
+          text: "Couldn't reach the local model at " + cuevaultBroker() + ". Start the CueVault broker on your machine, then connect.",
           data: { ok: false, connected: false },
         };
       }
@@ -2419,6 +2494,7 @@ async function main() {
   adoptLatestTake();
   wireTakeListener(); // live-adopt future pushes from the pipeline window
   registerTools(); // MCP-shaped registry; handlers read substrate at call-time
+  cuevaultWirePair(); // bind the "connect" link + pairing lightbox to the broker
   log.info("fixtures loaded · scripted-fallback + substrate ("
     + (substrate ? (substrate.projects ? substrate.projects.length : 0) : "?")
     + " projects, "

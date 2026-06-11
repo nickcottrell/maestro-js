@@ -4,12 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>cue-vox js</title>
+    <!-- Empty data-URI icon: suppresses the browser's automatic /favicon.ico
+         request so it stops 404-ing in the console. -->
+    <link rel="icon" href="data:,">
+
 
     <!-- Build version — inline so it is NEVER cache-stale (the HTML is always
          revalidated). This is the human-visible build label: bump it on every
          deploy. Read it any time in the console with  MAESTRO_JS.version -->
     <script>
-      window.MAESTRO_JS = { version: "v0.6.9", built: "2026-06-10" };
+      window.MAESTRO_JS = { version: "v0.6.12", built: "2026-06-11" };
       console.log(
         "%c maestro-js " + window.MAESTRO_JS.version +
         " %c " + window.MAESTRO_JS.built + " ",
@@ -29,13 +33,13 @@
     <!-- Spectra Theme Loader — live VRGB theme from the Spectra endpoint,
          injected into #vrgb-tokens above. Single source of truth: no snapshot,
          no fallback. Shared across index / pipeline / monitor. -->
-    <script src="static/js/spectra-theme-loader.js?v=v0.6.9"></script>
+    <script src="static/js/spectra-theme-loader.js?v=v0.6.12"></script>
 
     <!-- Shared icon glyphs -->
-    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.6.9">
+    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.6.12">
 
     <!-- Layout/Structure (cue-vox-specific) -->
-    <link rel="stylesheet" href="static/css/style.css?v=v0.6.9">
+    <link rel="stylesheet" href="static/css/style.css?v=v0.6.12">
 
     <!-- maestro-js state dot extensions: loading (amber) + ready (green) -->
     <style>
@@ -63,10 +67,10 @@
     <script src="https://cdn.jsdelivr.net/npm/marked@14/marked.min.js"></script>
 
     <!-- Branded console logger — fires startup banner; classic scripts read window.SpectraLog -->
-    <script type="module" src="static/js/log.js?v=v0.6.9"></script>
+    <script type="module" src="static/js/log.js?v=v0.6.12"></script>
 
     <!-- WebLLM loader (Ninja B owns; safe to include early so it preloads) -->
-    <script type="module" src="static/js/webllm-loader.js?v=v0.6.9"></script>
+    <script type="module" src="static/js/webllm-loader.js?v=v0.6.12"></script>
 </head>
 <body>
     <!-- Drop Viewer Overlay -->
@@ -92,6 +96,7 @@
             <span class="status-dot" id="drawerStatusDot" data-state="idle"></span>
             <span class="status-text" id="drawerStatusText">idle</span>
             <a href="#" class="drawer-status__stop-link" id="drawerStopLink" style="display: none;">stop audio</a>
+            <a href="#" class="drawer-status__connect-link" id="cuevaultConnectLink" aria-label="Connect to your local model">connect</a>
         </div>
 
         <!-- Text Input -->
@@ -223,27 +228,53 @@
         </div>
     </div>
 
+    <!-- CueVault Pairing Lightbox — the bouncer's handshake surface. The public
+         face reaches a local broker; you paste the code the broker printed, and
+         the model/data never leave that machine. Reuses the Haberdash lightbox
+         component; logic lives in drawer-chat.js (where the capability lives). -->
+    <div class="lightbox cuevault-pair" id="pairLightbox" role="dialog" aria-modal="true" aria-labelledby="pairTitle" style="display: none;">
+        <div class="lightbox__backdrop" id="pairBackdrop"></div>
+        <article class="lightbox__content">
+            <header class="lightbox__header">
+                <h3 class="lightbox__title" id="pairTitle">Connect to your local model</h3>
+                <button class="lightbox__close" id="pairClose" aria-label="Close">&times;</button>
+            </header>
+            <div class="lightbox__body">
+                <p class="cuevault-pair__hint">Start the CueVault broker on your machine, then paste the pairing code it printed. The model and your data stay on that machine — only the code travels.</p>
+                <label class="cuevault-pair__label" for="pairBroker">Broker</label>
+                <input class="form__input cuevault-pair__field" id="pairBroker" type="text" value="http://localhost:8765" spellcheck="false" autocapitalize="off" autocomplete="off">
+                <label class="cuevault-pair__label" for="pairCode">Pairing code</label>
+                <input class="form__input cuevault-pair__field" id="pairCode" type="text" placeholder="XXXX-XXXX" spellcheck="false" autocapitalize="characters" autocomplete="off">
+                <p class="cuevault-pair__status" id="pairStatus" data-kind="" aria-live="polite"></p>
+            </div>
+            <footer class="lightbox__footer">
+                <button class="btn btn--secondary" id="pairCancelBtn">Cancel</button>
+                <button class="btn btn--primary" id="pairSubmitBtn">Pair</button>
+            </footer>
+        </article>
+    </div>
+
     <!-- Take primitive (window.MaestroTakes): push snapshots shared via
          localStorage across the chat + pipeline windows. -->
-    <script src="static/js/takes.js?v=v0.6.9"></script>
+    <script src="static/js/takes.js?v=v0.6.12"></script>
 
     <!-- Re-anchors the synthetic week to today (window.reanchorSubstrate).
          Classic script so both the drawer module and pipeline.js can call it;
          must load before drawer-chat runs. -->
-    <script src="static/js/substrate-date.js?v=v0.6.9"></script>
+    <script src="static/js/substrate-date.js?v=v0.6.12"></script>
 
     <!-- Substrate stub: fakes Socket.IO + Flask backend. MUST load before app.js. -->
-    <script src="static/js/substrate-stub.js?v=v0.6.9"></script>
+    <script src="static/js/substrate-stub.js?v=v0.6.12"></script>
 
     <!-- Token model (Ninja B owns) -->
-    <script type="module" src="static/js/tokens.js?v=v0.6.9"></script>
+    <script type="module" src="static/js/tokens.js?v=v0.6.12"></script>
 
     <!-- Application Script -->
-    <script src="static/js/app.js?v=v0.6.9"></script>
+    <script src="static/js/app.js?v=v0.6.12"></script>
 
     <!-- Drawer chat wiring (Ninja B owns; binds drawer to substrate-stub + WebLLM + voice).
          voice.js (TTS + push-to-talk) loads once as a module import of this file, so
          window.SpectraVoice and the drawer share a single instance/state. -->
-    <script type="module" src="static/js/drawer-chat.js?v=v0.6.9"></script>
+    <script type="module" src="static/js/drawer-chat.js?v=v0.6.12"></script>
 </body>
 </html>

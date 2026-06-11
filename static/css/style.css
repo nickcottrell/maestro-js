@@ -2760,3 +2760,58 @@ body {
   font-size: var(--font-size-sm, 0.875rem);
   color: var(--text-secondary, #888);
 }
+
+/* ----------------------------------------------------------------------------
+   CueVault pairing lightbox — single-line fields (not the 280px editor textarea
+   the generic .text-input assumes) plus the drawer "connect" affordance.
+   ------------------------------------------------------------------------- */
+.drawer-status__connect-link {
+  margin-left: auto;
+  font-size: var(--font-size-sm, 0.875rem);
+  color: var(--text-secondary, #888);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.drawer-status__connect-link:hover {
+  color: var(--primary, var(--text, #fff));
+}
+
+.cuevault-pair .lightbox__body {
+  padding: var(--space-lg, 1rem) var(--space-xl, 1.5rem);
+}
+
+.cuevault-pair__hint {
+  margin: 0 0 var(--space-md, 0.75rem);
+  font-size: var(--font-size-sm, 0.875rem);
+  line-height: var(--line-height-relaxed, 1.7);
+  color: var(--text-secondary, #888);
+}
+
+.cuevault-pair__label {
+  display: block;
+  margin: var(--space-md, 0.75rem) 0 var(--space-xs, 0.25rem);
+  font-size: var(--font-size-sm, 0.875rem);
+  color: var(--text-secondary, #888);
+}
+
+.cuevault-pair__field.form__input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 0;
+}
+
+#pairCode.cuevault-pair__field {
+  font-family: ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cuevault-pair__status {
+  margin: var(--space-md, 0.75rem) 0 0;
+  min-height: 1.2em;
+  font-size: var(--font-size-sm, 0.875rem);
+}
+
+.cuevault-pair__status[data-kind="ok"] { color: var(--state-speaking, #00d27a); }
+.cuevault-pair__status[data-kind="error"] { color: #d6452f; }

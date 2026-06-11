@@ -49,6 +49,16 @@ _OLLAMA = os.environ.get("CUEVAULT_OLLAMA", "http://localhost:11434").rstrip("/"
 _VAULT = os.environ.get("CUEVAULT_VAULT", "").strip()
 _VAULT_PY = os.environ.get("CUEVAULT_VAULT_PY", sys.executable)
 _CAP_TTL = int(os.environ.get("CUEVAULT_CAP_TTL", "43200"))
+# Origins allowed to reach /api cross-origin. The public github.io face is the
+# whole point of this lane; localhost stays for same-machine dev. Anything else
+# is refused at the CORS layer (belt) and the origin-bound capability
+# (suspenders). Override with CUEVAULT_ALLOWED_ORIGINS (comma-separated).
+_ALLOWED_ORIGINS = set(
+    o.strip() for o in os.environ.get(
+        "CUEVAULT_ALLOWED_ORIGINS",
+        "https://nickcottrell.github.io,http://localhost:8765,http://127.0.0.1:8765",
+    ).split(",") if o.strip()
+)
 
 # --- bouncer state (in-memory; broker restart -> re-pair) ---------------------
 # Unambiguous alphabet (no 0/O/1/I/L) so the code is easy to read off a console
@@ -159,13 +169,39 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         self.send_header("Expires", "0")
         super().end_headers()
 
+    def _send_cors(self):
+        """Echo an allowlisted Origin so the browser will read cross-origin /api
+        responses. Same-origin local dev needs none of this; it is the public
+        github.io face reaching the local broker that does."""
+        origin = self.headers.get("Origin", "")
+        if origin in _ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+
     def _send_json(self, code, payload):
         body = json.dumps(payload).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        self._send_cors()
         self.end_headers()
         self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        # CORS + Private Network Access preflight. A public https page reaching
+        # http://localhost is a public->private request; Chrome only allows it
+        # if we grant it here. We answer only for allowlisted origins.
+        origin = self.headers.get("Origin", "")
+        self.send_response(204)
+        if origin in _ALLOWED_ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+            self.send_header("Access-Control-Max-Age", "600")
+            if self.headers.get("Access-Control-Request-Private-Network") == "true":
+                self.send_header("Access-Control-Allow-Private-Network", "true")
+        self.end_headers()
 
     def _read_body(self):
         length = int(self.headers.get("Content-Length", 0) or 0)
