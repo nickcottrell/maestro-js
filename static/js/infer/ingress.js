@@ -26,7 +26,11 @@ const CFG = {
 export function configure(opts = {}) { for (const k in opts) if (k in CFG) CFG[k] = opts[k]; }
 export function config() { return Object.assign({}, CFG); }
 
-const SMALLTALK = /^\s*(hi|hey|hello|yo|sup|thanks?|thank you|ok(?:ay)?|cool|nice|great|who are you|what (?:can|else can) you do|what do you do|what are you|help|how are you|good (?:morning|afternoon|evening)|test(?:ing)?)\b/i;
+// NOTE: "help" is deliberately NOT here — it's a registered tool with a
+// deterministic command-list answer. This smalltalk guard runs before the regex
+// tool router below, so listing "help" here intercepted it and routed it to the
+// model instead of the help tool. Capability asks ("what can you do") stay.
+const SMALLTALK = /^\s*(hi|hey|hello|yo|sup|thanks?|thank you|ok(?:ay)?|cool|nice|great|who are you|what (?:can|else can) you do|what do you do|what are you|how are you|good (?:morning|afternoon|evening)|test(?:ing)?)\b/i;
 const KEY = (s) => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
 
 // stem() — deterministic canonical normalizer so question-variants collapse to

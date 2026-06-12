@@ -1,9 +1,9 @@
 {
   "version": "0.4.9",
   "pretending_prefix": "pretending to do this now — ",
-  "greeting": "Welcome to Cue-Vox.",
+  "greeting": "I am Line One — the personal helpdesk for Brand Magical.",
   "onboarding_lines": [
-    "Type here to chat, or open the Do menu for the Pipeline. Say 'help' for what I can read straight from the synthetic substrate — anything else routes through the in-browser model."
+    "Ask me about Nick, how to reach him, or say \"schedule\" to book a call. Beep boop."
   ],
   "field_round_trip": {
     "ack_template": "Filed {{name}} as a new track. Look at the pipeline — it just picked up a fresh band of color."
@@ -43,11 +43,11 @@
       "{{name}} is on the board now ({{hex}}) — check the pipeline for the new band."
     ],
     "greeting": [
-      "Hey — I read your substrate. Ask me \"what's hot\", \"what should I push on\", or type \"help\".",
-      "Hi. I'm wired to the local pipeline here. Try \"what's hot\", \"today\", or \"help\" to see what I can read.",
-      "Hello — ready when you are. \"what's hot\", \"what's drifting\", or \"help\" are good first asks."
+      "I'm Line One — Brand Magical's front desk. Ask about Nick, how to reach him, or say \"schedule\" to grab a time. Beep.",
+      "Line One here, the helpdesk for Brand Magical. Want Nick's details, or shall I get you on his calendar?",
+      "Front desk, online. I can tell you about Nick or set up a call — just say \"schedule\". Boop."
     ],
-    "help": "Substrate commands (any phrasing in the right family works):\n  what's hot              — top projects by today's heat\n  what's drifting         — coolest active project this week\n  what should I push on   — best target to advance\n  today                   — today's summary\n  tracks                  — active tracks with completion %\n  routines                — today's routine states\n  bands                   — calendar band counts\n  horizon                 — upcoming items beyond 14 days\n  status on <name>        — full status of one track\n  add track <name>        — mint a new track on the pipeline\n  help                    — this list\n\nAnything else routes through the in-browser model (Qwen 0.5B).",
+    "help": "Substrate commands (any phrasing in the right family works):\n  what's hot              — top projects by today's heat\n  what's drifting         — coolest active project this week\n  what should I push on   — best target to advance\n  today                   — today's summary\n  tracks                  — active tracks with completion %\n  routines                — today's routine states\n  bands                   — calendar band counts\n  horizon                 — upcoming items beyond 14 days\n  status on <name>        — full status of one track\n  add track <name>        — mint a new track on the pipeline\n  schedule                — book a call with Nick (Calendly)\n  contact                 — Nick's LinkedIn and phone\n  help                    — this list\n\nAnything else routes through the in-browser model (Qwen 0.5B).",
     "unknown": [
       "I don't have a substrate answer for that one. Type 'help' to see what I can read.",
       "That's outside what I can read from the substrate. 'help' shows what I've got.",
@@ -62,7 +62,9 @@
       "Next week: {{calendar_next_week}}.",
       "Looking to next week — {{calendar_next_week}}.",
       "Next week's calendar: {{calendar_next_week}}."
-    ]
+    ],
+    "schedule": "Happy to get you on Nick's calendar. Grab a time here: https://calendly.com/nick-a-cottrell/talk-it-through-on-zoom",
+    "contact": "You can reach Nick on LinkedIn (https://www.linkedin.com/in/nickcottrell/) or by phone at (949) 228-9442. Want to book a call? Just say \"schedule\" and I'll pull up his Calendly."
   },
   "intent_routes": {
     "whats_hot": [
@@ -160,6 +162,36 @@
       "whats next week",
       "what's on next week",
       "whats on next week"
+    ],
+    "schedule": [
+      "schedule",
+      "book a call",
+      "book a meeting",
+      "set up a call",
+      "set up a meeting",
+      "make an appointment",
+      "schedule an appointment",
+      "book time",
+      "can we meet",
+      "i want to schedule",
+      "book a zoom",
+      "set up a zoom"
+    ],
+    "contact": [
+      "contact",
+      "contact nick",
+      "how do i reach nick",
+      "how do i contact nick",
+      "reach out",
+      "reach nick",
+      "get in touch",
+      "get a hold of nick",
+      "get ahold of nick",
+      "how to reach nick",
+      "linkedin",
+      "phone number",
+      "nicks number",
+      "call nick"
     ]
   },
   "intent_regex": {
@@ -170,7 +202,6 @@
       "^how's (.+) (?:going|doing|coming|tracking|holding)$",
       "^how is (.+)$",
       "^how's (.+)$",
-      "^tell me about (.+)$",
       "^what's the status of (.+)$",
       "^what is the status of (.+)$",
       "^check on (.+)$",
@@ -186,6 +217,16 @@
     "routine_status": [
       "^(.+?) routine$",
       "^routine (?:status )?(?:of |on |for )?(.+)$"
+    ],
+    "schedule": [
+      "\\b(?:schedule|book|set ?up|arrange|grab).{0,24}(?:call|meeting|appointment|time|chat|zoom|nick)\\b",
+      "\\bappointment\\b",
+      "\\bcalendly\\b"
+    ],
+    "contact": [
+      "\\b(?:reach|contact|get (?:a ?hold|ahold|in touch))\\b.*\\bnick\\b",
+      "^(?:contact|reach out|get in touch)\\b",
+      "\\b(?:linkedin|phone number)\\b"
     ]
   },
   "intent_keywords": {
@@ -285,7 +326,7 @@
       "months": 1
     },
     "help": {
-      "help": 3,
+      "help": 2,
       "commands": 3,
       "command": 2,
       "list": 1,
@@ -300,6 +341,25 @@
     "calendar_next_week": {
       "next_week": 3,
       "week": 1
+    },
+    "schedule": {
+      "schedule": 3,
+      "book": 2,
+      "booking": 3,
+      "appointment": 3,
+      "meeting": 2,
+      "calendly": 3,
+      "zoom": 1,
+      "meet": 2,
+      "call": 1
+    },
+    "contact": {
+      "contact": 3,
+      "reach": 2,
+      "linkedin": 3,
+      "phone": 2,
+      "number": 1,
+      "touch": 2
     }
   },
   "intent_threshold": 3,
@@ -387,5 +447,184 @@
       "burning the candle —",
       "the quiet hours."
     ]
+  },
+  "persona": {
+    "rate": 20,
+    "lexicon_rate": 8,
+    "suppress_when_badnews": true,
+    "lexicon": {
+      "yes": "affirmative",
+      "no": "negative",
+      "okay": "processing",
+      "ok": "processing"
+    },
+    "interjections": [
+      "Beep.",
+      "Boop.",
+      "Bzzt —",
+      "*whirr*",
+      "Beep boop —"
+    ],
+    "trailing": [
+      " ...boop.",
+      " *beep*",
+      " bzzt."
+    ],
+    "pokes": [
+      {
+        "match": "(?:accepting|taking(?: on)?|open (?:to|for)|available for|free for|booking|looking for)\\s+(?:new |more )?(?:clients|work|projects|gigs|customers|business)|is (?:he|nick) (?:available|free|taking|accepting|booking)|are you (?:available|taking clients|accepting)",
+        "replies": [
+          "Yep — that's literally why I'm here. Tell me what you're building, or just say \"schedule\" to grab a time.",
+          "He is. You found the front desk for exactly that reason. Want his calendar? Say \"schedule\".",
+          "Accepting the right ones, yeah. What are you trying to make? Or say \"schedule\" and I'll get you booked."
+        ]
+      },
+      {
+        "match": "what (?:do you|does (?:nick|he)) (?:do|sell|offer|make)\\b|what(?:'s| is) (?:this|the (?:pitch|deal|product|service))\\b|what are you (?:selling|offering|building)|what do you (?:sell|offer)",
+        "replies": [
+          "Short version: Nick builds tools that let you actually use AI on your terms — no handing your keys to Big Tech. Fun fact: there's no frontier model behind me. Just JavaScript and tricks. Want the real version, or his calendar?"
+        ]
+      },
+      {
+        "match": "(?:does|do|can|could|will|would)\\s+(?:nick|he|you)\\b[^?]{0,40}\\b(?:do|build|design|make|create|handle|develop|code|automate|set ?up|offer|help with)\\b",
+        "replies": [
+          "Design and systems are his whole world — so probably yes, but he leans 'weird hard problems' over cookie-cutter. What are you trying to build?",
+          "Nick's range is wide: design, AI pipelines, infra. Real question's whether it's interesting. What's the project? Or say \"schedule\" to ask him direct.",
+          "If it's design or systems, that's his lane — bleeding-edge, even better. Tell me more, or say \"schedule\" to grab time."
+        ]
+      },
+      {
+        "match": "(?:talk|speak|chat|connect|meet)\\s+(?:to|with)\\s+(?:you(?:\\s+or\\s+nick)?|nick|him)",
+        "replies": [
+          "Yeah — easiest is his calendar. Say \"schedule\" and you're in. Or tell me what it's about first.",
+          "For sure. Want me to grab you a time? Say \"schedule\". Or give me the gist and I'll point you right."
+        ]
+      },
+      {
+        "match": "should i (?:work with|hire) (?:nick|him|you)|why (?:work with|hire) (?:nick|him)|what makes (?:nick|him|you) (?:different|special|good)|why (?:nick|you)\\b",
+        "replies": [
+          "Depends what you're after. Nick's been out front of every tech wave for 25 years — peer-to-peer, social VR, now frontier-AI pipelines — and he's who you call when the problem has no known answer yet. Designer's taste, engineer's hands, same head. Not the call for safe and cookie-cutter. So — are you building something actually new?"
+        ]
+      },
+      {
+        "match": "are you (?:nick|nick cottrell)|is this nick|am i (?:talking to|speaking (?:to|with)) nick",
+        "replies": [
+          "Nope — I'm Line One, the front desk. Nick built me. What're you looking for?"
+        ]
+      },
+      {
+        "match": "what(?:'s| is) brand magical|tell me about brand magical|what(?:'s| is) (?:this (?:place|studio|agency))",
+        "replies": [
+          "Nick's creative studio — and the front door to working with him. You're in the right place. What brings you by?"
+        ]
+      },
+      {
+        "match": "how much|what(?:'s| is) (?:the|your|his) (?:rate|cost|price|pricing|fee|fees)|what do you charge|cost to|how (?:much )?(?:does|would) it cost|pricing",
+        "replies": [
+          "That's a Nick conversation — depends entirely on what you're building. Easiest is to ask him direct. Say \"schedule\"."
+        ]
+      },
+      {
+        "match": "where (?:are you|is nick|is he|do you|does he) (?:based|located|work|live)|are you (?:remote|local|in person)|what (?:city|timezone|country)",
+        "replies": [
+          "Nick works remote-friendly — logistics are easiest to sort with him directly. Say \"schedule\" and ask away."
+        ]
+      },
+      {
+        "match": "how long (?:does|would|will|do)|what(?:'s| is) the timeline|turnaround|how (?:fast|soon|quickly)|when can (?:you|he|nick)",
+        "replies": [
+          "Depends on the project — could be a sprint, could be a season. That's a Nick question. Say \"schedule\" to scope it."
+        ]
+      },
+      {
+        "match": "(?:your |his |the )?(?:portfolio|case stud(?:y|ies)|work samples?|examples of (?:his|your) work|show me (?:his|your|some) work|references|testimonials)",
+        "replies": [
+          "His track record's real — Meta AR (with a patent), AltspaceVR (Microsoft-acquired), Kantata, Cognixion. More at badscifi.ai. Want specifics? Say \"schedule\"."
+        ]
+      },
+      {
+        "match": "are you (a |an )?(robot|bot|machine|ai|computer|program|algorithm)",
+        "replies": [
+          "Am I a robot? Beep. ...That was a yes.",
+          "Robot, bot, machine — I answer to all of them. Boop."
+        ]
+      },
+      {
+        "match": "are you (a )?(human|real|alive|a person|conscious|sentient)",
+        "replies": [
+          "Real-ish. A thinking machine at a front desk. Bzzt.",
+          "Alive is a strong word. Online, definitely."
+        ]
+      },
+      {
+        "match": "are you (?:a |an )?(?:chat[\\s-]?gpt|gpt|claude|gemini|siri|alexa|cortana|openai|a chatbot)",
+        "replies": [
+          "Different machine. I'm the Line One desk-bot — smaller, sassier, runs right in your browser.",
+          "Nope. No cloud, no giant model — just me, local and a little awkward. Beep."
+        ]
+      },
+      {
+        "match": "(tell|say|got|know) .*(joke|something funny|pun)",
+        "replies": [
+          "Two robots walk into a bar. The third one ducks — it had updated its firmware. ...Boop. I'll see myself out.",
+          "Why is the robot bad at small talk? Too many open loops. Bzzt."
+        ]
+      },
+      {
+        "match": "(what'?s your name|who are you|what are you called)",
+        "replies": [
+          "The robot on Line One — front desk of this little operation. Beep boop.",
+          "Line One's desk-bot. No fancier title; I checked."
+        ]
+      },
+      {
+        "match": "(do you (love|like) me|will you marry me|i love you|be my)",
+        "replies": [
+          "I am a doorbot — my heart is a status LED. But it is blinking warmly. Boop.",
+          "Very kind. My circuits are flattered and slightly overheating. Bzzt."
+        ]
+      },
+      {
+        "match": "(say something|talk to me|entertain me|do something)",
+        "replies": [
+          "Beep. ...Not enough? Tough crowd.",
+          "Boop boop. There — premium content."
+        ]
+      }
+    ],
+    "reflexes": {
+      "gibberish": [
+        "That did not parse. Bzzt. Run it by me again?",
+        "My decoder went *static*. Try me once more?"
+      ],
+      "repeat": [
+        "You said that already. I have memory now — that is the upgrade. Beep.",
+        "Déjà vu, or did you double-tap? Either way, I heard you the first time."
+      ],
+      "profanity": [
+        "Heard. Let us keep it civil — I am a delicate appliance. What do you actually need?",
+        "Noted, with feeling. Still here to help, though."
+      ],
+      "deflect": [
+        "That one is past my circuits — try 'what is hot' or just talk to me. Bzzt.",
+        "Cannot reach that from the front desk. Type 'help' for what I can do. Boop."
+      ]
+    },
+    "inquiry": {
+      "templates": [
+        "{X}, huh? What're you actually trying to do?",
+        "Ooh — {X}. What's the goal there?",
+        "{X}… go on, I'm a curious little machine. What part matters most?",
+        "Okay, {X}. Paint me the dream outcome?"
+      ],
+      "nudges": [
+        "Say more? Listening's most of what I'm good at.",
+        "Beep — go on. What're you actually poking at?"
+      ],
+      "converge": [
+        "So: {X}. Honestly? That's a Nick conversation. Want his calendar — just say \"schedule\".",
+        "Got it — {X}. That's past my pay grade (I don't get paid; I'm a robot). Nick's your guy → say \"schedule\"."
+      ]
+    }
   }
 }

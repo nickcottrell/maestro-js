@@ -40,14 +40,18 @@ var pullHistory = { loaded: false, timestamps: {} };
 
 
 // Sound effects
+// Relative paths (no leading slash) so they resolve under the deploy's base
+// path. GitHub Pages serves this project from /maestro-js/, so an absolute
+// "/static/sounds/..." resolved to the domain root (404, silent in prod). Every
+// other asset in index.html is already relative — these now match.
 var sfx = {
-  record: new Audio("/static/sounds/record.wav"),
-  ping: new Audio("/static/sounds/ping.wav"),
-  error: new Audio("/static/sounds/error.wav"),
-  thinking: new Audio("/static/sounds/thinking.wav"),
-  affirmative: new Audio("/static/sounds/affirmative.wav"),
-  negatory: new Audio("/static/sounds/negatory.wav"),
-  working: new Audio("/static/sounds/working.wav")
+  record: new Audio("static/sounds/record.wav"),
+  ping: new Audio("static/sounds/ping.wav"),
+  error: new Audio("static/sounds/error.wav"),
+  thinking: new Audio("static/sounds/thinking.wav"),
+  affirmative: new Audio("static/sounds/affirmative.wav"),
+  negatory: new Audio("static/sounds/negatory.wav"),
+  working: new Audio("static/sounds/working.wav")
 };
 sfx.thinking.loop = true;
 sfx.working.loop = true;
@@ -2163,6 +2167,47 @@ function addSystemMessage(text) {
   conversation.scrollTop = conversation.scrollHeight;
 }
 
+// The "Pins" Do-menu demo: after the held settings pin, drop a how-to-steer
+// block so the visitor knows what to change and what to ask. Semantic markup —
+// the card styling carries the look (see haberdash-ui-standard).
+function addPinsInstructionCard() {
+  var card = document.createElement('article');
+  card.className = 'card';
+  var body = document.createElement('div');
+  body.className = 'card__body';
+
+  var title = document.createElement('h3');
+  title.className = 'card__title';
+  title.textContent = '📌 Pins are live controls';
+  body.appendChild(title);
+
+  var lead = document.createElement('p');
+  lead.className = 'card__description';
+  lead.textContent = 'These pins steer how Line One answers — change one and the next reply changes with it. Try:';
+  body.appendChild(lead);
+
+  var how = document.createElement('ul');
+  [
+    'Slide Pirate up, then ask anything — the voice shifts in real time.',
+    'Toggle Concise to flip between one-liners and fuller answers.',
+    'Open Custom instructions and set a standing order (e.g. "answer like a 1940s switchboard operator").'
+  ].forEach(function (t) {
+    var li = document.createElement('li');
+    li.textContent = t;
+    how.appendChild(li);
+  });
+  body.appendChild(how);
+
+  var ask = document.createElement('p');
+  ask.className = 'card__description';
+  ask.textContent = 'Then ask Line One something: "book a call" · "how do I reach Nick" · "tell me about Nick" · "what’s hot".';
+  body.appendChild(ask);
+
+  card.appendChild(body);
+  conversation.appendChild(card);
+  conversation.scrollTop = conversation.scrollHeight;
+}
+
 // ============================================
 // Modifier Tokens - Token Created Listener
 // ============================================
@@ -3273,297 +3318,13 @@ socket.on("token_deleted", function(data) {
 });
 
 // ============================================
-// Attention Tracker (Page Visibility + Focus)
-// ============================================
-
-var AttentionTracker = (function() {
-  var _running = false;
-  var _startedAt = 0;
-  var _tabAways = 0;
-  var _hiddenStart = 0;
-  var _totalHiddenMs = 0;
-  var _focusLostCount = 0;
-  var _activityCount = 0;
-  var _lastActivity = 0;
-  var _idleSamples = 0;
-  var _idleTotal = 0;
-  var _idleInterval = null;
-  var _presenceDot = null;
-
-  function _onVisibilityChange() {
-    if (!_running) return;
-    if (document.hidden) {
-      _tabAways++;
-      _hiddenStart = Date.now();
-      _setPresence("away");
-    } else {
-      if (_hiddenStart > 0) {
-        _totalHiddenMs += Date.now() - _hiddenStart;
-        _hiddenStart = 0;
-      }
-      _setPresence("active");
-    }
-  }
-
-  function _onBlur() {
-    if (!_running) return;
-    _focusLostCount++;
-    _setPresence("away");
-  }
-
-  function _onFocus() {
-    if (!_running) return;
-    _setPresence("active");
-  }
-
-  function _onActivity() {
-    if (!_running) return;
-    _activityCount++;
-    _lastActivity = Date.now();
-  }
-
-  function _setPresence(state) {
-    if (_presenceDot) {
-      _presenceDot.setAttribute("data-attention", state);
-    }
-  }
-
-  function _sampleIdle() {
-    if (!_running) return;
-    _idleSamples++;
-    var now = Date.now();
-    // idle if no activity in last 3 seconds
-    if (_lastActivity > 0 && (now - _lastActivity) > 3000) {
-      _idleTotal++;
-    }
-  }
-
-  return {
-    start: function() {
-      _running = true;
-      _startedAt = Date.now();
-      _tabAways = 0;
-      _hiddenStart = 0;
-      _totalHiddenMs = 0;
-      _focusLostCount = 0;
-      _activityCount = 0;
-      _lastActivity = Date.now();
-      _idleSamples = 0;
-      _idleTotal = 0;
-      _presenceDot = document.getElementById("challengePresence");
-
-      document.addEventListener("visibilitychange", _onVisibilityChange);
-      window.addEventListener("blur", _onBlur);
-      window.addEventListener("focus", _onFocus);
-      document.addEventListener("mousemove", _onActivity);
-      document.addEventListener("touchstart", _onActivity);
-      document.addEventListener("keydown", _onActivity);
-
-      _idleInterval = setInterval(_sampleIdle, 1000);
-      _setPresence(document.hidden ? "away" : "active");
-    },
-
-    stop: function() {
-      _running = false;
-      document.removeEventListener("visibilitychange", _onVisibilityChange);
-      window.removeEventListener("blur", _onBlur);
-      window.removeEventListener("focus", _onFocus);
-      document.removeEventListener("mousemove", _onActivity);
-      document.removeEventListener("touchstart", _onActivity);
-      document.removeEventListener("keydown", _onActivity);
-      if (_idleInterval) {
-        clearInterval(_idleInterval);
-        _idleInterval = null;
-      }
-      // close out any open hidden window
-      if (_hiddenStart > 0) {
-        _totalHiddenMs += Date.now() - _hiddenStart;
-        _hiddenStart = 0;
-      }
-    },
-
-    summary: function() {
-      var totalMs = Date.now() - _startedAt;
-      var idleRatio = _idleSamples > 0 ? _idleTotal / _idleSamples : 0;
-      return {
-        tab_aways: _tabAways,
-        total_hidden_ms: _totalHiddenMs,
-        focus_lost_count: _focusLostCount,
-        idle_ratio: Math.round(idleRatio * 1000) / 1000,
-        activity_count: _activityCount,
-        total_ms: totalMs
-      };
-    }
-  };
-})();
-
-// ============================================
-// Human Verification Challenge
-// ============================================
-
-var challengeVerified = false;
-var challengeIssuedAt = 0;
-
-function requestChallenge() {
-  socket.emit("request_challenge", { type: "thermal" });
-}
-
-socket.on("challenge_issued", function(data) {
-  challengeIssuedAt = Date.now();
-  showChallengeLightbox(data);
-});
-
-socket.on("challenge_result", function(data) {
-  var lightbox = document.getElementById("challengeLightbox");
-  var content = lightbox ? lightbox.querySelector(".challenge-lightbox__content") : null;
-  var body = document.getElementById("challengeBody");
-  if (!lightbox || !body) return;
-
-  if (data.valid) {
-    challengeVerified = true;
-    AttentionTracker.stop();
-
-    if (content) content.setAttribute("data-state", "verified");
-    body.innerHTML = "";
-
-    var msg = document.createElement("p");
-    msg.className = "challenge-result";
-    msg.textContent = "calibrated.";
-    body.appendChild(msg);
-    playSound("affirmative");
-
-    if (data.fingerprint) {
-      var fp = document.createElement("span");
-      fp.className = "challenge-fingerprint";
-      fp.textContent = data.fingerprint;
-      body.appendChild(fp);
-    }
-
-    var hint = document.getElementById("challengeHint");
-    if (hint) hint.textContent = "";
-
-    setTimeout(function() {
-      lightbox.style.opacity = "0";
-      setTimeout(function() {
-        lightbox.style.display = "none";
-        lightbox.style.opacity = "";
-        if (content) content.removeAttribute("data-state");
-      }, 400);
-    }, 2000);
-  } else {
-    var btns = body.querySelectorAll(".challenge-option");
-    for (var i = 0; i < btns.length; i++) {
-      btns[i].disabled = false;
-    }
-    var inputEl = body.querySelector(".challenge-input");
-    if (inputEl) inputEl.disabled = false;
-
-    var err = body.querySelector(".challenge-error");
-    if (!err) {
-      err = document.createElement("p");
-      err.className = "challenge-error";
-      body.appendChild(err);
-    }
-    err.textContent = data.reason || "try again";
-    playSound("negatory");
-
-    // restart attention tracking for retry
-    AttentionTracker.stop();
-    AttentionTracker.start();
-  }
-});
-
-function showChallengeLightbox(data) {
-  var lightbox = document.getElementById("challengeLightbox");
-  var body = document.getElementById("challengeBody");
-  var hint = document.getElementById("challengeHint");
-  if (!lightbox || !body) return;
-
-  body.innerHTML = "";
-  if (hint) hint.textContent = "";
-
-  if (data.type === "thermal") {
-    var parsed = JSON.parse(data.prompt);
-    var temps = parsed.temps;
-
-    var group = document.createElement("div");
-    group.className = "challenge-button-group";
-
-    for (var i = 0; i < temps.length; i++) {
-      (function(idx, temp) {
-        var btn = document.createElement("button");
-        btn.className = "btn challenge-option challenge-option--thermal";
-        btn.textContent = temp + "\u00b0";
-        var hue = Math.max(0, Math.min(240, 240 - (temp / 100) * 240));
-        btn.style.setProperty("--thermal-hue", hue);
-        btn.addEventListener("click", function(e) {
-          e.stopPropagation();
-          var allBtns = group.querySelectorAll(".challenge-option");
-          for (var j = 0; j < allBtns.length; j++) allBtns[j].disabled = true;
-          var elapsed = Date.now() - challengeIssuedAt;
-          var attention = AttentionTracker.summary();
-          AttentionTracker.stop();
-          socket.emit("verify_challenge", {
-            response: idx,
-            response_time_ms: elapsed,
-            attention: attention
-          });
-        });
-        group.appendChild(btn);
-      })(i, temps[i]);
-    }
-
-    body.appendChild(group);
-    if (hint) hint.textContent = "tap the warmer temperature";
-
-  } else {
-    // arithmetic
-    var prompt = document.createElement("p");
-    prompt.className = "challenge-prompt";
-    prompt.textContent = data.prompt + " = ?";
-    body.appendChild(prompt);
-
-    var input = document.createElement("input");
-    input.type = "number";
-    input.className = "challenge-input";
-    input.addEventListener("keydown", function(e) {
-      if (e.key === "Enter") {
-        var elapsed = Date.now() - challengeIssuedAt;
-        var attention = AttentionTracker.summary();
-        AttentionTracker.stop();
-        socket.emit("verify_challenge", {
-          response: parseInt(input.value, 10),
-          response_time_ms: elapsed,
-          attention: attention
-        });
-        input.disabled = true;
-      }
-    });
-    body.appendChild(input);
-    if (hint) hint.textContent = "type the answer and press enter";
-  }
-
-  // show lightbox and start attention tracking
-  lightbox.style.display = "";
-  AttentionTracker.start();
-}
-
-// ============================================
 // Initialize
 // ============================================
 
 setState('idle');
 
-// Resolve mic permission BEFORE issuing the challenge. getUserMedia raises a
-// blocking browser permission dialog; if the challenge timer starts while that
-// dialog is still up, response_time_ms measures "time to click Allow" instead
-// of human reaction time, which craters human_confidence. initAudio() resolves
-// once getUserMedia settles (granted OR denied) and the dialog is gone, so the
-// challenge then opens against a clean timing window. Returning users (perm
-// already granted) resolve instantly, so there's no added delay for them.
-// .finally so the challenge still issues even if mic init rejects -- a denied
-// mic must never silently suppress human verification.
-initAudio().finally(requestChallenge);
+// Resolve mic permission early (getUserMedia raises a blocking browser dialog).
+initAudio();
 
 // Query-string hydration: ?hydrate=1 triggers token re-hydration
 // Used by buff-launch to push tokens into an already-open session
@@ -3732,6 +3493,14 @@ initAudio().finally(requestChallenge);
 
         item.addEventListener("click", function() {
           panel.style.display = "none";
+          // In-page action items (e.g. Pins) run locally — no panel window, no
+          // cuesheet_launch. Pins the held settings via the existing hydration
+          // path, then drops the how-to-steer card.
+          if (sheet.action === "pins") {
+            socket.emit("request_hydration");
+            addPinsInstructionCard();
+            return;
+          }
           // Open panel window NOW (on user click) so browser allows it.
           // Socket.IO callback is async and browsers block popups there.
           if (sheet.panel && sheet.panel.url) {

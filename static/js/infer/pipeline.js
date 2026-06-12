@@ -54,7 +54,7 @@ export async function run(input, opts = {}) {
 
   // fast | realtime — retrieve flux context, answer, crystallize.
   const hits = flux.retrieve(decision.canonical, decision.tags);
-  const ans = await realtime.answer(decision.canonical, hits, { fast: decision.route === "fast" });
+  const ans = await realtime.answer(decision.canonical, hits, { fast: decision.route === "fast", systemPreamble: opts.systemPreamble });
   const minted = egress.mint(decision, ans, { service: "chat" });
   return { reply: minted.reply, source: decision.route, decision, hits };
 }

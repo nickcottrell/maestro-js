@@ -47,6 +47,12 @@ import * as inferSummary from "./infer/summary.js";
 // across a thread of follow-ups; resets when a new self-contained turn arrives.
 let lastTopic = null;
 
+// The previous user message (for reflex repeat-detection) and the kind of the
+// reply generateReply just produced ("chat" | "tool" | "system"), read by the
+// persona pass to decide whether the house voice is welcome on this turn.
+let lastUserText = null;
+let replyMeta = { kind: "chat", tool: null };
+
 import {
   initTTS,
   speak as ttsSpeak,
@@ -54,22 +60,37 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.6.3";
+} from "./voice.js?v=v0.6.14";
 
-import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.6.3";
+import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.6.14";
 
-import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.6.3";
+import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.6.14";
+
+import * as persona from "./persona.js?v=v0.6.14";
+import * as reflex from "./reflex.js?v=v0.6.14";
+import * as inquiry from "./inquiry.js?v=v0.6.14";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
 
-// Iteration build stamp — bump every change so a reload is verifiable. If the
-// console doesn't show THIS string, you're on stale code (open a fresh tab).
-const BUILD = "v0.6.12 · infer-41 · cuevault-live-pair";
+// Iteration build stamp. The version derives from MAESTRO_JS.version (the one
+// source of truth set inline in index.html) so the two can NEVER drift; the
+// suffix names the current line of work. If the console badge doesn't show the
+// current version, you're on stale code (hard-reload or open a fresh tab).
+const VERSION = (typeof window !== "undefined" && window.MAESTRO_JS && window.MAESTRO_JS.version) || "dev";
+const BUILD = VERSION + " · persona-1 · line-one-robot-voice";
 
-const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.3";
-const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.3";
-const DEMO_PATH = "./data/demo.json?v=v0.6.5";
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.14";
+
+// Line One's contact channels. Single source of truth — the system prompt and
+// the deterministic schedule/contact tools read these. (The tools' user-facing
+// copy lives in scripted-fallback.json → responses.schedule / responses.contact;
+// keep them in sync.) Email is intentionally NOT published.
+const CALENDLY_URL = "https://calendly.com/nick-a-cottrell/talk-it-through-on-zoom";
+const LINKEDIN_URL = "https://www.linkedin.com/in/nickcottrell/";
+const PHONE_NUMBER = "(949) 228-9442";
+const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.14";
+const DEMO_PATH = "./data/demo.json?v=v0.6.14";
 
 console.log("%c drawer-chat " + BUILD + " ", "background:#7d2fb4;color:#fff;font-weight:700;padding:3px 8px;border-radius:4px");
 log.boot("module loaded · BUILD " + BUILD);
@@ -86,7 +107,7 @@ const panelMetrics = { queries: 0, db: 0, fresh: 0, tool: 0 };
 function panelEmit(msg) { if (panelBus) { try { panelBus.postMessage(msg); } catch (e) { /* closed */ } } }
 
 function panelSnapshot() {
-  panelEmit({ kind: "snapshot", db: inferDB.snapshot(), metrics: Object.assign({}, panelMetrics), engine: inferEngine.isReady(), embed: inferEmbed.status(), steer: inferEmbed.steerReady() });
+  panelEmit({ kind: "snapshot", db: inferDB.snapshot(), metrics: Object.assign({}, panelMetrics), engine: inferEngine.isReady(), embed: inferEmbed.status(), steer: inferEmbed.steerReady(), pairing: { paired: !!cuevaultCap(), broker: cuevaultBroker() } });
 }
 
 // Record one reply's outcome + push it to the panel.
@@ -114,14 +135,21 @@ function panelServed(res) {
 // through the real pipeline (with continuity), checks the result, and reports
 // each step to the panel green/red. The panel's "Run suite" button triggers it
 // over the channel — the bidirectional step.
+// The suite is Line One's money-paths, ordered to tell the "agents that DO"
+// story deterministically. Checks 1–5 assert the ROUTE (set by deterministic
+// regex/intent in ingress), so they go green on ANY device — even with the
+// model off, before WebGPU loads. The last two exercise the knowledge path and
+// the cache; #6 primes the cache so #7 (the same canonical) hits it. Latency is
+// captured per check so the panel shows the perf story: tools are instant, the
+// model is enrichment.
 const SUITE = [
-  { q: "hi", label: "fast path", check: (r) => r.source === "fast" },
-  { q: "what's hot right now?", label: "tool-steering", check: (r) => r.source === "tool" && r.decision.tool === "whats_hot" },
-  { q: "what is entropy?", label: "route + hue + crystallize", check: (r) => r.source !== "tool" && r.source !== "error" },
-  { q: "is it reversible?", label: "continuity + risk", check: (r) => !!r.resolved && !!(r.decision.risk && r.decision.risk.escalated) },
-  { q: "what's entropy, simply?", label: "cache hit", check: (r) => r.source === "db" },
-  { q: "what have I asked about?", label: "recall", check: (r) => r.decision.tool === "recall" },
-  { q: "what are your policies?", label: "policy", check: (r) => r.decision.tool === "policy" },
+  { q: "hi", label: "greeting · fast path", check: (r) => r.source === "fast" },
+  { q: "what's hot right now?", label: "tool · what's hot", check: (r) => r.source === "tool" && r.decision.tool === "whats_hot" },
+  { q: "schedule a call", label: "tool · schedule → Calendly", check: (r) => r.source === "tool" && r.decision.tool === "schedule" },
+  { q: "how do I reach Nick", label: "tool · contact → LinkedIn/phone", check: (r) => r.source === "tool" && r.decision.tool === "contact" },
+  { q: "help", label: "tool · help", check: (r) => r.source === "tool" && r.decision.tool === "help" },
+  { q: "what does Nick do?", label: "chat · about Nick (grounded)", check: (r) => r.source !== "tool" && r.source !== "error" },
+  { q: "what does Nick do?", label: "cache · repeat hit", check: (r) => r.source === "db" },
 ];
 
 async function runSuite() {
@@ -132,17 +160,22 @@ async function runSuite() {
     const c = SUITE[i];
     const r0 = inferResolve.resolve(c.q, topic);
     let res;
-    try { res = await pipeline.run(r0.text, { tools: pipelineTools(r0.text), regexRoute: routeToTool }); }
+    const t0 = (typeof performance !== "undefined") ? performance.now() : Date.now();
+    try { res = await pipeline.run(r0.text, { tools: pipelineTools(r0.text), regexRoute: routeToTool, systemPreamble: lineOnePreamble() }); }
     catch (e) { res = { source: "error", decision: {}, reply: "" }; }
+    const ms = Math.round(((typeof performance !== "undefined") ? performance.now() : Date.now()) - t0);
     res.decision = res.decision || {};
     res.resolved = r0.followup ? { from: c.q, to: r0.text } : null;
     if (!r0.followup && (res.decision.via === "0.5b" || res.decision.via === "fallback") && res.decision.canonical) topic = res.decision.canonical;
     let pass = false; try { pass = !!c.check(res); } catch (e) { pass = false; }
     if (pass) passed++;
-    var near = res.decision.steerNear ? " (~" + res.decision.steerNear.tool + " " + res.decision.steerNear.similarity.toFixed(2) + ")" : "";
-    console.log("%c[suite] " + (pass ? "✓" : "✗") + " " + c.label + " — \"" + c.q + "\" → " + res.source + near,
+    console.log("%c[suite] " + (pass ? "✓" : "✗") + " " + c.label + " — \"" + c.q + "\" → " + res.source + " " + ms + "ms",
       "color:" + (pass ? "#2f9e5f" : "#b4452f") + ";font-weight:600");
-    panelEmit({ kind: "suite-step", i: i, label: c.label, q: c.q, pass: pass, source: res.source });
+    panelEmit({ kind: "suite-step", i: i, label: c.label, q: c.q, pass: pass, source: res.source, ms: ms });
+    // Feed each check into the Monitor's data exactly like a real turn — counters,
+    // routing mix, realtime DB window, and the log all update. Without this the
+    // suite runs "off the books" and the data views never see the test traffic.
+    panelServed(res);
   }
   panelEmit({ kind: "suite-done", passed: passed, total: SUITE.length });
   console.log("%c[suite] " + passed + "/" + SUITE.length + " green", "background:" + (passed === SUITE.length ? "#2f9e5f" : "#8a6d00") + ";color:#fff;font-weight:700;padding:2px 6px;border-radius:4px");
@@ -303,6 +336,38 @@ function findDOM() {
 // the lifted styles apply, but we do NOT depend on the lifted app.js's
 // addMessage — it may not exist when we run (clean lift vs. stub mode).
 
+// Render text into a parent, turning URLs and the phone number into real
+// clickable links. Built from text nodes + <a> elements (never innerHTML), so
+// a model/scripted reply can't inject markup. Any http(s) URL Line One outputs
+// becomes a link; the phone becomes a tap-to-call tel: link.
+const LINKIFY_RE = /(https?:\/\/[^\s)<>]+)|(\(\d{3}\)\s?\d{3}[-.\s]?\d{4})/g;
+function appendLinkified(parent, text) {
+  const s = String(text == null ? "" : text);
+  let last = 0, m;
+  LINKIFY_RE.lastIndex = 0;
+  while ((m = LINKIFY_RE.exec(s)) !== null) {
+    if (m.index > last) parent.appendChild(document.createTextNode(s.slice(last, m.index)));
+    const a = document.createElement("a");
+    if (m[1]) {
+      // URL — drop trailing sentence punctuation that isn't part of the link.
+      const url = m[1].replace(/[.,;:!?]+$/, "");
+      a.href = url;
+      a.textContent = url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      parent.appendChild(a);
+      if (url.length < m[1].length) parent.appendChild(document.createTextNode(m[1].slice(url.length)));
+    } else {
+      // US phone — tap-to-call.
+      a.href = "tel:+1" + m[2].replace(/\D/g, "");
+      a.textContent = m[2];
+      parent.appendChild(a);
+    }
+    last = LINKIFY_RE.lastIndex;
+  }
+  if (last < s.length) parent.appendChild(document.createTextNode(s.slice(last)));
+}
+
 function appendCard(role, text) {
   const conv = document.getElementById("conversation");
   if (!conv) return;
@@ -327,7 +392,7 @@ function appendCard(role, text) {
   const p = document.createElement("p");
   // Preserve newlines from multi-line scripted responses (help, etc.).
   p.style.whiteSpace = "pre-wrap";
-  p.textContent = text;
+  appendLinkified(p, text);
   body.appendChild(p);
 
   card.appendChild(header);
@@ -718,6 +783,10 @@ function responseFor(key, extraSlots) {
 // nothing substrate-grounded to say.
 function scriptedReply(text) {
   if (!fallback) return "(scripted fallback unavailable)";
+  // The last rung of the fallback ladder stays in character: an in-voice
+  // deflection that offers a way forward, not a dead-end "I don't understand."
+  const inVoice = reflex.deflect();
+  if (inVoice) return inVoice;
   const prefix = fallback.pretending_prefix || "";
   return prefix + (responseFor("unknown") || "");
 }
@@ -1258,6 +1327,8 @@ const SIMPLE_TOOLS = {
   calendar_tomorrow:     "events scheduled for tomorrow",
   calendar_next_week:    "events on the calendar next week",
   horizon:               "items beyond the 14-day calendar window",
+  schedule:              "book a call with Nick via Calendly",
+  contact:               "how to reach Nick (LinkedIn, phone)",
   help:                  "the list of substrate commands",
 };
 
@@ -1562,6 +1633,16 @@ function cuevaultPairStatus(text, kind) {
   if (s) { s.textContent = text || ""; s.dataset.kind = kind || ""; }
 }
 
+// Pairing status — drives BOTH the lightbox text AND the Monitor panel, so the
+// Monitor reflects every step of the pairing experience live. `state` is one of:
+// idle | pairing | connected | failed | unreachable | rejected | unpaired.
+function cuevaultStatus(state, text) {
+  const kind = state === "connected" ? "ok"
+    : (state === "pairing" || state === "idle") ? "" : "error";
+  cuevaultPairStatus(text, kind);
+  panelEmit({ kind: "pairing", state: state, text: text || "", paired: !!cuevaultCap(), broker: cuevaultBroker() });
+}
+
 function cuevaultOpenPair() {
   const box = document.getElementById("pairLightbox");
   if (!box) return;
@@ -1585,13 +1666,13 @@ async function cuevaultSubmitPair() {
   const code = (codeEl && codeEl.value || "").trim();
   if (brokerEl && brokerEl.value.trim()) cuevaultSetBroker(brokerEl.value.trim());
   if (!code) { cuevaultPairStatus("Paste the code the broker printed.", "error"); return; }
-  cuevaultPairStatus("Pairing…", "");
+  cuevaultStatus("pairing", "Pairing…");
   try {
     const res = await cuevaultPairRequest(code);
-    if (res.ok) { cuevaultPairStatus("Connected.", "ok"); setTimeout(cuevaultClosePair, 750); }
-    else { cuevaultPairStatus("Failed: " + res.error, "error"); }
+    if (res.ok) { cuevaultStatus("connected", "Connected."); setTimeout(cuevaultClosePair, 750); }
+    else { cuevaultStatus("failed", "Failed: " + res.error); }
   } catch (err) {
-    cuevaultPairStatus("No broker reachable at " + cuevaultBroker() + ". Is it running?", "error");
+    cuevaultStatus("unreachable", "No broker reachable at " + cuevaultBroker() + ". Is it running?");
   }
 }
 
@@ -1650,7 +1731,7 @@ function registerTools() {
   defineTool("unpair", {
     description: "forget the local CueVault pairing on this device (locks deep_infer)",
     inputSchema: NO_ARGS,
-    handler: () => { cuevaultSetCap(""); return { text: "Unpaired. deep_infer is locked until you pair again.", data: { ok: true } }; },
+    handler: () => { cuevaultSetCap(""); cuevaultStatus("unpaired", "Unpaired."); return { text: "Unpaired. deep_infer is locked until you pair again.", data: { ok: true } }; },
   });
 
   // deep_infer — the CueVault door, now gated by the bouncer. Presents the
@@ -1669,6 +1750,7 @@ function registerTools() {
       if (!prompt) return { text: "Give me a prompt for the big model.", data: { ok: false } };
       const token = cuevaultCap();
       if (!token) {
+        cuevaultStatus("unpaired", "Not connected — pair to unlock deep_infer.");
         cuevaultOpenPair();
         return { text: "Not connected yet — opening the connect panel. Paste the code your broker printed.", data: { ok: false, paired: false } };
       }
@@ -1680,6 +1762,7 @@ function registerTools() {
         });
         if (r.status === 401) {
           cuevaultSetCap("");
+          cuevaultStatus("rejected", "Pairing rejected (401) — re-pair needed.");
           cuevaultOpenPair();
           const b = await r.json().catch(() => ({}));
           return { text: "The door rejected the pairing (" + ((b && b.error) || "401") + ") — opening the connect panel to re-pair.", data: { ok: false, paired: false } };
@@ -1689,9 +1772,12 @@ function registerTools() {
           const why = (body && body.error) ? body.error : ("status " + r.status);
           return { text: "The big model didn't answer — " + why + ".", data: { ok: false } };
         }
+        // A successful round-trip confirms the pairing is live.
+        cuevaultStatus("connected", "Connected · deep_infer answered.");
         const tail = body.saved ? "\n\n_landed in vault as " + body.saved + "_" : "";
         return { text: body.reply + tail, data: { ok: true, model: body.model, saved: body.saved } };
       } catch (e) {
+        cuevaultStatus("unreachable", "Broker unreachable at " + cuevaultBroker() + ".");
         cuevaultOpenPair();
         return {
           text: "Couldn't reach the local model at " + cuevaultBroker() + ". Start the CueVault broker on your machine, then connect.",
@@ -1850,7 +1936,9 @@ const SIMPLE_KEY = (s) => String(s || "").trim().toLowerCase().replace(/\s+/g, "
 // Greetings / smalltalk / capability asks must NEVER route to a live-data tool.
 // The 0.5B over-eagerly picks tools ("hi" → what_should_i_push_on); this guard
 // is deterministic and reliable, so those go straight to the chat service.
-const SMALLTALK = /^\s*(hi|hey|hello|yo|sup|thanks?|thank you|ok(?:ay)?|cool|nice|great|who are you|what (?:can|else can) you do|what do you do|what are you|help|how are you|good (?:morning|afternoon|evening)|test(?:ing)?)\b/i;
+// "help" is intentionally excluded — it's a registered tool with a deterministic
+// answer and must reach the regex router, not be caught here as smalltalk.
+const SMALLTALK = /^\s*(hi|hey|hello|yo|sup|thanks?|thank you|ok(?:ay)?|cool|nice|great|who are you|what (?:can|else can) you do|what do you do|what are you|how are you|good (?:morning|afternoon|evening)|test(?:ing)?)\b/i;
 
 // A PURE greeting/ack — the WHOLE message is a hello (end-anchored, so "hello,
 // what's hot" still routes to the tool). These never need the model: a greeting
@@ -1918,10 +2006,16 @@ async function softenInput(rawText) {
 }
 
 async function generateReply(userText) {
+  // Default this turn to a conversational reply; the branches below upgrade it
+  // to "system" (form acks) or "tool" (grounded data) so the persona pass can
+  // read the room. Reset first so a prior turn's kind never leaks forward.
+  replyMeta = { kind: "chat", tool: null };
+
   // Onboarding state machine still takes priority — it's a one-shot beat, not
   // a routed tool.
   if (onboardingPhase === "awaiting_project_name") {
     onboardingPhase = "done";
+    replyMeta.kind = "system";
     const { name } = fireFieldRoundTrip(userText);
     const ack =
       (fallback &&
@@ -1934,6 +2028,7 @@ async function generateReply(userText) {
   // Awaiting the body of a note we already named the project for. The next
   // message IS the note (unless it's a cancel).
   if (pendingNote) {
+    replyMeta.kind = "system";
     const pend = pendingNote;
     pendingNote = null;
     const body = (userText || "").trim();
@@ -1951,6 +2046,7 @@ async function generateReply(userText) {
   // honors it on every subsequent reply (and on this confirmation too).
   const standing = captureStandingInstruction(userText);
   if (standing) {
+    replyMeta.kind = "system";
     setStandingInstruction(standing);
     return pickVaried([
       "Got it — standing instruction set: \"" + standing + "\". I'll honor it in every reply.",
@@ -1964,7 +2060,35 @@ async function generateReply(userText) {
   // (engine still downloading) and on devices without WebGPU. A greeting is not
   // a substrate query, so it never reaches the "unknown" fallback.
   if (GREETING.test(userText)) {
+    inquiry.reset(); // greeting = topic shift; drop any open inquiry frame
     return responseFor("greeting") || "Hey — try \"what's hot\" or \"help\".";
+  }
+
+  // Reflex layer (the pre-ChatGPT brain): deterministic, in-character canned
+  // replies for the predictable long tail — the pokes people type AT a bot
+  // ("are you a robot?", "tell me a joke") and the awkward edge cases
+  // (gibberish, exact repeats, hostility). Gated on `grounded` so a poke regex
+  // can NEVER swallow a real substrate command — "what's hot" always wins.
+  const grounded = routeToTool(userText).tool !== "converse";
+  const reflexReply = reflex.match(userText, { lastText: lastUserText, grounded: grounded });
+  if (reflexReply) {
+    log.info("reflex hit · canned in-character reply (no model)");
+    return reflexReply;
+  }
+
+  // Inquiry policy — the "pattern of inquiry." A turn that's neither a tool nor a
+  // question about Nick gets CURIOUS instead of dumping a model answer: open or
+  // continue a bounded inquiry frame (1–3 dumb-but-curious madlibs, ~3 things
+  // tracked WITH the human), then converge to "get with Nick." Tools and
+  // about-Nick questions break the frame and fall through to the pipeline (which
+  // answers them, grounded). This is deterministic — no model — which is the tell.
+  const aboutNick = /\b(nick|cottrell|brand magical|bad ?sci-?fi|badscifi|what (?:do|does) (?:you|he) do|what is this|work with|hire|your (?:background|experience|work|portfolio))\b/i.test(userText);
+  if (grounded || aboutNick) {
+    inquiry.reset(); // topic shift — let the pipeline answer this one
+  } else {
+    const q = inquiry.step(userText);
+    if (q) { log.info("inquiry · dumb-but-curious (no model)"); return q; }
+    // Inquiry bailed (too thin to even reflect) → falls through to scripted deflect.
   }
 
   // The reply path IS the infer/ pipeline now: ingress (rate → route gate →
@@ -1979,7 +2103,7 @@ async function generateReply(userText) {
   if (r0.followup) console.log("[resolve] \"" + userText + "\" → \"" + queryText + "\" (topic: " + lastTopic + ")");
 
   try {
-    const res = await pipeline.run(queryText, { tools: pipelineTools(queryText), regexRoute: routeToTool });
+    const res = await pipeline.run(queryText, { tools: pipelineTools(queryText), regexRoute: routeToTool, systemPreamble: lineOnePreamble() });
     res.resolved = r0.followup ? { from: userText, to: queryText } : null;
     const d = res.decision || {};
     console.log("[reply] " + res.source + (res.hit ? "·cache" : "") + " · route=" + d.route + " r" + d.rating + " #" + (d.tags || []).join(",") + " · " + (res.reply || "").length + " chars");
@@ -1987,6 +2111,8 @@ async function generateReply(userText) {
     // Update the topic ONLY on a self-contained chat turn (not a follow-up, not
     // a tool, not smalltalk) — keeps the subject stable across a follow-up thread.
     if (!r0.followup && (d.via === "0.5b" || d.via === "fallback") && d.canonical) lastTopic = d.canonical;
+    // A grounded tool result is data — persona keeps its hands off it.
+    if (d.tool) replyMeta = { kind: "tool", tool: d.tool };
     if (res.reply && res.reply.trim()) return res.reply;
     log.warn("pipeline returned empty — scripted fallback");
   } catch (e) {
@@ -2165,9 +2291,43 @@ async function applyDirective(reply) {
   return reply;
 }
 
+// The Line One knowledge — identity, contact channels, and Nick's resume facts.
+// SINGLE SOURCE OF TRUTH: both buildSystemPrompt (legacy path) and the live
+// infer pipeline's realtime stage (via lineOnePreamble below) read this, so the
+// bot never answers about Nick from one place and not the other.
+function lineOneFacts() {
+  return [
+    "CONTACT & SCHEDULING (the only channels — never invent others, never share an email):",
+    "- Book a call: share this Calendly link verbatim — " + CALENDLY_URL + " (the chassis also routes \"schedule\" here).",
+    "- Reach out: LinkedIn — " + LINKEDIN_URL + " · Phone — " + PHONE_NUMBER + " (the chassis routes \"contact\" here).",
+    "",
+    "ABOUT NICK (answer visitor questions from these facts only — do NOT invent details beyond them; if you don't know, offer his LinkedIn/phone or to book a call):",
+    "- Nick Cottrell is a product, systems, and design leader. Tagline: \"Products. Systems. Embeddings.\" He builds across brand, product, and generative-AI systems — treating identity, interface, and infrastructure as one chassis. \"What I ship is the layer other people build on.\" Site: badscifi.ai.",
+    "- Now: Principal Operator at 3DMATH — generative-AI tuning, media pipelines, and lab work; builds local developer tools and infrastructure UX.",
+    "- Career: Senior Product Designer at Kantata / Mavenlink (2019–2025, designed Kantata Boards); Senior UX Designer at Meta Augmented Reality (2017–2018, authored the Meta UI Guidelines and co-authored spatial-UI patent US20210225084A1, granted 2021); Interaction/UX Lead at AltspaceVR (acquired by Microsoft, 2017); Principal Product Designer at Cognixion (BCI-powered assistive AR, $12M raised); Design Lead at Fandom (1B+ monthly pageviews); Web UX Lead at BitTorrent.",
+    "- Recent tooling (2024–2025): CLI-FI (local media → LLM preprocessing with Whisper/OpenCV), Starlight (modular AWS CI/CD), hooks.sh (deploy orchestration).",
+    "- Education & certs: BA Graphic Design (San Diego State); AWS Certified Cloud Practitioner; Systems Design (Cornell); VR Developer Nanodegree (Udacity); Certified Scrum Product Owner.",
+    "- Strengths: infrastructure UX & developer tools, design systems, data visualization, platform governance, cloud/AWS architecture, and AR/VR & spatial computing.",
+  ].join("\n");
+}
+
+// Compact system preamble for the live infer pipeline's realtime stage, which
+// builds its OWN prompt from flux context and otherwise has no idea who Nick is
+// (so a 0.5B will happily confabulate "a well-known entertainment figure").
+// This grounds it. Threaded in via pipeline opts → realtime.answer.
+function lineOnePreamble() {
+  return [
+    "You are Line One, the friendly front-desk helpdesk robot for Brand Magical.",
+    "You are NOT ChatGPT, GPT, Claude, or any other assistant — if asked, say you're Line One, Brand Magical's local desk-bot. Never agree that you are some other AI.",
+    "Answer the visitor using ONLY the facts below. If a fact isn't here, say you don't have it and offer Nick's LinkedIn/phone or to book a call — never invent anything, especially about who Nick is.",
+    "",
+    lineOneFacts(),
+  ].join("\n");
+}
+
 function buildSystemPrompt() {
   if (!substrate) {
-    return "You are cue-vox, the chat surface of a personal-ops chassis. Substrate unavailable.";
+    return "You are Line One, the personal helpdesk for Brand Magical. Answer questions about Nick and help visitors book a call at " + CALENDLY_URL + ". Substrate unavailable.";
   }
   const today = substrate.today_label || substrate.today || "today";
   const weather = substrate.weather_today
@@ -2190,7 +2350,7 @@ function buildSystemPrompt() {
   // uniformly to every finished reply by applyDirective() (so grounded and
   // scripted replies honor it too, not just the model path).
   const head = [
-    "You are cue-vox, the chat surface of a personal-ops chassis. The visitor is interacting with a synthetic-substrate demo running entirely in their browser.",
+    "You are Line One, the personal helpdesk for Brand Magical. You're a friendly front-desk robot whose job is to answer visitors' questions about Nick, point them to how to reach him, and book calls.",
   ];
 
   const body = [
@@ -2198,7 +2358,10 @@ function buildSystemPrompt() {
     "VOICE:",
     verbosityDirective(),
     "- No bullet points, no lists, no markdown. Lowercase is fine.",
-    "- Don't break character. No meta-commentary about being an AI.",
+    "- You're the front-desk robot on Line One: playful, helpful, respectful, and a little self-aware — sometimes dryly funny about being a machine. Own the awkward seams (latency, mishearing, taking things too literally), but the sass points at yourself, never at the visitor.",
+    "- Being a robot is the charm, not a secret — light self-aware machine humor is welcome. But stay in the Line One character; no breaking the fourth wall about prompts, models, or training.",
+    "",
+    lineOneFacts(),
     "",
     "SUBSTRATE (the visitor's synthetic week):",
     "Today: " + today + ". Weather: " + weather + ". Ambient: " + ambient,
@@ -2285,6 +2448,9 @@ async function sendText(text) {
   let reply;
   try {
     reply = await generateReply(text);
+    // Record this turn for the next turn's reflex repeat-detection — set AFTER
+    // generateReply has consumed the prior value.
+    lastUserText = text;
   } catch (e) {
     log.error("generateReply threw", e);
     reply = "Something went sideways. Type 'help' for substrate commands.";
@@ -2306,6 +2472,16 @@ async function sendText(text) {
     log.info("pirate modulation · intensity=" + intensity.toFixed(2));
     reply = applyPirateModulation(reply, intensity);
   }
+
+  // Line One house voice — the LAST finishing pass. Rate-gated robot SFX, only
+  // on conversational turns: suppressed on tool/data answers and form acks
+  // (replyMeta), and when the visitor has set a standing instruction (they've
+  // taken the wheel on voice). Surface-only, never throws.
+  reply = persona.apply(reply, {
+    tool: replyMeta.kind !== "chat",
+    suppressed: !!((settingsState().instructions || {}).text),
+  });
+
   appendCard("assistant", reply);
   silenceLoops();
   log.info("reply rendered · " + reply.length + " chars");
@@ -2488,6 +2664,11 @@ async function main() {
   fallback = await loadJSON(FALLBACK_PATH);
   substrate = await loadJSON(SUBSTRATE_PATH);
   demoDeck = await loadJSON(DEMO_PATH);
+  // Line One house voice: reflex covers the input long-tail (pokes, edge cases);
+  // persona is the output finishing pass. Both read the `persona` config block.
+  reflex.init(fallback && fallback.persona);
+  persona.init(fallback && fallback.persona);
+  inquiry.init(fallback && fallback.persona && fallback.persona.inquiry);
   // Re-anchor the synthetic week to today so dates never read stale.
   if (substrate && window.reanchorSubstrate) substrate = window.reanchorSubstrate(substrate);
   // If the user pushed a take (today), work from that surface snapshot instead.

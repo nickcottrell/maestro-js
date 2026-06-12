@@ -13,9 +13,6 @@
 //   reset_session      -> no-op (clear conversation summary; nothing to clear)
 //   pull_history       -> emits pull_history_result with [] (no prior history)
 //   request_prompt_file-> emits prompt_file_ready { text: "" }
-//   request_challenge  -> emits challenge_issued; maestro-js auto-verifies
-//                         on verify_challenge with valid:true
-//   verify_challenge   -> emits challenge_result { valid: true, fingerprint }
 //   cuesheet_list      -> emits cuesheet_list_result from data/cuesheets.json
 //   cuesheet_launch    -> emits cuesheet_launched (sheet metadata echoed back)
 //   text_message       -> NOT stubbed here; Ninja B's drawer-chat.js owns chat
@@ -220,14 +217,10 @@
     setTimeout(function() {
       connected = true;
       dispatch('connect');
-      // Proactively seed the pinned nav from substrate.youre_holding[] once the
-      // substrate is loaded. app.js only emits request_hydration on the
-      // ?hydrate=1 buff-launch path, so without this the pinned tokens never
-      // surface on a normal load. createModifierThumbnail de-dupes, so this is
-      // safe even when request_hydration also fires.
-      onSubstrateReady(function() {
-        dispatch('hydrate_modifiers', { modifiers: shapeHeldModifiers() });
-      });
+      // The held settings (substrate.youre_holding[]) LOAD but are NOT pinned by
+      // default — they start in the cleared / let-go state. The "Pins" item in
+      // the Do menu emits request_hydration to pin them on demand (handled
+      // below), so the visitor sees the pin happen as a deliberate beat.
     }, 0);
 
     function handleEmit(event, data, cb) {
@@ -261,26 +254,6 @@
 
         case 'request_prompt_file':
           dispatch('prompt_file_ready', { text: '' });
-          break;
-
-        case 'request_challenge':
-          // Issue a trivial thermal challenge. Spectra-demo auto-verifies on
-          // verify_challenge, so this is purely cosmetic -- it lights up the
-          // calibration lightbox briefly.
-          dispatch('challenge_issued', {
-            challenge_id: 'demo-' + Date.now(),
-            type: 'thermal',
-            prompt: JSON.stringify({ temps: [22, 78] })
-          });
-          break;
-
-        case 'verify_challenge':
-          // Always valid in demo mode.
-          dispatch('challenge_result', {
-            valid: true,
-            confidence: 1.0,
-            fingerprint: 'maestro-js'
-          });
           break;
 
         case 'cuesheet_list':

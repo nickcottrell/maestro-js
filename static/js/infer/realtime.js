@@ -26,7 +26,11 @@ export function config() { return Object.assign({}, CFG); }
 export async function answer(canonical, hits, opts = {}) {
   const role = opts.fast ? "ingress" : "realtime";
   const context = flux.asContext(hits);
+  // opts.systemPreamble carries the caller's identity + grounding facts (e.g.
+  // Line One's "who is Nick" knowledge). Without it this stage has no idea who
+  // anyone is and a small model will confabulate — so it leads the prompt.
   const sys =
+    (opts.systemPreamble ? opts.systemPreamble + "\n\n" : "") +
     "Answer the user concisely and factually in one or two sentences. Be terse — " +
     "this is a compressed answer core, not prose." +
     (context ? "\nRelevant recent context (may help):\n" + context : "");

@@ -3,24 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>cue-vox js</title>
+    <title>Line One (Beta)</title>
     <!-- Empty data-URI icon: suppresses the browser's automatic /favicon.ico
          request so it stops 404-ing in the console. -->
     <link rel="icon" href="data:,">
 
 
     <!-- Build version — inline so it is NEVER cache-stale (the HTML is always
-         revalidated). This is the human-visible build label: bump it on every
-         deploy. Read it any time in the console with  MAESTRO_JS.version -->
+         revalidated, and this runs before any module). This is THE source of
+         truth for the build: bump `version` on every change, and bump the
+         matching `?v=` tokens on the script/link/import lines below so the
+         cached JS/CSS actually re-fetches. Read it any time with MAESTRO_JS.
+         If the console's first line doesn't show this number, you're on stale
+         code — hard-reload or open a fresh tab. -->
     <script>
-      window.MAESTRO_JS = { version: "v0.6.12", built: "2026-06-11" };
+      window.MAESTRO_JS = { version: "v0.6.14", built: "2026-06-12" };
       console.log(
-        "%c maestro-js " + window.MAESTRO_JS.version +
+        "%c BUILD " + window.MAESTRO_JS.version +
         " %c " + window.MAESTRO_JS.built + " ",
-        "background:#0f2d3d;color:#7fd4ff;font-weight:700;padding:3px 8px;" +
-        "border-radius:3px 0 0 3px;font-family:ui-monospace,monospace;",
-        "background:#143a4d;color:#9bb;padding:3px 8px;" +
-        "border-radius:0 3px 3px 0;font-family:ui-monospace,monospace;"
+        "background:#7d2fb4;color:#fff;font-weight:700;font-size:13px;" +
+        "padding:4px 10px;border-radius:4px 0 0 4px;font-family:ui-monospace,monospace;",
+        "background:#143a4d;color:#9bb;padding:4px 10px;" +
+        "border-radius:0 4px 4px 0;font-family:ui-monospace,monospace;"
       );
     </script>
 
@@ -33,13 +37,13 @@
     <!-- Spectra Theme Loader — live VRGB theme from the Spectra endpoint,
          injected into #vrgb-tokens above. Single source of truth: no snapshot,
          no fallback. Shared across index / pipeline / monitor. -->
-    <script src="static/js/spectra-theme-loader.js?v=v0.6.12"></script>
+    <script src="static/js/spectra-theme-loader.js?v=v0.6.14"></script>
 
     <!-- Shared icon glyphs -->
-    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.6.12">
+    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.6.14">
 
     <!-- Layout/Structure (cue-vox-specific) -->
-    <link rel="stylesheet" href="static/css/style.css?v=v0.6.12">
+    <link rel="stylesheet" href="static/css/style.css?v=v0.6.14">
 
     <!-- maestro-js state dot extensions: loading (amber) + ready (green) -->
     <style>
@@ -67,10 +71,10 @@
     <script src="https://cdn.jsdelivr.net/npm/marked@14/marked.min.js"></script>
 
     <!-- Branded console logger — fires startup banner; classic scripts read window.SpectraLog -->
-    <script type="module" src="static/js/log.js?v=v0.6.12"></script>
+    <script type="module" src="static/js/log.js?v=v0.6.14"></script>
 
     <!-- WebLLM loader (Ninja B owns; safe to include early so it preloads) -->
-    <script type="module" src="static/js/webllm-loader.js?v=v0.6.12"></script>
+    <script type="module" src="static/js/webllm-loader.js?v=v0.6.14"></script>
 </head>
 <body>
     <!-- Drop Viewer Overlay -->
@@ -118,7 +122,7 @@
     <main class="canvas">
         <!-- Session Label -->
         <h1 class="canvas__title" id="sessionTitle">
-            cue-vox js
+            Line One (Beta)
         </h1>
 
         <!-- Pinned Tokens -->
@@ -183,24 +187,6 @@
         </article>
     </div>
 
-    <!-- Human Verification Lightbox -->
-    <div class="challenge-lightbox" id="challengeLightbox" role="dialog"
-         aria-modal="true" aria-labelledby="challengeTitle" style="display: none;">
-        <div class="challenge-lightbox__backdrop"></div>
-        <article class="challenge-lightbox__content">
-            <header class="challenge-lightbox__header">
-                <h3 class="challenge-lightbox__title" id="challengeTitle">calibration</h3>
-                <div class="challenge-lightbox__presence" id="challengePresence"
-                     aria-label="Presence indicator">
-                    <span class="challenge-lightbox__presence-dot"></span>
-                </div>
-            </header>
-            <section class="challenge-lightbox__body" id="challengeBody"></section>
-            <footer class="challenge-lightbox__footer" id="challengeFooter">
-                <p class="challenge-lightbox__hint" id="challengeHint"></p>
-            </footer>
-        </article>
-    </div>
 
     <!-- Gallery Lightbox -->
     <div class="gallery-lightbox" id="galleryLightbox" role="dialog"
@@ -256,25 +242,25 @@
 
     <!-- Take primitive (window.MaestroTakes): push snapshots shared via
          localStorage across the chat + pipeline windows. -->
-    <script src="static/js/takes.js?v=v0.6.12"></script>
+    <script src="static/js/takes.js?v=v0.6.14"></script>
 
     <!-- Re-anchors the synthetic week to today (window.reanchorSubstrate).
          Classic script so both the drawer module and pipeline.js can call it;
          must load before drawer-chat runs. -->
-    <script src="static/js/substrate-date.js?v=v0.6.12"></script>
+    <script src="static/js/substrate-date.js?v=v0.6.14"></script>
 
     <!-- Substrate stub: fakes Socket.IO + Flask backend. MUST load before app.js. -->
-    <script src="static/js/substrate-stub.js?v=v0.6.12"></script>
+    <script src="static/js/substrate-stub.js?v=v0.6.14"></script>
 
     <!-- Token model (Ninja B owns) -->
-    <script type="module" src="static/js/tokens.js?v=v0.6.12"></script>
+    <script type="module" src="static/js/tokens.js?v=v0.6.14"></script>
 
     <!-- Application Script -->
-    <script src="static/js/app.js?v=v0.6.12"></script>
+    <script src="static/js/app.js?v=v0.6.14"></script>
 
     <!-- Drawer chat wiring (Ninja B owns; binds drawer to substrate-stub + WebLLM + voice).
          voice.js (TTS + push-to-talk) loads once as a module import of this file, so
          window.SpectraVoice and the drawer share a single instance/state. -->
-    <script type="module" src="static/js/drawer-chat.js?v=v0.6.12"></script>
+    <script type="module" src="static/js/drawer-chat.js?v=v0.6.14"></script>
 </body>
 </html>

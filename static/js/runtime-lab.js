@@ -14,7 +14,7 @@ const log = makeLog("infer-panel");
 
 // Panel build stamp — separate window from the chat, so it needs its OWN
 // reload. If the header doesn't show THIS string, the panel is stale.
-const PANEL_BUILD = "panel-5 · run-suite";
+const PANEL_BUILD = "panel-6 · pairing + suite-latency";
 console.log("%c runtime-lab " + PANEL_BUILD + " ", "background:#7d2fb4;color:#fff;font-weight:700;padding:3px 8px;border-radius:4px");
 
 const $ = (id) => document.getElementById(id);
@@ -30,6 +30,36 @@ function setStatus(el, msg, cls) {
   if (!node) return;
   node.textContent = msg;
   node.className = "badge " + (cls || "text-secondary");
+}
+
+// Pairing status display — one badge for the current state, plus a rolling log
+// of every transition so the Monitor shows the whole pairing experience.
+const PAIR_GLYPH = {
+  connected: "● connected", pairing: "◌ pairing…", unpaired: "○ unpaired",
+  failed: "✕ failed", unreachable: "⚠ unreachable", rejected: "✕ rejected", idle: "○ idle"
+};
+const PAIR_CLASS = {
+  connected: "text-success", pairing: "text-warning", unpaired: "text-secondary",
+  failed: "text-error", unreachable: "text-error", rejected: "text-error", idle: "text-secondary"
+};
+function paintPairing(msg) {
+  const state = msg.state || (msg.paired ? "connected" : "unpaired");
+  setStatus("pair-state", PAIR_GLYPH[state] || state, PAIR_CLASS[state] || "text-secondary");
+  const b = $("pair-broker"); if (b) b.textContent = "broker " + (msg.broker || "—");
+  if (!msg.text) return; // snapshot baseline carries no event text — badge only
+  const pane = $("pair-log");
+  if (!pane) return;
+  const row = document.createElement("div");
+  row.className = "ctx-row";
+  const mark = document.createElement("span");
+  mark.className = "badge " + (PAIR_CLASS[state] || "text-secondary");
+  mark.textContent = state;
+  const lbl = document.createElement("span");
+  lbl.style.cssText = "margin-left:0.4em";
+  lbl.textContent = msg.text;
+  row.appendChild(mark); row.appendChild(lbl);
+  pane.insertBefore(row, pane.firstChild);
+  while (pane.childElementCount > 12) pane.removeChild(pane.lastChild);
 }
 
 function logline(msg) {
@@ -149,8 +179,8 @@ function enterLive(engineReady) {
     const b = $("live-badge"); if (b) b.classList.remove("hidden");
     logline("◉ live — observing the pipeline");
   }
-  setStatus("small-status", engineReady ? "● engine ready" : "engine loading…", engineReady ? "text-success" : "text-warning");
-  setStatus("large-status", "single engine · 0.5B+1.5B", "text-secondary");
+  setStatus("small-status", engineReady ? "● ready" : "loading…", engineReady ? "text-success" : "text-warning");
+  setStatus("large-status", "0.5B+1.5B", "text-secondary");
 }
 
 function setupBus() {
@@ -165,8 +195,11 @@ function setupBus() {
       enterLive(msg.engine);
       paintMetrics(msg.metrics);
       paintDB(msg.db);
+      if (msg.pairing) paintPairing(msg.pairing);
       if (msg.embed) setStatus("large-status", "embed " + msg.embed + (msg.steer ? " · steer ✓" : " · steer —"),
         (msg.embed === "ready" && msg.steer) ? "text-success" : msg.embed === "unavailable" ? "text-error" : "text-warning");
+    } else if (msg.kind === "pairing") {
+      paintPairing(msg);
     } else if (msg.kind === "served") {
       enterLive(true);
       onServed(msg);
@@ -186,7 +219,8 @@ function setupBus() {
         mark.textContent = msg.pass ? "✓" : "✗";
         const lbl = document.createElement("span");
         lbl.style.cssText = "margin-left:0.4em";
-        lbl.textContent = msg.label + " — \"" + msg.q + "\" → " + msg.source;
+        var ms = (msg.ms != null) ? "  " + msg.ms + "ms" : "";
+        lbl.textContent = msg.label + " — \"" + msg.q + "\" → " + msg.source + ms;
         row.appendChild(mark); row.appendChild(lbl);
         r.appendChild(row);
       }
@@ -205,9 +239,8 @@ function setupBus() {
 }
 
 function wire() {
-  // Stamp the build into the visible header so panel staleness is obvious.
-  const h = document.querySelector(".lab__hed h1");
-  if (h) h.appendChild(document.createTextNode(" · " + PANEL_BUILD));
+  // Build stamp stays in the console (logged at module load), not the title —
+  // the header reads simply "Monitor".
   setupBus();
   // Run-suite button → tell the chat to run the validation suite (reverse channel).
   const sb = $("suite-run");

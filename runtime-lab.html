@@ -26,7 +26,7 @@
       /* Compact cards: tight headers, tight bodies, small gaps. */
       .lab > section { margin-bottom: var(--space-xs); }
       .lab .result-card__header { padding: var(--space-2xs) var(--space-sm); }
-      .lab .result-card__title { font-size: var(--font-size-sm); }
+      .lab .result-card__title { font-size: var(--font-size-sm); display: flex; align-items: center; gap: var(--space-sm); }
       .lab .result-card__metrics { padding: var(--space-sm); gap: var(--space-sm); grid-template-columns: repeat(3, 1fr); }
       .lab .result-card__metric-value { font-size: var(--font-size-lg); }
       .lab .result-card__metric-label { font-size: var(--font-size-sm); }
@@ -46,7 +46,10 @@
       .lab-log { max-height: 9rem; overflow-y: auto; background: var(--surface-light); border-radius: var(--radius-sm); padding: var(--space-xs); color: var(--text-secondary); font-size: var(--font-size-sm); }
       .lab-log__line { padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-      .lab-theme { display: flex; align-items: center; gap: var(--space-2xs); color: var(--text-secondary); font-size: var(--font-size-sm); white-space: nowrap; }
+      .lab-theme { display: flex; align-items: center; gap: var(--space-xs); color: var(--text-secondary); font-size: var(--font-size-xs); white-space: nowrap; }
+      .lab-theme__toggle { display: inline-flex; align-items: center; gap: var(--space-3xs, 0.15rem); }
+      /* Compact the header status badges: smaller text, tighter padding. */
+      .lab__hed .badge { font-size: var(--font-size-xs); padding: var(--space-3xs, 0.1rem) var(--space-2xs); }
 
       .ctx-list { display: flex; flex-direction: column; gap: var(--space-2xs); }
       .ctx-row { border: var(--border-width-sm) solid var(--border-light); border-radius: var(--radius-sm); padding: var(--space-2xs) var(--space-sm); background: var(--surface-light); }
@@ -61,10 +64,10 @@
 <body>
     <main class="lab">
         <header class="lab__hed">
-            <h1 class="m-0">Monitor <span id="live-badge" class="badge text-success hidden">● live</span> <span id="waiting" class="lab-waiting">waiting for chat…</span></h1>
+            <h1 class="m-0">Monitor <span id="live-badge" class="badge text-success hidden">● live</span></h1>
             <span class="lab-theme">
-                <input type="checkbox" id="themeToggleInput" checked>
-                <span>VRGB</span>
+                <span id="waiting" class="lab-waiting">waiting…</span>
+                <label class="lab-theme__toggle"><input type="checkbox" id="themeToggleInput" checked> VRGB</label>
                 <span id="small-status" class="badge">—</span>
                 <span id="large-status" class="badge">—</span>
             </span>
@@ -74,11 +77,24 @@
         <section class="card">
             <div class="result-card__header">
                 <div class="result-card__title">Validation suite
-                    <button id="suite-run" class="btn btn--sm btn--primary">Run suite</button>
+                    <button id="suite-run" class="btn btn--sm btn--primary">Run Test</button>
                     <span id="suite-score" class="badge"></span>
                 </div>
             </div>
             <div class="lab-body"><div id="suite-results" class="ctx-list"></div></div>
+        </section>
+
+        <!-- Pairing — reflects every step of the CueVault pairing experience -->
+        <section class="card">
+            <div class="result-card__header">
+                <div class="result-card__title">Pairing
+                    <span id="pair-state" class="badge text-secondary">○ unpaired</span>
+                </div>
+            </div>
+            <div class="lab-body">
+                <p id="pair-broker" class="lab-waiting">broker —</p>
+                <div id="pair-log" class="ctx-list"></div>
+            </div>
         </section>
 
         <!-- The falsifiable triple -->

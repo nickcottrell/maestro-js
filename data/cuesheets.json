@@ -2,7 +2,7 @@
   "cuesheets": [
     {
       "slug": "pipeline",
-      "name": "Pipeline",
+      "name": "Pipeline (Demo)",
       "icon": "📥",
       "order": 1,
       "description": "This week's projects, the next 60 days of commitments, and today's view of each window.",
@@ -27,6 +27,14 @@
         "height": 1000,
         "title": "Monitor"
       }
+    },
+    {
+      "slug": "pins",
+      "name": "Pins",
+      "icon": "📌",
+      "order": 3,
+      "description": "Pin the live controls and learn how to steer Line One.",
+      "action": "pins"
     }
   ]
 }
