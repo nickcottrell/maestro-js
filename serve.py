@@ -25,8 +25,15 @@ model -- but only for a PAIRED caller. The bouncer is the gate:
 The pairing code is the disposable that travels; the model/vault never do. On
 public Pages there is no broker at all, so the tool degrades to "not connected."
 
+deep: routes through Jeff's readiness cascade -- it serves the BEST runnable
+engine (gemma2:27b when the Touchstone card is plugged in and active), gated by
+provenance, and degrades down the ladder (14b -> bedrock 7b -> baseline) as
+cards come and go. CUEVAULT_MODEL is the floor it falls back to if the cascade
+is unreachable.
+
 Config via env (local dev only; intentionally absent by default):
-    CUEVAULT_MODEL    ollama model tag  (default: qwen2.5:7b-instruct-q4_K_M)
+    CUEVAULT_MODEL    ollama fallback tag (default: qwen2.5:7b-instruct-q4_K_M)
+    CUEVAULT_MAESTRO  maestro repo root, for the cascade (default: vault parent)
     CUEVAULT_OLLAMA   ollama base url   (default: http://localhost:11434)
     CUEVAULT_VAULT    path to a Jeff vault dir; each exchange saved there as a
                       take. Absent -> inference still works, no save.
@@ -47,6 +54,10 @@ from http.server import HTTPServer, SimpleHTTPRequestHandler
 _MODEL = os.environ.get("CUEVAULT_MODEL", "qwen2.5:7b-instruct-q4_K_M")
 _OLLAMA = os.environ.get("CUEVAULT_OLLAMA", "http://localhost:11434").rstrip("/")
 _VAULT = os.environ.get("CUEVAULT_VAULT", "").strip()
+# Maestro repo root, so the broker can reach Jeff's model_host (the cascade).
+# Default: the vault's parent (vault-cuevault lives inside the maestro repo).
+_MAESTRO_ROOT = os.environ.get("CUEVAULT_MAESTRO", "").strip() or (
+    os.path.dirname(_VAULT) if _VAULT else os.path.expanduser("~/maestro"))
 _VAULT_PY = os.environ.get("CUEVAULT_VAULT_PY", sys.executable)
 _CAP_TTL = int(os.environ.get("CUEVAULT_CAP_TTL", "43200"))
 # Origins allowed to reach /api cross-origin. The public github.io face is the
@@ -123,7 +134,73 @@ def _ollama_generate(prompt, timeout=120):
     return (data.get("response") or "").strip()
 
 
-def _vault_save(prompt, reply):
+# --- the cascade: serve the best runnable engine, gate-enforced ---------------
+# The broker is a bouncer, not a model picker. It delegates "which engine?" to
+# maestro's model_host (Jeff's readiness cascade) so deep: always rides the best
+# rung currently reachable -- gemma2:27b on the Touchstone card when it's up,
+# degrading down the ladder when it's not. Import is lazy + cached: the public
+# Pages face never has this, and a missing maestro tree must not crash the door.
+_MH = None
+_MH_TRIED = False
+
+
+def _model_host():
+    global _MH, _MH_TRIED
+    if _MH_TRIED:
+        return _MH
+    _MH_TRIED = True
+    try:
+        # Pin cue-mem's token store to the repo root. The broker runs out of
+        # tree, so without this cue-mem would resolve .claude/ relative to CWD
+        # and read an empty store -- the cascade would collapse to the baseline.
+        os.environ.setdefault("CUE_MEM_HOME", _MAESTRO_ROOT)
+        lib = os.path.join(_MAESTRO_ROOT, "cue-mem", "lib")
+        if lib not in sys.path:
+            sys.path.insert(0, lib)
+        import model_host as mh
+        _MH = mh
+    except Exception as e:
+        print("  [cascade] model_host unavailable (%s) -- deep: floors on %s" % (e, _MODEL))
+        _MH = None
+    return _MH
+
+
+def _resolve_engine():
+    """Ask the cascade for the best runnable engine. Returns
+    {ref, ollama_id, name} or None to signal 'fall back to CUEVAULT_MODEL'."""
+    mh = _model_host()
+    if not mh:
+        return None
+    try:
+        r = mh.readiness()
+    except Exception as e:
+        print("  [cascade] readiness failed (%s) -- floor on %s" % (e, _MODEL))
+        return None
+    ref = r.get("best_runnable")
+    if not ref:
+        return None
+    entry = next((e for e in r.get("cascade", []) if e.get("ref") == ref), {})
+    return {"ref": ref, "ollama_id": entry.get("ollama_id") or ref,
+            "name": entry.get("name") or ref}
+
+
+def _cascade_generate(prompt):
+    """Run the prompt on the best runnable engine via the gate. Returns
+    (reply, served_model_tag). Falls back to the floor model on any miss so the
+    door never goes dark: no cascade, no runnable engine, or a gate refusal
+    (e.g. the card was ejected mid-request) all degrade to CUEVAULT_MODEL."""
+    eng = _resolve_engine()
+    if not eng:
+        return _ollama_generate(prompt), _MODEL
+    res = _model_host().run(eng["ref"], prompt, max_tokens=1024, timeout=300)
+    if res.get("ok"):
+        return (res.get("text") or "").strip(), eng["ollama_id"]
+    print("  [cascade] %s refused (%s) -- degrading to %s"
+          % (eng["ref"], res.get("reason"), _MODEL))
+    return _ollama_generate(prompt), _MODEL
+
+
+def _vault_save(prompt, reply, model=None):
     """Land one exchange in the local Jeff vault as a take. Best-effort; a save
     failure NEVER blocks the reply -- the conversation is the deliverable, the
     take is the durable record.
@@ -135,12 +212,13 @@ def _vault_save(prompt, reply):
     """
     if not _VAULT or not os.path.isdir(_VAULT):
         return None
+    model = model or _MODEL
 
     # 1. Through the vault's own tool, if it declares one.
     server = os.path.join(_VAULT, "app", "mcp", "server.py")
     if os.path.isfile(server):
         try:
-            args = {"prompt": prompt, "reply": reply, "model": _MODEL, "channel": "web"}
+            args = {"prompt": prompt, "reply": reply, "model": model, "channel": "web"}
             proc = subprocess.run(
                 [_VAULT_PY, server, "--call", "cuevault_land", "--json", json.dumps(args)],
                 capture_output=True, text=True, timeout=20,
@@ -158,7 +236,7 @@ def _vault_save(prompt, reply):
         stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
         takes_dir = os.path.join(_VAULT, "takes")
         dest = takes_dir if os.path.isdir(takes_dir) else _VAULT
-        take = {"kind": "deep_infer", "minted_at": stamp, "model": _MODEL,
+        take = {"kind": "deep_infer", "minted_at": stamp, "model": model,
                 "prompt": prompt, "reply": reply}
         name = "take-deepinfer-%s.json" % stamp
         with open(os.path.join(dest, name), "w") as fh:
@@ -273,7 +351,7 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
             return
 
         try:
-            reply = _ollama_generate(prompt)
+            reply, served = _cascade_generate(prompt)
         except urllib.error.URLError as e:
             self._send_json(503, {"error": "model unreachable: %s" % e.reason})
             return
@@ -281,8 +359,8 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
             self._send_json(500, {"error": "inference failed: %s" % e})
             return
 
-        saved = _vault_save(prompt, reply)
-        self._send_json(200, {"reply": reply, "model": _MODEL, "saved": saved})
+        saved = _vault_save(prompt, reply, model=served)
+        self._send_json(200, {"reply": reply, "model": served, "saved": saved})
 
 
 def main():
@@ -294,7 +372,10 @@ def main():
     host = os.environ.get("CUEVAULT_HOST", "127.0.0.1")
     server = HTTPServer((host, port), NoCacheHandler)
     print(f"maestro-js dev server · http://localhost:{port}/ · bind {host} · no-store cache headers")
-    print(f"  cuevault broker · model {_MODEL} · ollama {_OLLAMA} · vault {_VAULT or '(none)'}")
+    _eng = _resolve_engine()
+    _serving = ("cascade · %s (%s)" % (_eng["ollama_id"], _eng["name"])) if _eng \
+        else ("floor · %s (cascade unreachable)" % _MODEL)
+    print(f"  cuevault broker · deep: serves {_serving} · ollama {_OLLAMA} · vault {_VAULT or '(none)'}")
     print("  ┌─────────────────────────────────────────────┐")
     print("  │  PAIRING CODE:  %-29s│" % _pretty_code(_PAIRING_CODE))
     print("  │  type  pair: %-32s│" % _pretty_code(_PAIRING_CODE))
