@@ -65,6 +65,12 @@ _ALLOWED_ORIGINS = set(
 # and type into a field without transcription errors.
 _CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 _PAIRING_CODE = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(8))
+# The pairing code is ONE-TIME and time-limited: it pairs exactly one caller,
+# within the TTL, then it is spent. An unused code also expires on its own.
+# Re-pairing requires minting a fresh code (run pairing again). Default 5
+# minutes; override with CUEVAULT_PAIR_TTL.
+_PAIR_TTL = int(os.environ.get("CUEVAULT_PAIR_TTL", "300"))
+_PAIR_STATE = {"born": time.time(), "used": False}
 # token -> {"origin": str|None, "expires": float}
 _CAPS = {}
 
@@ -229,13 +235,23 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
             self._send_json(400, {"error": "invalid json"})
             return
         supplied = _norm_code(data.get("code", ""))
+        # One-time + time-limited. A spent or expired code never pairs again,
+        # whatever is supplied (so probing leaks nothing) — a fresh code must be
+        # minted to pair again. State checks come before the code compare.
+        if _PAIR_STATE["used"]:
+            self._send_json(401, {"error": "pairing code already used -- generate a new one"})
+            return
+        if time.time() - _PAIR_STATE["born"] > _PAIR_TTL:
+            self._send_json(401, {"error": "pairing code expired -- generate a new one"})
+            return
         # Constant-time compare so a wrong code leaks no timing signal.
         if not supplied or not hmac.compare_digest(supplied, _PAIRING_CODE):
             self._send_json(401, {"error": "bad pairing code"})
             return
         origin = self.headers.get("Origin")
         token = _mint_capability(origin)
-        print("  cuevault · paired %s · cap minted (ttl %ds)" % (origin or "(cli)", _CAP_TTL))
+        _PAIR_STATE["used"] = True  # consume: the code is a one-time connection
+        print("  cuevault · paired %s · cap minted (ttl %ds) · code consumed" % (origin or "(cli)", _CAP_TTL))
         self._send_json(200, {"token": token, "origin": origin, "ttl": _CAP_TTL})
 
     def _handle_infer(self):
@@ -284,6 +300,8 @@ def main():
     print("  │  type  pair: %-32s│" % _pretty_code(_PAIRING_CODE))
     print("  │  in the web drawer to unlock the big model.   │")
     print("  └─────────────────────────────────────────────┘")
+    print("  one-time code · expires in %d min · run pairing again to reconnect"
+          % (_PAIR_TTL // 60))
     try:
         server.serve_forever()
     except KeyboardInterrupt:
