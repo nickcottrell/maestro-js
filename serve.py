@@ -165,9 +165,16 @@ def _model_host():
     return _MH
 
 
-def _resolve_engine():
-    """Ask the cascade for the best runnable engine. Returns
-    {ref, ollama_id, name} or None to signal 'fall back to CUEVAULT_MODEL'."""
+def _resolve_engine(want=None):
+    """Resolve which engine deep: should run. With `want` (an alias like
+    'gemma' / '14b'), pick the matching runnable engine or None if it isn't
+    available. Without it, take the configured default (set via the Jeff TUI),
+    falling back to the best runnable. Returns {ref, ollama_id, name} or None
+    to signal 'fall back to CUEVAULT_MODEL'.
+
+    The default is deliberately NOT 'best' (params): the biggest model may not
+    fit comfortably in RAM. The TUI default is the machine-appropriate pick;
+    the heavy model stays one explicit alias away (deep:gemma ...)."""
     mh = _model_host()
     if not mh:
         return None
@@ -176,20 +183,50 @@ def _resolve_engine():
     except Exception as e:
         print("  [cascade] readiness failed (%s) -- floor on %s" % (e, _MODEL))
         return None
-    ref = r.get("best_runnable")
-    if not ref:
+    runnable = [e for e in r.get("cascade", []) if e.get("runnable")]
+    if not runnable:
         return None
-    entry = next((e for e in r.get("cascade", []) if e.get("ref") == ref), {})
-    return {"ref": ref, "ollama_id": entry.get("ollama_id") or ref,
-            "name": entry.get("name") or ref}
+
+    def _entry(e):
+        return {"ref": e["ref"], "ollama_id": e.get("ollama_id") or e["ref"],
+                "name": e.get("name") or e["ref"]}
+
+    if want:
+        w = want.strip().lower()
+        for e in runnable:
+            hay = (e.get("ref", "") + " " + (e.get("ollama_id") or "") + " "
+                   + (e.get("name") or "")).lower()
+            if w in hay:
+                return _entry(e)
+        return None  # asked-for engine isn't runnable -> caller decides
+
+    # Default path: configured default first, then best runnable, then anything.
+    for target in (r.get("default"), r.get("best_runnable")):
+        if target:
+            for e in runnable:
+                if e["ref"] == target:
+                    return _entry(e)
+    return _entry(runnable[0])
 
 
 def _cascade_generate(prompt):
-    """Run the prompt on the best runnable engine via the gate. Returns
-    (reply, served_model_tag). Falls back to the floor model on any miss so the
-    door never goes dark: no cascade, no runnable engine, or a gate refusal
-    (e.g. the card was ejected mid-request) all degrade to CUEVAULT_MODEL."""
-    eng = _resolve_engine()
+    """Run the prompt on the chosen engine via the gate. Returns
+    (reply, served_model_tag).
+
+    An optional leading engine directive picks a specific engine on demand:
+    'deep:gemma write X' arrives here as 'gemma write X', so we peel the first
+    token and, IF it names a runnable engine, route there; otherwise the whole
+    text is the prompt and the default engine serves it. Falls back to the floor
+    model on any miss so the door never goes dark (no cascade, no runnable
+    engine, or a gate refusal -- e.g. the card was ejected mid-request)."""
+    eng = None
+    parts = prompt.split(None, 1)
+    if len(parts) == 2:
+        cand = _resolve_engine(want=parts[0])
+        if cand:
+            eng, prompt = cand, parts[1]  # explicit engine directive
+    if eng is None:
+        eng = _resolve_engine()  # default engine
     if not eng:
         return _ollama_generate(prompt), _MODEL
     res = _model_host().run(eng["ref"], prompt, max_tokens=1024, timeout=300)
