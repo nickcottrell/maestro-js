@@ -392,6 +392,39 @@ export function stopRecognition() {
   }
 }
 
+// One-shot capture: listen for a single utterance and resolve its transcript.
+// Self-contained (its own recognition instance) so it never tangles with the
+// held-SPACE push-to-talk singleton. Used to serve second-screen surfaces that
+// borrow the main screen's voice interface instead of running their own STT.
+export function recognizeOnce(opts) {
+  opts = opts || {};
+  const onInterim = opts.onInterim || (() => {});
+  const SR = (typeof window !== "undefined") &&
+    (window.SpeechRecognition || window.webkitSpeechRecognition);
+  return new Promise((resolve, reject) => {
+    if (!SR) { reject(new Error("speech-recognition-unavailable")); return; }
+    const rec = new SR();
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.lang = "en-US";
+    let finalText = "";
+    rec.onresult = (e) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        const t = r[0] && r[0].transcript;
+        if (!t) continue;
+        if (r.isFinal) finalText += t + " "; else interim += t;
+      }
+      const live = (finalText + interim).trim();
+      if (live) onInterim(live);
+    };
+    rec.onerror = (e) => reject(new Error(e.error || "recognition-error"));
+    rec.onend = () => resolve(finalText.trim());
+    try { rec.start(); } catch (e) { reject(e); }
+  });
+}
+
 if (typeof window !== "undefined") {
   window.SpectraVoice = {
     initTTS,
@@ -407,5 +440,64 @@ if (typeof window !== "undefined") {
     previewFilters,
     initPushToTalk,
     stopRecognition,
+    recognizeOnce,
   };
+
+  // Serve voice capture to second-screen surfaces (e.g. the Playback popup).
+  // The main screen IS the voice interface; second screens borrow it rather
+  // than running their own STT. Protocol: the child posts
+  //   { source: "playback", type: "voice-request", requestId }
+  // and we reply to it with voice-interim (live) then voice-result / voice-error.
+  window.addEventListener("message", (event) => {
+    const d = event.data;
+    if (!d || d.source !== "playback") return;
+    if (d.type === "ping") {
+      try { event.source.postMessage({ source: "maestro-js", type: "pong" }, event.origin || "*"); } catch (e) {}
+      return;
+    }
+    if (d.type === "voice-request") { handleVoiceRequest(event, d); return; }
+    if (d.type === "ack") { handlePlaybackAck(d); return; }
+    if (d.type === "handoff") { handlePlaybackHandoff(d, event.source); return; }
+  });
+
+  function handleVoiceRequest(event, d) {
+    const reply = (payload) => {
+      try {
+        event.source.postMessage(
+          Object.assign({ source: "maestro-js", requestId: d.requestId }, payload),
+          event.origin || "*"
+        );
+      } catch (e) { /* child gone */ }
+    };
+    // Bring the voice cockpit forward so it can grab the mic, then capture.
+    try { window.focus(); } catch (e) { /* focus policy */ }
+    recognizeOnce({ onInterim: (text) => reply({ type: "voice-interim", text }) })
+      .then((transcript) => reply({ type: "voice-result", transcript }))
+      .catch((err) => reply({ type: "voice-error", error: String((err && err.message) || err) }));
+  }
+
+  // The Tape Deck hands off a moment into Line One's stateful tape-deck flow
+  // (say-ready / capture-note for comment; ~3-turn exchange for discuss). The
+  // deck window is passed through so captured notes record back to the session.
+  // A comment was pinned in the deck. Print it in the chat and give a spoken
+  // nod — cue-vox acknowledging the comment verbally.
+  function handlePlaybackAck(d) {
+    try { window.focus(); } catch (e) { /* focus policy */ }
+    if (window.SpectraDemo && typeof window.SpectraDemo.tapeAck === "function") {
+      window.SpectraDemo.tapeAck(d.note, d.timestamp);
+    } else {
+      speak("Noted.");
+    }
+  }
+
+  function handlePlaybackHandoff(d, source) {
+    try { window.focus(); } catch (e) { /* focus policy */ }
+    if (window.SpectraDemo && typeof window.SpectraDemo.tapeDeck === "function") {
+      window.SpectraDemo.tapeDeck(d.kind, {
+        t: d.t_seconds, timestamp: d.timestamp, title: d.title, note: d.note, source: source,
+      });
+    } else {
+      speak(d.kind === "comment" ? "Ready." : "Let's talk about that moment.");
+    }
+  }
 }
