@@ -29,10 +29,24 @@
       }
     },
     {
+      "slug": "playback",
+      "name": "Playback",
+      "icon": "🎧",
+      "order": 3,
+      "description": "Listen to a draft, argue with the screen in realtime, then wrap the session into summarized outputs.",
+      "path": "./cue-sheets/playback.yaml",
+      "panel": {
+        "url": "http://127.0.0.1:5055/",
+        "width": 820,
+        "height": 1040,
+        "title": "Playback"
+      }
+    },
+    {
       "slug": "pins",
       "name": "Pins",
       "icon": "📌",
-      "order": 3,
+      "order": 4,
       "description": "Pin the live controls and learn how to steer Line One.",
       "action": "pins"
     }
