@@ -60,15 +60,15 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.6.14";
+} from "./voice.js?v=v0.6.15";
 
-import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.6.14";
+import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.6.15";
 
-import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.6.14";
+import { defineTool, listTools, hasTool, callTool, validate } from "./tools.js?v=v0.6.15";
 
-import * as persona from "./persona.js?v=v0.6.14";
-import * as reflex from "./reflex.js?v=v0.6.14";
-import * as inquiry from "./inquiry.js?v=v0.6.14";
+import * as persona from "./persona.js?v=v0.6.15";
+import * as reflex from "./reflex.js?v=v0.6.15";
+import * as inquiry from "./inquiry.js?v=v0.6.15";
 
 import { make as makeLog } from "./log.js";
 const log = makeLog("drawer");
@@ -80,7 +80,7 @@ const log = makeLog("drawer");
 const VERSION = (typeof window !== "undefined" && window.MAESTRO_JS && window.MAESTRO_JS.version) || "dev";
 const BUILD = VERSION + " · persona-1 · line-one-robot-voice";
 
-const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.14";
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.15";
 
 // Line One's contact channels. Single source of truth — the system prompt and
 // the deterministic schedule/contact tools read these. (The tools' user-facing
@@ -89,8 +89,8 @@ const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.14";
 const CALENDLY_URL = "https://calendly.com/nick-a-cottrell/talk-it-through-on-zoom";
 const LINKEDIN_URL = "https://www.linkedin.com/in/nickcottrell/";
 const PHONE_NUMBER = "(949) 228-9442";
-const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.14";
-const DEMO_PATH = "./data/demo.json?v=v0.6.14";
+const SUBSTRATE_PATH = "./data/substrate.json?v=v0.6.15";
+const DEMO_PATH = "./data/demo.json?v=v0.6.15";
 
 console.log("%c drawer-chat " + BUILD + " ", "background:#7d2fb4;color:#fff;font-weight:700;padding:3px 8px;border-radius:4px");
 log.boot("module loaded · BUILD " + BUILD);
@@ -2413,6 +2413,62 @@ function renderDemoDeck() {
   return intro + lines.join("\n");
 }
 
+// ---- Tape Deck flow -------------------------------------------------------
+// The deck hands off a moment. Comment: say "ready", the visitor's next turn
+// IS the note, then "noted" + record it back to the deck. Discuss: open an
+// exchange, run ~3 turns, then pivot back to listening. State lives here so
+// sendText can intercept the relevant turns.
+let _tapeDeck = null;         // null | {mode:'comment'|'discuss', t, timestamp, title, turns}
+let _tapeDeckSource = null;   // the deck window, for recording comments back
+
+function _recordTapeComment(t, text) {
+  if (!_tapeDeckSource) return;
+  try {
+    _tapeDeckSource.postMessage(
+      { source: "maestro-js", type: "captured", t_seconds: t || 0, author: "user", body: text },
+      "*");
+  } catch (e) { /* deck gone */ }
+}
+
+async function _tapeSpeak(line) {
+  appendCard("assistant", line);
+  if (isTTSEnabled() && typeof window !== "undefined" && window.speechSynthesis) {
+    await ttsSpeak(line);
+  }
+  setState("ready");
+}
+
+// A comment was pinned in the deck (already recorded there). Print it in the
+// chat as history and give a spoken nod. No model turn, no record-back.
+async function tapeAck(note, timestamp) {
+  if (note) {
+    appendCard("user", note + (timestamp ? "  ·  " + timestamp : ""));
+  }
+  await _tapeSpeak("Noted.");
+}
+
+function tapeDeck(kind, meta) {
+  meta = meta || {};
+  if (meta.source) _tapeDeckSource = meta.source;
+  if (kind === "comment") {
+    // Mobile path: a note was typed in the deck — record it straight away.
+    if (meta.note && meta.note.trim()) {
+      _recordTapeComment(meta.t, meta.note.trim());
+      _tapeSpeak("Noted.");
+      return;
+    }
+    _tapeDeck = { mode: "comment", t: meta.t, timestamp: meta.timestamp, title: meta.title };
+    _tapeSpeak("Okay — ready. What's your note?");
+    return;
+  }
+  if (kind === "discuss") {
+    _tapeDeck = { mode: "discuss", t: meta.t, timestamp: meta.timestamp, title: meta.title, turns: 0 };
+    const seed = "Let's talk about " + (meta.title || "this") + " at " +
+      (meta.timestamp || "this moment") + (meta.note ? (": " + meta.note) : "") + ".";
+    sendText(seed);
+  }
+}
+
 async function sendText(text) {
   if (!text || !text.trim()) return;
   text = text.trim();
@@ -2423,6 +2479,16 @@ async function sendText(text) {
 
   appendCard("user", text);
   chime("affirmative");
+
+  // Tape Deck comment capture: this turn IS the note. Record it back to the
+  // deck, ack, and stop — no model turn.
+  if (_tapeDeck && _tapeDeck.mode === "comment") {
+    const td = _tapeDeck; _tapeDeck = null;
+    _recordTapeComment(td.t, text);
+    await _tapeSpeak("Noted.");
+    log.groupEnd();
+    return;
+  }
 
   // Deterministic command: print the walkthrough questions and stop. Never
   // touches the model, never runs applyDirective/pirate (which would rewrite
@@ -2497,6 +2563,16 @@ async function sendText(text) {
     setState("ready");
     chime("ping");
   }
+
+  // Tape Deck discussion: count the exchanges; after ~3, pivot back to the story.
+  if (_tapeDeck && _tapeDeck.mode === "discuss") {
+    _tapeDeck.turns = (_tapeDeck.turns || 0) + 1;
+    if (_tapeDeck.turns >= 3) {
+      _tapeDeck = null;
+      await _tapeSpeak("Alright — let's get back to the story.");
+    }
+  }
+
   log.groupEnd();
 }
 
@@ -2945,6 +3021,8 @@ if (typeof window !== "undefined") {
     scoreIntents: (text) => scoreIntents(normalize(text)),
     substrate: () => substrate,
     sendText: sendText,
+    tapeDeck: tapeDeck,
+    tapeAck: tapeAck,
     settings: settingsState,
     pirateIntensity: pirateIntensity,
     // MCP-shaped tool layer — inspect + drive it from the console:

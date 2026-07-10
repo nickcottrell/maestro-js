@@ -17,7 +17,7 @@
          If the console's first line doesn't show this number, you're on stale
          code — hard-reload or open a fresh tab. -->
     <script>
-      window.MAESTRO_JS = { version: "v0.6.14", built: "2026-06-12" };
+      window.MAESTRO_JS = { version: "v0.6.15", built: "2026-07-10" };
       console.log(
         "%c BUILD " + window.MAESTRO_JS.version +
         " %c " + window.MAESTRO_JS.built + " ",
@@ -37,13 +37,13 @@
     <!-- Spectra Theme Loader — live VRGB theme from the Spectra endpoint,
          injected into #vrgb-tokens above. Single source of truth: no snapshot,
          no fallback. Shared across index / pipeline / monitor. -->
-    <script src="static/js/spectra-theme-loader.js?v=v0.6.14"></script>
+    <script src="static/js/spectra-theme-loader.js?v=v0.6.15"></script>
 
     <!-- Shared icon glyphs -->
-    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.6.14">
+    <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.6.15">
 
     <!-- Layout/Structure (cue-vox-specific) -->
-    <link rel="stylesheet" href="static/css/style.css?v=v0.6.14">
+    <link rel="stylesheet" href="static/css/style.css?v=v0.6.15">
 
     <!-- maestro-js state dot extensions: loading (amber) + ready (green) -->
     <style>
@@ -71,10 +71,10 @@
     <script src="https://cdn.jsdelivr.net/npm/marked@14/marked.min.js"></script>
 
     <!-- Branded console logger — fires startup banner; classic scripts read window.SpectraLog -->
-    <script type="module" src="static/js/log.js?v=v0.6.14"></script>
+    <script type="module" src="static/js/log.js?v=v0.6.15"></script>
 
     <!-- WebLLM loader (Ninja B owns; safe to include early so it preloads) -->
-    <script type="module" src="static/js/webllm-loader.js?v=v0.6.14"></script>
+    <script type="module" src="static/js/webllm-loader.js?v=v0.6.15"></script>
 </head>
 <body>
     <!-- Drop Viewer Overlay -->
@@ -242,25 +242,25 @@
 
     <!-- Take primitive (window.MaestroTakes): push snapshots shared via
          localStorage across the chat + pipeline windows. -->
-    <script src="static/js/takes.js?v=v0.6.14"></script>
+    <script src="static/js/takes.js?v=v0.6.15"></script>
 
     <!-- Re-anchors the synthetic week to today (window.reanchorSubstrate).
          Classic script so both the drawer module and pipeline.js can call it;
          must load before drawer-chat runs. -->
-    <script src="static/js/substrate-date.js?v=v0.6.14"></script>
+    <script src="static/js/substrate-date.js?v=v0.6.15"></script>
 
     <!-- Substrate stub: fakes Socket.IO + Flask backend. MUST load before app.js. -->
-    <script src="static/js/substrate-stub.js?v=v0.6.14"></script>
+    <script src="static/js/substrate-stub.js?v=v0.6.15"></script>
 
     <!-- Token model (Ninja B owns) -->
-    <script type="module" src="static/js/tokens.js?v=v0.6.14"></script>
+    <script type="module" src="static/js/tokens.js?v=v0.6.15"></script>
 
     <!-- Application Script -->
-    <script src="static/js/app.js?v=v0.6.14"></script>
+    <script src="static/js/app.js?v=v0.6.15"></script>
 
     <!-- Drawer chat wiring (Ninja B owns; binds drawer to substrate-stub + WebLLM + voice).
          voice.js (TTS + push-to-talk) loads once as a module import of this file, so
          window.SpectraVoice and the drawer share a single instance/state. -->
-    <script type="module" src="static/js/drawer-chat.js?v=v0.6.14"></script>
+    <script type="module" src="static/js/drawer-chat.js?v=v0.6.15"></script>
 </body>
 </html>

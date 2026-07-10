@@ -450,7 +450,17 @@ if (typeof window !== "undefined") {
   // and we reply to it with voice-interim (live) then voice-result / voice-error.
   window.addEventListener("message", (event) => {
     const d = event.data;
-    if (!d || d.source !== "playback" || d.type !== "voice-request") return;
+    if (!d || d.source !== "playback") return;
+    if (d.type === "ping") {
+      try { event.source.postMessage({ source: "maestro-js", type: "pong" }, event.origin || "*"); } catch (e) {}
+      return;
+    }
+    if (d.type === "voice-request") { handleVoiceRequest(event, d); return; }
+    if (d.type === "ack") { handlePlaybackAck(d); return; }
+    if (d.type === "handoff") { handlePlaybackHandoff(d, event.source); return; }
+  });
+
+  function handleVoiceRequest(event, d) {
     const reply = (payload) => {
       try {
         event.source.postMessage(
@@ -464,5 +474,30 @@ if (typeof window !== "undefined") {
     recognizeOnce({ onInterim: (text) => reply({ type: "voice-interim", text }) })
       .then((transcript) => reply({ type: "voice-result", transcript }))
       .catch((err) => reply({ type: "voice-error", error: String((err && err.message) || err) }));
-  });
+  }
+
+  // The Tape Deck hands off a moment into Line One's stateful tape-deck flow
+  // (say-ready / capture-note for comment; ~3-turn exchange for discuss). The
+  // deck window is passed through so captured notes record back to the session.
+  // A comment was pinned in the deck. Print it in the chat and give a spoken
+  // nod — cue-vox acknowledging the comment verbally.
+  function handlePlaybackAck(d) {
+    try { window.focus(); } catch (e) { /* focus policy */ }
+    if (window.SpectraDemo && typeof window.SpectraDemo.tapeAck === "function") {
+      window.SpectraDemo.tapeAck(d.note, d.timestamp);
+    } else {
+      speak("Noted.");
+    }
+  }
+
+  function handlePlaybackHandoff(d, source) {
+    try { window.focus(); } catch (e) { /* focus policy */ }
+    if (window.SpectraDemo && typeof window.SpectraDemo.tapeDeck === "function") {
+      window.SpectraDemo.tapeDeck(d.kind, {
+        t: d.t_seconds, timestamp: d.timestamp, title: d.title, note: d.note, source: source,
+      });
+    } else {
+      speak(d.kind === "comment" ? "Ready." : "Let's talk about that moment.");
+    }
+  }
 }

@@ -3,7 +3,7 @@
     {
       "slug": "pipeline",
       "name": "Pipeline (Demo)",
-      "icon": "📥",
+      "icon": "\ud83d\udce5",
       "order": 1,
       "description": "This week's projects, the next 60 days of commitments, and today's view of each window.",
       "path": "./cue-sheets/pipeline.yaml",
@@ -17,7 +17,7 @@
     {
       "slug": "inference",
       "name": "Monitor",
-      "icon": "📊",
+      "icon": "\ud83d\udcca",
       "order": 2,
       "description": "Live view of the inference pipeline and the context it holds before it crystallizes.",
       "path": "./cue-sheets/inference.yaml",
@@ -31,13 +31,13 @@
     {
       "slug": "playback",
       "name": "Playback",
-      "icon": "🎧",
+      "icon": "\ud83c\udfa7",
       "order": 3,
       "description": "Listen to a draft, argue with the screen in realtime, then wrap the session into summarized outputs.",
       "path": "./cue-sheets/playback.yaml",
       "panel": {
         "url": "http://127.0.0.1:5055/",
-        "width": 820,
+        "width": 640,
         "height": 1040,
         "title": "Playback"
       }
@@ -45,7 +45,7 @@
     {
       "slug": "pins",
       "name": "Pins",
-      "icon": "📌",
+      "icon": "\ud83d\udccc",
       "order": 4,
       "description": "Pin the live controls and learn how to steer Line One.",
       "action": "pins"
