@@ -24,6 +24,11 @@ body {
     /* font-family inherits from Haberdash so type matches the other surfaces */
 }
 
+/* The [hidden] attribute must always win. Author `display` (e.g. .outputs,
+   .deck-list use flex) otherwise beats the UA [hidden]{display:none} rule and
+   leaks empty containers onto the page. This keeps `hidden` authoritative. */
+[hidden] { display: none !important; }
+
 .playback {
     max-width: 52rem;
     margin: 0 auto;
@@ -118,10 +123,10 @@ body {
 }
 
 .player__play {
-    width: 4rem;
-    height: 4rem;
+    width: 5.2rem;
+    height: 5.2rem;
     border-radius: var(--radius-full, 999px);
-    font-size: 1.5rem;
+    font-size: 1.95rem;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -159,7 +164,9 @@ body {
 .timeline {
     position: relative;
     height: 2.25rem;
-    background: var(--surface, #1a1d23);
+    /* Full-duration track: a base shade lifted off the card so the whole bar
+       reads as the total duration, distinct from the elapsed fill on top. */
+    background: color-mix(in srgb, var(--text, #e8eaed) 12%, var(--surface, #1a1d23));
     border-radius: var(--pb-radius);
     cursor: pointer;
     overflow: hidden;
@@ -168,7 +175,8 @@ body {
     position: absolute;
     inset: 0 auto 0 0;
     width: 0;
-    background: color-mix(in srgb, var(--pb-accent) 22%, transparent);
+    /* Elapsed time: a solid accent wash that clearly contrasts the base track. */
+    background: color-mix(in srgb, var(--pb-accent) 55%, transparent);
     pointer-events: none;
 }
 .timeline__head {
@@ -216,37 +224,21 @@ body {
    "m" key or ?narrow=1. */
 .pb-narrow .argue__field { display: block; }
 .pb-narrow .argue__act--wide { display: none; }
-.argue__box { width: 100%; resize: vertical; min-height: 2.75rem; padding-right: 2.5rem; }
-.argue__mic {
-    position: absolute;
-    top: var(--space-xs, 0.25rem);
-    right: var(--space-xs, 0.25rem);
-    appearance: none;
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-    font-size: 1.05rem;
-    line-height: 1;
-    padding: 0.3rem;
-    border-radius: var(--radius-full, 999px);
-    opacity: 0.5;
-    transition: opacity 120ms ease, background 120ms ease;
-}
-.argue__mic:hover { opacity: 1; }
-.argue__mic.mic--live { opacity: 1; background: color-mix(in srgb, var(--warning, #d6b451) 28%, transparent); }
+.argue__box { width: 100%; resize: vertical; min-height: 2.75rem; }
+/* The mic (push-to-talk) is retired from the composer — text entry only in the
+   narrow/mobile field. Hidden rather than removed so the JS wiring stays inert
+   and the interaction can be restored by lifting this rule. */
+.argue__mic { display: none; }
 .argue__actions { display: flex; flex-direction: row; justify-content: center; gap: var(--space-sm, 0.5rem); }
 .argue__actions .btn { white-space: nowrap; }
 
 .argue__hint { margin: 0; font-size: var(--font-size-xs, 0.75rem); color: var(--text-secondary, #9aa0a6); text-align: center; }
 
 /* ---- wrap-up + outputs ---- */
-.wrap { display: flex; justify-content: center; }
+.wrap { display: flex; flex-direction: column; align-items: center; gap: var(--space-sm, 0.5rem); }
 .outputs { display: flex; flex-direction: column; gap: var(--space-sm, 0.5rem); }
-.outputs__tabrow { display: flex; align-items: center; gap: var(--space-sm, 0.5rem); }
-.outputs__tabrow .outputs__tabs { flex: 1 1 auto; }
 .outputs__download {
-    margin-left: auto;
-    flex: 0 0 auto;
+    align-self: center;
     appearance: none;
     background: none;
     border: 0;
@@ -257,7 +249,7 @@ body {
     text-decoration: underline;
 }
 .outputs__download:hover { color: var(--primary, #51AED6); }
-.outputs__tabs { display: flex; gap: var(--space-xs, 0.25rem); flex-wrap: wrap; }
+.outputs__tabs { display: flex; justify-content: center; gap: var(--space-xs, 0.25rem); flex-wrap: wrap; }
 .outputs__tab {
     padding: 0.3rem 0.75rem;
     border-radius: var(--radius-full, 999px);

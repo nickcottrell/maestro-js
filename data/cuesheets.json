@@ -37,8 +37,8 @@
       "path": "./cue-sheets/playback.yaml",
       "panel": {
         "url": "./playback.html",
-        "width": 640,
-        "height": 1040,
+        "width": 521,
+        "height": 585,
         "title": "Playback"
       }
     },

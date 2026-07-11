@@ -9,7 +9,7 @@
          revalidated). Keep in step with index.html; bump on every deploy.
          Read it in the console with  MAESTRO_JS.version -->
     <script>
-      window.MAESTRO_JS = { version: "v0.6.16", built: "2026-07-10", view: "playback" };
+      window.MAESTRO_JS = { version: "v0.6.20", built: "2026-07-10", view: "playback" };
       console.log(
         "%c maestro-js " + window.MAESTRO_JS.version +
         " %c playback · " + window.MAESTRO_JS.built + " ",
@@ -28,10 +28,10 @@
     <!-- Spectra live VRGB tokens override Haberdash defaults, injected by the
          shared loader so Playback matches Pipeline / the main screen. -->
     <style id="vrgb-tokens">/* Tokens injected here by the Spectra Theme Loader */</style>
-    <script src="./static/js/spectra-theme-loader.js?v=v0.6.16"></script>
+    <script src="./static/js/spectra-theme-loader.js?v=v0.6.20"></script>
 
     <!-- Playback surface CSS: layout-only, all colour via Haberdash tokens. -->
-    <link rel="stylesheet" href="./static/css/playback.css?v=v0.6.16">
+    <link rel="stylesheet" href="./static/css/playback.css?v=v0.6.20">
 </head>
 <body>
     <main class="playback">
@@ -87,7 +87,7 @@
             <div class="argue__now">at <strong id="pinTime">0:00</strong></div>
             <div class="argue__field">
                 <textarea id="commentBox" class="form__input argue__box" rows="2"
-                    placeholder="Type — or tap the mic to talk"></textarea>
+                    placeholder="Type your comment"></textarea>
                 <button id="micBtn" class="argue__mic" aria-label="talk instead of typing"
                     title="talk instead of typing">🎙</button>
             </div>
@@ -98,22 +98,22 @@
             <p class="argue__hint">Comment pins a note at this moment.</p>
         </section>
 
-        <!-- Wrap-up: summarize the session into its outputs. -->
+        <!-- Wrap-up: summarize the session, then export it. The export link sits
+             directly under the button and is always present; the outputs dump
+             below stays hidden until Summarize composes it. -->
         <section class="wrap">
             <button id="endBtn" class="btn btn--primary">Summarize</button>
+            <button id="outputDownload" class="outputs__download" type="button">export</button>
         </section>
 
         <section id="outputs" class="outputs" hidden aria-label="outputs">
-            <div class="outputs__tabrow">
-                <nav id="outputTabs" class="outputs__tabs"></nav>
-                <button id="outputDownload" class="outputs__download" type="button">export</button>
-            </div>
+            <nav id="outputTabs" class="outputs__tabs"></nav>
             <article id="outputBody" class="outputs__body card"></article>
         </section>
     </main>
 
     <div id="toast" class="toast" hidden></div>
 
-    <script src="./static/js/playback.js?v=v0.6.16"></script>
+    <script src="./static/js/playback.js?v=v0.6.20"></script>
 </body>
 </html>

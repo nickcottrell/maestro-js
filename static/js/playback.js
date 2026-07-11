@@ -606,7 +606,10 @@
         renderComments(session.comments);
         if (session.status === "done") {
             markDone();
-            renderOutputs(session.outputs);
+            // Keep the export link live without expanding the outputs dump — the
+            // default view stays clean (Summarize + export only). The dump is
+            // recomposed on demand, not shown on reload.
+            allOutputs = session.outputs || [];
         } else {
             setState("active", "in session");
         }
