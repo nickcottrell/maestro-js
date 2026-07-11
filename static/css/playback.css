@@ -1,0 +1,318 @@
+/* Playback — second-screen surface (static, Pages-hosted).
+ *
+ * Layout + surface-specific styling only. Colours, spacing, radius, and type
+ * come from Haberdash tokens so the surface picks up the active theme and
+ * falls back to vanilla Haberdash when the theme layer is absent. No inline
+ * styles anywhere — semantic markup, composable classes (3DMATH house rule).
+ *
+ * Ported verbatim from tools/playback/web/static/playback.css — the Flask
+ * template it served is gone; the surface is now hosted like Pipeline. Only
+ * the media comes from the relay.
+ */
+
+:root {
+    /* Alias the theme's primary so per-surface accents ride the active theme. */
+    --pb-accent: var(--primary, #51AED6);
+    --pb-gap: var(--space-md, 1rem);
+    --pb-radius: var(--radius-md, 0.5rem);
+}
+
+body {
+    margin: 0;
+    background: var(--background, #0f1115);
+    color: var(--text, #e8eaed);
+    /* font-family inherits from Haberdash so type matches the other surfaces */
+}
+
+.playback {
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: var(--space-lg, 1.5rem);
+    display: flex;
+    flex-direction: column;
+    gap: var(--pb-gap);
+}
+
+.playback--empty {
+    text-align: center;
+    gap: var(--space-sm, 0.5rem);
+}
+
+.playback__head h1 {
+    margin: 0;
+    font-size: var(--font-size-xl, 1.5rem);
+    line-height: 1.15;
+}
+
+.playback__sub {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-sm, 0.5rem);
+    margin: var(--space-xs, 0.25rem) 0 0;
+    color: var(--text-secondary, #9aa0a6);
+    font-size: var(--font-size-sm, 0.875rem);
+}
+
+/* ---- status dots + chips ---- */
+.state-dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: var(--radius-full, 999px);
+    display: inline-block;
+    background: var(--text-secondary, #9aa0a6);
+}
+.state-dot--idle    { background: var(--text-secondary, #9aa0a6); }
+.state-dot--active  { background: var(--pb-accent); }
+.state-dot--busy    { background: var(--warning, #d6b451); animation: pb-pulse 1s infinite; }
+.state-dot--done    { background: var(--success, #51d698); }
+
+@keyframes pb-pulse { 50% { opacity: 0.3; } }
+
+.chip {
+    font-size: var(--font-size-xs, 0.75rem);
+    padding: 0.1rem 0.5rem;
+    border-radius: var(--radius-full, 999px);
+    border: 1px solid var(--border, #2a2e35);
+}
+.chip--on  { color: var(--success, #51d698); border-color: currentColor; }
+.chip--off { color: var(--text-secondary, #9aa0a6); }
+.chip--live { color: var(--success, #51d698); border-color: currentColor; }
+.chip--warn { color: var(--warning, #d6b451); border-color: currentColor; }
+
+.deck-source {
+    margin: var(--space-xs, 0.25rem) 0 0;
+    font-size: var(--font-size-sm, 0.875rem);
+    color: var(--text-secondary, #9aa0a6);
+}
+.deck-source code { background: var(--surface, #1a1d23); padding: 0.1rem 0.35rem; border-radius: 0.25rem; }
+
+/* ---- player ---- */
+.player {
+    display: flex;
+    flex-direction: column;
+    gap: var(--pb-gap);
+    padding: var(--space-lg, 1.5rem) var(--pb-gap) var(--pb-gap);
+}
+
+/* Title is the main thing: centered on top of the card, with room to breathe
+   before the play circle. */
+.player__head {
+    text-align: center;
+    padding-bottom: var(--space-md, 1rem);
+}
+.player__title {
+    margin: 0 0 var(--space-sm, 0.5rem);
+    font-size: var(--font-size-2xl, 1.75rem);
+    line-height: 1.1;
+    text-wrap: balance;
+}
+
+/* Transport: symmetric cluster centered on the play circle.
+   [⏮] [−15] ( ▶ ) [+15] [⏭] */
+.transport {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm, 0.5rem);
+}
+
+.player__play {
+    width: 4rem;
+    height: 4rem;
+    border-radius: var(--radius-full, 999px);
+    font-size: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    flex: 0 0 auto;
+    margin-inline: var(--space-xs, 0.25rem);
+}
+
+.transport__side {
+    appearance: none;
+    background: transparent;
+    border: 1px solid var(--border, #2a2e35);
+    color: var(--text-secondary, #9aa0a6);
+    border-radius: var(--radius-full, 999px);
+    min-width: 3rem;
+    height: 2.5rem;
+    padding: 0 0.6rem;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--font-size-sm, 0.875rem);
+    transition: color 120ms ease, border-color 120ms ease;
+}
+.transport__side:hover { color: var(--text, #e8eaed); border-color: var(--primary, #51AED6); }
+.transport__side--nav { min-width: 2.5rem; font-size: 1rem; }
+
+.player__clock {
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    font-size: var(--font-size-lg, 1.125rem);
+    color: var(--text-secondary, #9aa0a6);
+}
+.player__clock-sep { margin: 0 0.35rem; opacity: 0.5; }
+
+/* ---- timeline: the audio anchor line ---- */
+.timeline {
+    position: relative;
+    height: 2.25rem;
+    background: var(--surface, #1a1d23);
+    border-radius: var(--pb-radius);
+    cursor: pointer;
+    overflow: hidden;
+}
+.timeline__fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 0;
+    background: color-mix(in srgb, var(--pb-accent) 22%, transparent);
+    pointer-events: none;
+}
+.timeline__head {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    left: 0;
+    background: var(--pb-accent);
+    pointer-events: none;
+}
+.timeline__markers { position: absolute; inset: 0; pointer-events: none; }
+.timeline__marker {
+    position: absolute;
+    top: 0.35rem;
+    bottom: 0.35rem;
+    width: 3px;
+    margin-left: -1px;
+    border-radius: var(--radius-full, 999px);
+    background: var(--text, #e8eaed);
+    opacity: 0.55;
+    pointer-events: auto;
+    cursor: pointer;
+}
+.timeline__marker--partner { background: var(--pb-accent); opacity: 0.8; }
+.timeline__marker:hover { opacity: 1; }
+
+/* ---- argue composer ---- */
+.argue { padding: var(--pb-gap); display: flex; flex-direction: column; gap: var(--space-sm, 0.5rem); align-items: center; }
+.argue__now { font-size: var(--font-size-sm, 0.875rem); color: var(--text-secondary, #9aa0a6); text-align: center; }
+.argue__now strong { color: var(--pb-accent); font-variant-numeric: tabular-nums; }
+/* Direct text entry is a MOBILE fallback. On desktop the main screen sits
+   right there, so you hand off and talk over there — the field is hidden and
+   the two buttons do the work. On mobile, switching surfaces is impractical,
+   so the field (and its mic) come back. */
+.argue__field { position: relative; width: 100%; display: none; }
+@media (max-width: 520px) { .argue__field { display: block; } }
+
+/* Discuss is wide-only; the narrow layout is comment-only. */
+.argue__act--wide { display: inline-flex; }
+@media (max-width: 520px) { .argue__act--wide { display: none; } }
+
+/* Force the narrow (mobile) layout regardless of window width — for previewing
+   inside the popup, which can't be dragged past the breakpoint. Toggle with the
+   "m" key or ?narrow=1. */
+.pb-narrow .argue__field { display: block; }
+.pb-narrow .argue__act--wide { display: none; }
+.argue__box { width: 100%; resize: vertical; min-height: 2.75rem; padding-right: 2.5rem; }
+.argue__mic {
+    position: absolute;
+    top: var(--space-xs, 0.25rem);
+    right: var(--space-xs, 0.25rem);
+    appearance: none;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    font-size: 1.05rem;
+    line-height: 1;
+    padding: 0.3rem;
+    border-radius: var(--radius-full, 999px);
+    opacity: 0.5;
+    transition: opacity 120ms ease, background 120ms ease;
+}
+.argue__mic:hover { opacity: 1; }
+.argue__mic.mic--live { opacity: 1; background: color-mix(in srgb, var(--warning, #d6b451) 28%, transparent); }
+.argue__actions { display: flex; flex-direction: row; justify-content: center; gap: var(--space-sm, 0.5rem); }
+.argue__actions .btn { white-space: nowrap; }
+
+.argue__hint { margin: 0; font-size: var(--font-size-xs, 0.75rem); color: var(--text-secondary, #9aa0a6); text-align: center; }
+
+/* ---- wrap-up + outputs ---- */
+.wrap { display: flex; justify-content: center; }
+.outputs { display: flex; flex-direction: column; gap: var(--space-sm, 0.5rem); }
+.outputs__tabrow { display: flex; align-items: center; gap: var(--space-sm, 0.5rem); }
+.outputs__tabrow .outputs__tabs { flex: 1 1 auto; }
+.outputs__download {
+    margin-left: auto;
+    flex: 0 0 auto;
+    appearance: none;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--text-secondary, #9aa0a6);
+    font-size: var(--font-size-sm, 0.875rem);
+    cursor: pointer;
+    text-decoration: underline;
+}
+.outputs__download:hover { color: var(--primary, #51AED6); }
+.outputs__tabs { display: flex; gap: var(--space-xs, 0.25rem); flex-wrap: wrap; }
+.outputs__tab {
+    padding: 0.3rem 0.75rem;
+    border-radius: var(--radius-full, 999px);
+    border: 1px solid var(--border, #2a2e35);
+    background: none;
+    color: var(--text-secondary, #9aa0a6);
+    cursor: pointer;
+    font-size: var(--font-size-sm, 0.875rem);
+}
+.outputs__tab--active { color: var(--pb-accent); border-color: currentColor; }
+.outputs__body {
+    padding: var(--pb-gap);
+    white-space: pre-wrap;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: var(--font-size-sm, 0.875rem);
+    line-height: 1.5;
+    max-height: 28rem;
+    overflow: auto;
+}
+
+/* ---- deck landing (media selection, when >1 media in the subcontainer) ---- */
+.deck-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-sm, 0.5rem); }
+.deck-item { padding: 0; }
+.deck-item__link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-md, 1rem);
+    padding: var(--pb-gap);
+    text-decoration: none;
+    color: inherit;
+    border-radius: var(--pb-radius);
+    border-left: 3px solid var(--pb-accent);
+}
+.deck-item__link:hover { background: var(--surface, #1a1d23); }
+.deck-item__title { font-weight: 600; }
+.deck-item__meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm, 0.5rem);
+    color: var(--text-secondary, #9aa0a6);
+    font-size: var(--font-size-sm, 0.875rem);
+}
+
+/* ---- toast ---- */
+.toast {
+    position: fixed;
+    bottom: 1.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--surface, #1a1d23);
+    border: 1px solid var(--border, #2a2e35);
+    color: var(--text, #e8eaed);
+    padding: 0.5rem 1rem;
+    border-radius: var(--pb-radius);
+    font-size: var(--font-size-sm, 0.875rem);
+    z-index: 50;
+}

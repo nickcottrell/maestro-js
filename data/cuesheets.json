@@ -36,7 +36,7 @@
       "description": "Listen to a draft, argue with the screen in realtime, then wrap the session into summarized outputs.",
       "path": "./cue-sheets/playback.yaml",
       "panel": {
-        "url": "http://127.0.0.1:5055/",
+        "url": "./playback.html",
         "width": 640,
         "height": 1040,
         "title": "Playback"
