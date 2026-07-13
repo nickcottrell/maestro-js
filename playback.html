@@ -9,7 +9,7 @@
          revalidated). Keep in step with index.html; bump on every deploy.
          Read it in the console with  MAESTRO_JS.version -->
     <script>
-      window.MAESTRO_JS = { version: "v0.6.23", built: "2026-07-13", view: "playback" };
+      window.MAESTRO_JS = { version: "v0.6.24", built: "2026-07-13", view: "playback" };
       console.log(
         "%c maestro-js " + window.MAESTRO_JS.version +
         " %c playback · " + window.MAESTRO_JS.built + " ",
@@ -28,10 +28,10 @@
     <!-- Spectra live VRGB tokens override Haberdash defaults, injected by the
          shared loader so Playback matches Pipeline / the main screen. -->
     <style id="vrgb-tokens">/* Tokens injected here by the Spectra Theme Loader */</style>
-    <script src="./static/js/spectra-theme-loader.js?v=v0.6.23"></script>
+    <script src="./static/js/spectra-theme-loader.js?v=v0.6.24"></script>
 
     <!-- Playback surface CSS: layout-only, all colour via Haberdash tokens. -->
-    <link rel="stylesheet" href="./static/css/playback.css?v=v0.6.23">
+    <link rel="stylesheet" href="./static/css/playback.css?v=v0.6.24">
 </head>
 <body>
     <main class="playback">
@@ -104,6 +104,10 @@
              below stays hidden until Summarize composes it. -->
         <section class="wrap">
             <button id="endBtn" class="btn btn--primary">Summarize</button>
+            <!-- A summarized session is done, not closed: Resume flips it back to
+                 active so you can keep pinning. Shown only when the session is
+                 done (see markDone / reopenSession in playback.js). -->
+            <button id="resumeBtn" class="btn btn--secondary" hidden>Resume session</button>
             <button id="outputDownload" class="outputs__download" type="button">export</button>
         </section>
 
@@ -115,6 +119,6 @@
 
     <div id="toast" class="toast" hidden></div>
 
-    <script src="./static/js/playback.js?v=v0.6.23"></script>
+    <script src="./static/js/playback.js?v=v0.6.24"></script>
 </body>
 </html>

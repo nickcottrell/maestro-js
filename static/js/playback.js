@@ -55,6 +55,7 @@
     var discussBtn = el("discussBtn");
     var micBtn = el("micBtn");
     var endBtn = el("endBtn");
+    var resumeBtn = el("resumeBtn");
     var outputsSection = el("outputs");
     var outputTabs = el("outputTabs");
     var outputBody = el("outputBody");
@@ -442,6 +443,21 @@
         discussBtn.disabled = true;
         endBtn.disabled = true;
         commentBox.disabled = true;
+        if (resumeBtn) { resumeBtn.hidden = false; }
+    }
+    // Done is not closed. Flip the session back to active so it takes new
+    // comments again — the escape hatch when you land on a summarized session
+    // (common on mobile, where the session was ended on that same device).
+    function reopenSession() {
+        if (!session) { return; }
+        session.status = "active";
+        saveSession(session);
+        setState("active", "in session");
+        commentBtn.disabled = false;
+        discussBtn.disabled = false;
+        endBtn.disabled = false;
+        commentBox.disabled = false;
+        if (resumeBtn) { resumeBtn.hidden = true; }
     }
 
     var currentOutput = null;
@@ -582,6 +598,7 @@
     commentBtn.addEventListener("click", onComment);
     discussBtn.addEventListener("click", discuss);
     endBtn.addEventListener("click", endSession);
+    if (resumeBtn) { resumeBtn.addEventListener("click", reopenSession); }
     commentBox.addEventListener("keydown", function (e) {
         if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { onComment(); }
     });
