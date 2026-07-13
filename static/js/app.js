@@ -3424,6 +3424,50 @@ initAudio();
   window.history.replaceState({}, "", newUrl);
 })();
 
+// Query-string boot: ?project=<id> — arriving from the portfolio's "Discuss"
+// button. Load the shared project data (one source of truth, served by the
+// portfolio), resolve the named project, and open Line One in its context.
+// The slideshow auto-launch (next step) hangs off the lineone:project event;
+// for now we expose the data and greet from it. The param is kept, not cleaned,
+// because a project is a persistent context — a refresh should re-enter it.
+(function() {
+  var params = new URLSearchParams(window.location.search);
+  var projectId = params.get("project");
+  if (!projectId) return;
+
+  var PROJECTS_URL = "https://nickcottrell.github.io/img/line-one/projects.json";
+
+  fetch(PROJECTS_URL)
+    .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function(data) {
+      var all = Array.isArray(data) ? data : (data && data.projects) || [];
+      var project = null;
+      for (var i = 0; i < all.length; i++) {
+        if (all[i] && all[i].id === projectId) { project = all[i]; break; }
+      }
+
+      // Expose for the gallery/skill layer, and announce via a DOM event — the
+      // seam the slideshow auto-launch will listen on.
+      window.LineOnePortfolio = { all: all, current: project };
+      document.dispatchEvent(new CustomEvent("lineone:project", { detail: project }));
+
+      if (!project) {
+        console.warn("[line-one] ?project=" + projectId + " not found in projects.json");
+        return;
+      }
+      console.log("[line-one] booted into project:", project.id, "—", project.title);
+
+      // Grounded opener — only what the data says (title, subtitle, caption).
+      if (typeof addMessage === "function") {
+        var opener = "Let's talk about **" + project.title + "** — " + project.subtitle + ".";
+        if (project.caption) { opener += "\n\n" + project.caption; }
+        opener += "\n\nAsk me anything about it.";
+        addMessage("assistant", opener);
+      }
+    })
+    .catch(function(err) { console.error("[line-one] project boot failed", err); });
+})();
+
 // ============================================
 // Cue-Sheet Launcher
 // ============================================
