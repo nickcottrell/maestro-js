@@ -50,6 +50,7 @@
     var timelineHead = el("timelineHead");
     var timelineMarkers = el("timelineMarkers");
     var pinTime = el("pinTime");
+    var commentList = el("commentList");
     var commentBox = el("commentBox");
     var commentBtn = el("commentBtn");
     var discussBtn = el("discussBtn");
@@ -216,7 +217,32 @@
     }
     function renderComments(comments) {
         lastComments = comments || [];
-        renderMarkers(lastComments);   // comments live on the timeline as markers
+        renderMarkers(lastComments);      // comments live on the timeline as markers
+        renderCommentList(lastComments);  // …and as a visible thread you can read back
+    }
+    // The visible proof a comment landed. Each row shows the moment (seeks on
+    // click) and the words. This is what makes "respond in realtime" legible —
+    // without it a saved comment is just an invisible timeline tick.
+    function renderCommentList(comments) {
+        if (!commentList) { return; }
+        commentList.innerHTML = "";
+        comments.slice().sort(function (a, b) { return a.t_seconds - b.t_seconds; })
+            .forEach(function (c) {
+                var li = document.createElement("li");
+                li.className = "note" + (c.author === "user" ? "" : " note--partner");
+                var at = document.createElement("button");
+                at.type = "button";
+                at.className = "note__at";
+                at.textContent = fmt(c.t_seconds);
+                at.title = "jump to this moment";
+                at.addEventListener("click", function () { audio.currentTime = c.t_seconds; });
+                var body = document.createElement("span");
+                body.className = "note__body";
+                body.textContent = c.body;
+                li.appendChild(at);
+                li.appendChild(body);
+                commentList.appendChild(li);
+            });
     }
 
     // ---- context for a moment (from the transcript, if published) ---------
@@ -256,46 +282,46 @@
         });
     }
 
-    // ---- comment / discuss: route on Line One, not on width ---------------
-    // Two modes, driven by whether the Line One tab is actually there (opener),
-    // NOT by window width. Both windows up (desktop): the nodes find each other
-    // via the ping/pong handshake and Comment/Discuss hand the moment off to the
-    // chat. Solo (real mobile — one tab at a time, no opener): there is no node
-    // to reach, so Comment pins straight to the local cache. Either way the
-    // moment lands in the session record, so export just works.
-    function _dumpToChat(kind) {
-        if (!session || session.status !== "active") { return; }
-        if (!opener) { showToast("no chat window to send to"); return; }
-        var t = audio.currentTime;
-        var btn = kind === "discuss" ? discussBtn : commentBtn;
-        if (btn) { btn.disabled = true; }
+    // ---- comment / discuss: local cache first, Line One is additive -------
+    // The session is a local cache. Comment ALWAYS saves your words to it, on
+    // every device — that is the core loop (listen, respond, export/summarize,
+    // all on-device). If a Line One tab is there, we ALSO hand the moment over,
+    // but that is a bonus layered on top: it never gates or replaces the local
+    // save, and never discards what you typed.
+    function handToLineOne(kind, t, note) {
+        if (!opener) { return; }
         contextAt(t).then(function (ctx) {
             try {
                 opener.postMessage({
                     source: "playback", type: "handoff", kind: kind, t_seconds: t,
-                    timestamp: fmt(t), title: media.title, context: ctx,
+                    timestamp: fmt(t), title: media.title, context: ctx, note: note || "",
                 }, openerOrigin);
             } catch (e) {}
-            // Pin the moment locally too, so the session record is complete even
-            // when the argument itself happens over on the main screen.
-            addComment(t, "user", (kind === "discuss" ? "[discuss] " : "") + ctx.timestamp);
-        }).catch(function (err) { showToast(err.message); })
-          .then(function () { if (btn) { btn.disabled = false; } });
+        }).catch(function () {});
     }
 
     function onComment() {
         if (!session || session.status !== "active") { return; }
-        // Line One tab is there — hand the moment over. _dumpToChat also pins
-        // locally, so nothing is lost if its listener is momentarily stale.
-        if (opener) { _dumpToChat("comment"); return; }
-        // Solo (real mobile): no Line One to reach. Pin straight to the local
-        // cache from the composer field.
+        var t = audio.currentTime;
         var text = commentBox.value.trim();
         if (!text) { commentBox.focus(); return; }
-        addComment(audio.currentTime, "user", text);
+        addComment(t, "user", text);   // local cache, always — the record of truth
         commentBox.value = "";
+        handToLineOne("comment", t, text);   // additive, only if a tab is listening
     }
-    function discuss() { _dumpToChat("discuss"); }
+
+    // Discuss is the hand-off verb: take this moment (and anything typed) over to
+    // Line One to talk about. We still pin a local marker so the record is
+    // complete; if there is no Line One, it degrades to a plain local pin.
+    function discuss() {
+        if (!session || session.status !== "active") { return; }
+        var t = audio.currentTime;
+        var text = commentBox.value.trim();
+        addComment(t, "user", (text ? text + " " : "") + "[discuss]");
+        commentBox.value = "";
+        handToLineOne("discuss", t, text);
+        if (!opener) { showToast("no Line One connected — pinned locally"); }
+    }
 
     // ---- link chip: is the main screen actually listening? ----------------
     // Three states so a warn chip is diagnosable:

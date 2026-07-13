@@ -208,28 +208,24 @@ body {
 .argue { padding: var(--pb-gap); display: flex; flex-direction: column; gap: var(--space-sm, 0.5rem); align-items: center; }
 .argue__now { font-size: var(--font-size-sm, 0.875rem); color: var(--text-secondary, #9aa0a6); text-align: center; }
 .argue__now strong { color: var(--pb-accent); font-variant-numeric: tabular-nums; }
-/* Direct text entry is a MOBILE fallback. On desktop the main screen sits
-   right there, so you hand off and talk over there — the field is hidden and
-   the two buttons do the work. On mobile, switching surfaces is impractical,
-   so the field (and its mic) come back. */
-.argue__field { position: relative; width: 100%; display: none; }
-@media (max-width: 520px) { .argue__field { display: block; } }
+/* The composer field is ALWAYS present — the session is a local cache and
+   typing your response at this moment is the core loop, on every device. The
+   text lands locally first; any Line One hand-off is additive. */
+.argue__field { position: relative; width: 100%; }
 
-/* Discuss is wide-only; the narrow layout is comment-only. */
+/* Discuss hands the moment to Line One — only meaningful when a Line One tab is
+   actually there. It hides on narrow (one screen) and in solo mode (no opener). */
 .argue__act--wide { display: inline-flex; }
 @media (max-width: 520px) { .argue__act--wide { display: none; } }
 
 /* Force the narrow (mobile) layout regardless of window width — for previewing
    inside the popup, which can't be dragged past the breakpoint. Toggle with the
    "m" key or ?narrow=1. */
-.pb-narrow .argue__field { display: block; }
 .pb-narrow .argue__act--wide { display: none; }
 
 /* Solo mode: no Line One tab to hand off to (real mobile renders one tab at a
-   time). Same shape as narrow — the direct-pin field is the only way to comment,
-   and Discuss has nowhere to reach, so it drops out. Set by playback.js when
+   time). Discuss has nowhere to reach, so it drops out. Set by playback.js when
    there is no opener. */
-.pb-solo .argue__field { display: block; }
 .pb-solo .argue__act--wide { display: none; }
 .argue__box { width: 100%; resize: vertical; min-height: 2.75rem; }
 /* The mic (push-to-talk) is retired from the composer — text entry only in the
@@ -240,6 +236,21 @@ body {
 .argue__actions .btn { white-space: nowrap; }
 
 .argue__hint { margin: 0; font-size: var(--font-size-xs, 0.75rem); color: var(--text-secondary, #9aa0a6); text-align: center; }
+
+/* ---- pinned comments (the local thread) ---- */
+/* Every Comment shows here the moment it lands — the visible proof the local
+   cache took it. The timestamp seeks back to that moment. */
+.notes { list-style: none; margin: 0 auto; padding: 0; width: 100%; max-width: 52rem;
+    display: flex; flex-direction: column; gap: var(--space-2xs, 0.375rem); }
+.notes:empty { display: none; }
+.note { display: flex; gap: var(--space-sm, 0.5rem); align-items: baseline;
+    padding: var(--space-2xs, 0.375rem) var(--space-sm, 0.5rem);
+    background: var(--bg-surface, #2a2622); border-radius: var(--radius-sm, 0.375rem); }
+.note--partner { opacity: 0.85; }
+.note__at { flex: 0 0 auto; appearance: none; border: 0; background: none; padding: 0;
+    color: var(--pb-accent); font-variant-numeric: tabular-nums;
+    font-size: var(--font-size-sm, 0.875rem); cursor: pointer; }
+.note__body { flex: 1 1 auto; color: var(--text-primary, #e8e4de); font-size: var(--font-size-sm, 0.875rem); }
 
 /* ---- wrap-up + outputs ---- */
 .wrap { display: flex; flex-direction: column; align-items: center; gap: var(--space-sm, 0.5rem); }

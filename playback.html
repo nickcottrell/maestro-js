@@ -9,7 +9,7 @@
          revalidated). Keep in step with index.html; bump on every deploy.
          Read it in the console with  MAESTRO_JS.version -->
     <script>
-      window.MAESTRO_JS = { version: "v0.6.24", built: "2026-07-13", view: "playback" };
+      window.MAESTRO_JS = { version: "v0.6.25", built: "2026-07-13", view: "playback" };
       console.log(
         "%c maestro-js " + window.MAESTRO_JS.version +
         " %c playback · " + window.MAESTRO_JS.built + " ",
@@ -28,10 +28,10 @@
     <!-- Spectra live VRGB tokens override Haberdash defaults, injected by the
          shared loader so Playback matches Pipeline / the main screen. -->
     <style id="vrgb-tokens">/* Tokens injected here by the Spectra Theme Loader */</style>
-    <script src="./static/js/spectra-theme-loader.js?v=v0.6.24"></script>
+    <script src="./static/js/spectra-theme-loader.js?v=v0.6.25"></script>
 
     <!-- Playback surface CSS: layout-only, all colour via Haberdash tokens. -->
-    <link rel="stylesheet" href="./static/css/playback.css?v=v0.6.24">
+    <link rel="stylesheet" href="./static/css/playback.css?v=v0.6.25">
 </head>
 <body>
     <main class="playback">
@@ -81,9 +81,9 @@
             <audio id="audio" preload="metadata"></audio>
         </section>
 
-        <!-- The composer: say something at the current moment. With Line One
-             open the moment hands off to it; solo (mobile, one tab) it pins a
-             note directly to the local cache. -->
+        <!-- The composer: respond at the current moment. Comment always saves to
+             the local cache (the core loop, every device); if a Line One tab is
+             open it also hands the moment over. Discuss is the hand-off verb. -->
         <section class="argue card" aria-label="composer">
             <div class="argue__now">at <strong id="pinTime">0:00</strong></div>
             <div class="argue__field">
@@ -98,6 +98,10 @@
             </div>
             <p class="argue__hint">Comment pins a note at this moment.</p>
         </section>
+
+        <!-- The local thread: every pinned comment shows here as it lands. The
+             timestamp on each seeks back to that moment. -->
+        <ol id="commentList" class="notes" aria-label="pinned comments"></ol>
 
         <!-- Wrap-up: summarize the session, then export it. The export link sits
              directly under the button and is always present; the outputs dump
@@ -119,6 +123,6 @@
 
     <div id="toast" class="toast" hidden></div>
 
-    <script src="./static/js/playback.js?v=v0.6.24"></script>
+    <script src="./static/js/playback.js?v=v0.6.25"></script>
 </body>
 </html>
