@@ -255,17 +255,13 @@
         });
     }
 
-    // ---- comment / discuss: wide hands off, narrow pins direct ------------
-    // Two layout modes, breakpoint-driven:
-    //   wide   -> both buttons, no text field. Comment AND Discuss dump the
-    //             moment into the active chat window (the main screen / opener).
-    //   narrow -> text field + Comment only. A direct pin, never touching the
-    //             main window — the simpler, dumber path (one screen).
-    function isWide() {
-        if (document.documentElement.classList.contains("pb-narrow")) { return false; }
-        return !window.matchMedia || window.matchMedia("(min-width: 521px)").matches;
-    }
-
+    // ---- comment / discuss: route on Line One, not on width ---------------
+    // Two modes, driven by whether the Line One tab is actually there (opener),
+    // NOT by window width. Both windows up (desktop): the nodes find each other
+    // via the ping/pong handshake and Comment/Discuss hand the moment off to the
+    // chat. Solo (real mobile — one tab at a time, no opener): there is no node
+    // to reach, so Comment pins straight to the local cache. Either way the
+    // moment lands in the session record, so export just works.
     function _dumpToChat(kind) {
         if (!session || session.status !== "active") { return; }
         if (!opener) { showToast("no chat window to send to"); return; }
@@ -287,10 +283,14 @@
     }
 
     function onComment() {
-        if (isWide()) { _dumpToChat("comment"); return; }
+        if (!session || session.status !== "active") { return; }
+        // Line One tab is there — hand the moment over. _dumpToChat also pins
+        // locally, so nothing is lost if its listener is momentarily stale.
+        if (opener) { _dumpToChat("comment"); return; }
+        // Solo (real mobile): no Line One to reach. Pin straight to the local
+        // cache from the composer field.
         var text = commentBox.value.trim();
         if (!text) { commentBox.focus(); return; }
-        if (!session || session.status !== "active") { return; }
         addComment(audio.currentTime, "user", text);
         commentBox.value = "";
     }
@@ -493,6 +493,12 @@
     // window.opener.postMessage only ever reaches the opener, so "*" is safe and
     // robust across ports/hosts — a mismatched targetOrigin silently drops it.
     var openerOrigin = "*";
+
+    // No Line One tab (real mobile is one tab at a time): bring up the direct-pin
+    // composer — field in, Discuss out — so commenting still works and lands in
+    // the local cache. When both windows are up, opener is set and Comment/Discuss
+    // hand off to Line One instead.
+    if (!opener) { document.documentElement.classList.add("pb-solo"); }
 
     refreshLink();
     [400, 1200, 2500, 5000].forEach(function (ms) { setTimeout(refreshLink, ms); });

@@ -224,6 +224,13 @@ body {
    "m" key or ?narrow=1. */
 .pb-narrow .argue__field { display: block; }
 .pb-narrow .argue__act--wide { display: none; }
+
+/* Solo mode: no Line One tab to hand off to (real mobile renders one tab at a
+   time). Same shape as narrow — the direct-pin field is the only way to comment,
+   and Discuss has nowhere to reach, so it drops out. Set by playback.js when
+   there is no opener. */
+.pb-solo .argue__field { display: block; }
+.pb-solo .argue__act--wide { display: none; }
 .argue__box { width: 100%; resize: vertical; min-height: 2.75rem; }
 /* The mic (push-to-talk) is retired from the composer — text entry only in the
    narrow/mobile field. Hidden rather than removed so the JS wiring stays inert
