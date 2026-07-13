@@ -18,7 +18,11 @@
     // ?relay= deep-link wins, then a remembered choice, then the deployed
     // default. Reads need no auth; only a signed publish (the CLI) can write.
     var params = new URLSearchParams(location.search);
-    var DEFAULT_RELAY = "http://3.138.41.20:8090";
+    // https via Cloudflare tunnel so the prod (https) deck can stream without
+    // mixed content. NOTE: this is a trycloudflare quick-tunnel URL — ephemeral;
+    // it changes if cloudflared restarts. Swap for a named-tunnel/subdomain URL
+    // for a permanent one. ?relay= still overrides for local/http testing.
+    var DEFAULT_RELAY = "https://unix-vernon-try-discuss.trycloudflare.com";
     var RELAY = (params.get("relay") || localStorage.getItem("tapeRelay") || DEFAULT_RELAY)
         .trim().replace(/\/+$/, "");
     if (params.get("relay")) { try { localStorage.setItem("tapeRelay", RELAY); } catch (e) {} }
