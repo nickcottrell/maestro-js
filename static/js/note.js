@@ -147,6 +147,21 @@
 
     // ---- drop ---------------------------------------------------------------
 
+    // Ambient device signals, sent with the drop for the local recognition
+    // (smell) check. All spoofable, all disclosed in the notice, all discarded
+    // after the coordinate is computed. String concat only (house rule).
+    function gatherSignals() {
+        var s = {};
+        try { s.ua = navigator.userAgent || ""; } catch (e) {}
+        try { s.platform = navigator.platform || ""; } catch (e) {}
+        try { s.language = navigator.language || ""; } catch (e) {}
+        try { s.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+        try { s.screen = (screen.width || 0) + "x" + (screen.height || 0); } catch (e) {}
+        try { s.cores = String(navigator.hardwareConcurrency || ""); } catch (e) {}
+        try { s.memory = String(navigator.deviceMemory || ""); } catch (e) {}
+        return s;
+    }
+
     function drop() {
         var text = textField.value.trim();
         if (!text) { textField.focus(); return; }
@@ -158,7 +173,7 @@
         fetch(RELAY + "/scratch" + q, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ code: activeCode, text: text })
+            body: JSON.stringify({ code: activeCode, text: text, signals: gatherSignals() })
         })
             .then(function (r) {
                 return r.json().then(function (d) { return { ok: r.ok, body: d }; });
