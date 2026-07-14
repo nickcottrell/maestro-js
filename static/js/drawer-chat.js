@@ -253,16 +253,20 @@ function projectById(id) {
 // categories are softer routing words. Word-boundary matched so "ar"/"vr" don't
 // fire inside "are"/"every".
 const PROJECT_MATCH = [
-  { id: "kantata-boards",          names: ["kantata", "boards", "mavenlink"],                    cats: ["enterprise", "saas", "workflow", "professional services", "project management", "portfolio management", "governance"] },
-  { id: "cognixion-one",           names: ["cognixion"],                                          cats: ["assistive", "accessibility", "bci", "brain computer", "brain-computer", "aac", "disability", "mixed reality"] },
-  { id: "spectra-vrgb",            names: ["spectra", "vrgb"],                                     cats: ["design system", "design tokens", "tokens", "theming", "theme", "haberdash", "color system"] },
-  { id: "meta-augmented-reality",  names: ["meta", "metaview", "campfire"],                        cats: ["augmented reality", "ar", "spatial", "patent", "metaverse", "hand interaction"] },
-  { id: "altspacevr",              names: ["altspace", "altspacevr"],                              cats: ["social vr", "vr", "virtual reality", "presence", "embodied"] },
-  { id: "fandom",                  names: ["fandom", "wikia"],                                     cats: ["wiki", "mobile", "data portability", "veronica mars", "contributor", "web ux"] },
+  { id: "kantata-boards",          names: ["kantata", "kantata boards", "boards", "mavenlink"],                         cats: ["enterprise", "saas", "workflow", "professional services", "project management", "portfolio management", "governance"] },
+  { id: "cognixion-one",           names: ["cognixion", "cognixion one"],                                               cats: ["assistive", "accessibility", "bci", "brain computer", "brain-computer", "aac", "disability", "mixed reality"] },
+  { id: "spectra-vrgb",            names: ["spectra", "spectra vrgb", "vrgb"],                                          cats: ["design system", "design tokens", "tokens", "theming", "theme", "haberdash", "color system"] },
+  { id: "meta-augmented-reality",  names: ["meta", "meta ar", "meta augmented", "meta augmented reality", "metaview", "campfire"], cats: ["augmented reality", "ar", "spatial", "patent", "metaverse", "hand interaction"] },
+  { id: "altspacevr",              names: ["altspace", "altspacevr", "alt space", "altspace vr"],                       cats: ["social vr", "vr", "virtual reality", "presence", "embodied"] },
+  { id: "fandom",                  names: ["fandom", "wikia"],                                                          cats: ["wiki", "mobile", "data portability", "veronica mars", "contributor", "web ux"] },
 ];
 function hasWord(haystack, term) {
   return new RegExp("\\b" + term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(haystack);
 }
+// A request to SEE the work (vs. a factual question). Covers "show/see/pull up",
+// "one of his …", "let me see", "wanna see" — so "i want one of his VR projects"
+// launches the slideshow, while "what was his role?" just answers in text.
+const SHOW_INTENT = /\b(?:show|see|view|look at|browse|pull up|check out|walk me through|let me see|can i see|lemme see|wanna see|want(?: to)? see|slideshow|slides?|images?|screenshots?|visuals?|examples?|pics?|photos?|one of (?:his|the|them|nick'?s)|another)\b/i;
 // Resolve a project mentioned by name or category. Names score high (a name is a
 // direct pick), categories low (routing hints). Returns the full project object
 // or null. Only resolves against projects actually in the catalog.
@@ -2178,7 +2182,7 @@ async function generateReply(userText) {
   const mentioned = detectProject(userText);
   if (mentioned) {
     activeProject = mentioned; // sticky grounding for this turn and follow-ups
-    if (/\b(show|see|look at|slides?|slideshow|images?|screenshots?|visuals?|walk me through)\b/i.test(userText)
+    if (SHOW_INTENT.test(userText)
         && typeof window !== "undefined" && window.LineOneGallery && (mentioned.slides || []).length) {
       window.LineOneGallery.open(mentioned.slides, 0);
     }
