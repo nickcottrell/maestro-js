@@ -43,10 +43,24 @@
       }
     },
     {
+      "slug": "note",
+      "name": "Scratch",
+      "icon": "\ud83d\udcdd",
+      "order": 4,
+      "description": "Jot a quick note behind a windowed PIN. It lands in the pull inbox on the next sync.",
+      "path": "./cue-sheets/note.yaml",
+      "panel": {
+        "url": "./note.html",
+        "width": 480,
+        "height": 800,
+        "title": "Note"
+      }
+    },
+    {
       "slug": "pins",
       "name": "Pins",
       "icon": "\ud83d\udccc",
-      "order": 4,
+      "order": 5,
       "description": "Pin the live controls and learn how to steer Line One.",
       "action": "pins"
     }

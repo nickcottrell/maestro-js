@@ -106,7 +106,10 @@
     var s = fetch('data/substrate.json').then(function(r) {
       return r.ok ? r.json() : {};
     }).catch(function() { return {}; });
-    var c = fetch('data/cuesheets.json').then(function(r) {
+    // Version-bust so a new Do-menu entry appears on deploy, not after the
+    // Pages cache (~10 min) expires. Ties to the page's build version.
+    var bust = (typeof window !== 'undefined' && window.MAESTRO_JS && window.MAESTRO_JS.version) || 'dev';
+    var c = fetch('data/cuesheets.json?v=' + bust).then(function(r) {
       return r.ok ? r.json() : { cuesheets: [] };
     }).catch(function() { return { cuesheets: [] }; });
     return Promise.all([s, c]).then(function(results) {
