@@ -2749,12 +2749,26 @@ body {
    THEME TOGGLE (fixed lower-left)
    ============================================ */
 
-.theme-toggle {
+/* The theme dock pins the light/dark switch + the VRGB Theme link to the
+   bottom-left corner as one unit. */
+.theme-dock {
   position: fixed;
   bottom: var(--space-lg, 1rem);
   left: var(--space-lg, 1rem);
   z-index: 999;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm, 0.5rem);
 }
+
+.theme-link {
+  font-size: var(--font-size-sm, 0.875rem);
+  color: var(--text-secondary, #888);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+.theme-link:hover { color: var(--text-primary, #e9e9ee); }
 
 .theme-toggle .toggle__label {
   font-size: var(--font-size-sm, 0.875rem);

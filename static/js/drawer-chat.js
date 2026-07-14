@@ -279,13 +279,22 @@ function detectProject(text) {
   }
   return best >= 3 ? projectById(bestId) : null;
 }
-// A broad "show me his work / portfolio / what has he built" ask — list the
-// catalog and invite a pick, rather than grounding on one project.
-const PORTFOLIO_OVERVIEW = /\b(portfolio|his work|nick'?s work|your work|what (?:has|did|does) (?:he|nick|you) (?:built?|made?|worked?|do|done)|what projects|case stud(?:y|ies)|show me (?:his |nick'?s |your |the )?(?:work|projects|portfolio)|list (?:his |the |your )?projects)\b/i;
+// Broad matcher for "share the portfolio" — every dumb variation of "show me
+// nick's work / project examples / what has nick built / projects nick has
+// done / slideshow". Routed to the portfolio skill. Guarded by !detectProject
+// so a NAMED ask ("show me cognixion") drills into that one instead.
+const PORTFOLIO_RE = new RegExp([
+  "\\b(portfolio|project examples?|work samples?|slideshow|showreel|case stud(?:y|ies))\\b",
+  "\\b(show|see|view|browse|check out|look at|pull up|got any|any)\\b.*\\b(work|projects?|examples?|portfolio|pieces|designs?|stuff)\\b",
+  "\\bnick'?s\\b.*\\b(work|projects?|portfolio|examples?|designs?|stuff)\\b",
+  "\\bwhat\\b.*\\bnick\\b.*\\b(work(?:ed|ing)?|built?|made?|done|projects?|designed?|do(?:ing)?)\\b",
+  "\\bprojects?\\b.*\\bnick\\b",
+  "\\bwhat (?:has|did|does) nick\\b"
+].join("|"), "i");
 function projectsOverview() {
-  if (!allProjects.length) return "the portfolio's still loading — give it a sec, or name a project and i'll dig in.";
+  if (!allProjects.length) return "the portfolio's still loading — give it a sec, then ask again.";
   const lines = allProjects.map(function (p) { return "· " + p.title + " — " + (p.subtitle || ""); });
-  return "here's nick's work — say a name (or a category like AR, VR, design systems, assistive) and i'll go deep:\n" + lines.join("\n");
+  return "here's nick's portfolio — reel's rolling. say a name (kantata, cognixion, meta, spectra, altspace, fandom) or a category like AR, VR, design systems, assistive — and i'll go deep:\n" + lines.join("\n");
 }
 
 // ---------- crystallization sidecar (the fold-in) ----------
@@ -1661,6 +1670,27 @@ function registerSkills() {
       return { text: "Open:\n" + (open.join("\n") || "— nothing open") + (done.length ? "\nDone:\n" + done.join("\n") : ""), data: { open: open.length } };
     },
   });
+
+  // portfolio — share Nick's real work (the projects from projects.json). This
+  // is NOT the substrate dash ("what's hot"): those are the synthetic week's
+  // tracks. This launches a reel of the portfolio pieces and lists them so the
+  // visitor can drill into one by name. DATA is the live catalog (allProjects).
+  defineSkill({
+    name: "portfolio",
+    vocab: "show me nick's work, show me the work, portfolio, project examples, projects nick has done, what has nick worked on, what nick built, show me his projects, work samples, slideshow, show me what nick is working on, examples of his work, design work, case studies, show me the portfolio",
+    data: null,
+    run: () => {
+      if (!allProjects.length) return { text: "the portfolio's still loading — give it a sec, then ask again.", data: { count: 0 } };
+      // Launch a reel: one hero slide per project, captioned by title.
+      if (typeof window !== "undefined" && window.LineOneGallery) {
+        const reel = allProjects
+          .map((p) => ({ src: (p.slides && p.slides[0] && p.slides[0].src) || "", caption: p.title + (p.subtitle ? " — " + p.subtitle : "") }))
+          .filter((s) => s.src);
+        if (reel.length) window.LineOneGallery.open(reel, 0);
+      }
+      return { text: projectsOverview(), data: { count: allProjects.length } };
+    },
+  });
 }
 
 // ---------- CueVault capability + broker (the bouncer's client half) ----------
@@ -1982,6 +2012,14 @@ function routeToTool(text) {
   const detailsCmd = parseDetailsCommand(t);
   if (detailsCmd) return { tool: "project_details", args: { name: detailsCmd.project } };
 
+  // Portfolio: any dumb variation of "show me nick's work / project examples".
+  // Guarded by !detectProject so a NAMED ask ("show me cognixion") drills into
+  // that one project instead of the whole-portfolio reel. This is the real
+  // portfolio, distinct from the substrate dash ("what's hot").
+  if (hasTool("portfolio") && PORTFOLIO_RE.test(t) && !detectProject(t)) {
+    return { tool: "portfolio", args: {} };
+  }
+
   const { intent, arg } = detectIntent(t);
   if (intent === "unknown" || !hasTool(intent)) {
     return { tool: "converse", args: { text: text } };
@@ -2134,18 +2172,16 @@ async function generateReply(userText) {
   // Portfolio: let a visitor ask about the work flat out — no "Discuss" needed.
   // A named/category mention grounds the model on that project (sticky, so
   // follow-ups stay on it); a broad "show me his work" lists the catalog.
+  // A project named/categorized by the visitor grounds the model on it (sticky
+  // for follow-ups); a "show/see" verb also launches its slideshow. The broad
+  // "show me the portfolio" ask is handled by the portfolio skill via the router.
   const mentioned = detectProject(userText);
   if (mentioned) {
     activeProject = mentioned; // sticky grounding for this turn and follow-ups
-    // "show/see the …" also launches the slideshow, reusing the gallery.
     if (/\b(show|see|look at|slides?|slideshow|images?|screenshots?|visuals?|walk me through)\b/i.test(userText)
         && typeof window !== "undefined" && window.LineOneGallery && (mentioned.slides || []).length) {
       window.LineOneGallery.open(mentioned.slides, 0);
     }
-  } else if (PORTFOLIO_OVERVIEW.test(userText)) {
-    inquiry.reset();
-    replyMeta.kind = "system";
-    return projectsOverview();
   }
 
   // Reflex layer (the pre-ChatGPT brain): deterministic, in-character canned
