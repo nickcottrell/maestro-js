@@ -1,0 +1,195 @@
+// ============================================
+// maestro-js: note.js  — the public Note second screen
+// ============================================
+// Gate-then-note. Screen 1 is a segmented 4-cell lease code checked against the
+// relay's /lease/check; screen 2 reveals the note field and Drop POSTs to
+// /scratch. The code is the only credential; a landed note is untrusted inbound
+// data sanitized on the relay's next pull — never a direct write.
+//
+// This page lives on Line One (a different origin than the relay), so it talks
+// to the relay by absolute URL. The relay serves CORS '*' for reads and answers
+// the OPTIONS preflight, so the cross-origin POST works. Classic script, string
+// concatenation only — no template literals (house rule).
+
+(function () {
+    "use strict";
+
+    var params = new URLSearchParams(window.location.search);
+
+    // Tenant rides in the query string; default matches the pull pipeline.
+    var tenant = params.get("tenant") || "field";
+    var q = "?tenant=" + encodeURIComponent(tenant);
+
+    // Relay is the content plane. ?relay= deep-link wins, then a remembered
+    // choice, then the permanent https relay (Caddy on the box). Same pattern
+    // as playback.js.
+    var DEFAULT_RELAY = "https://relay.badscifi.ai";
+    var RELAY = (params.get("relay") || localStorage.getItem("scratchRelay") || DEFAULT_RELAY)
+        .replace(/\/+$/, "");
+    if (params.get("relay")) { try { localStorage.setItem("scratchRelay", RELAY); } catch (e) {} }
+
+    var gate = document.getElementById("gate");
+    var note = document.getElementById("note");
+    var cells = Array.prototype.slice.call(document.querySelectorAll(".scratch__cell"));
+    var gateStatus = document.getElementById("gateStatus");
+    var textField = document.getElementById("text");
+    var noteStatus = document.getElementById("noteStatus");
+    var dropBtn = document.getElementById("drop");
+
+    var CODE_LEN = cells.length;
+    var activeCode = null;
+    var checking = false;
+
+    function setStatus(el, msg, kind) {
+        el.textContent = msg || "";
+        el.classList.remove("scratch__status--ok", "scratch__status--bad");
+        if (kind) { el.classList.add("scratch__status--" + kind); }
+    }
+
+    function currentCode() {
+        return cells.map(function (c) { return c.value; }).join("").toUpperCase();
+    }
+
+    function clearCells() {
+        cells.forEach(function (c) {
+            c.value = "";
+            c.classList.remove("scratch__cell--filled");
+        });
+        gate.classList.remove("scratch__gate--bad");
+        cells[0].focus();
+    }
+
+    function unlock(source) {
+        activeCode = currentCode();
+        gate.hidden = true;
+        note.hidden = false;
+        setStatus(noteStatus, source ? ("Unlocked · " + source) : "Unlocked", "ok");
+        textField.focus();
+    }
+
+    function checkCode() {
+        var code = currentCode();
+        if (code.length < CODE_LEN || checking) { return; }
+        checking = true;
+        setStatus(gateStatus, "Checking…");
+        gate.classList.remove("scratch__gate--bad");
+
+        fetch(RELAY + "/lease/check" + q + "&code=" + encodeURIComponent(code))
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                checking = false;
+                if (d && d.valid) {
+                    unlock(d.source);
+                } else {
+                    gate.classList.add("scratch__gate--bad");
+                    setStatus(gateStatus, "That code isn't live. Mint a fresh one.", "bad");
+                    cells.forEach(function (c) { c.classList.remove("scratch__cell--filled"); });
+                    cells[0].focus();
+                    cells[0].select();
+                }
+            })
+            .catch(function () {
+                checking = false;
+                setStatus(gateStatus, "Couldn't reach the relay.", "bad");
+            });
+    }
+
+    // ---- segmented cell behavior --------------------------------------------
+
+    function fill(cell, ch) {
+        cell.value = ch;
+        cell.classList.toggle("scratch__cell--filled", !!ch);
+    }
+
+    cells.forEach(function (cell, i) {
+        cell.addEventListener("input", function () {
+            // Keep only the last typed char, uppercased.
+            var ch = (cell.value.slice(-1) || "").toUpperCase();
+            fill(cell, ch);
+            if (ch && i < CODE_LEN - 1) { cells[i + 1].focus(); }
+            if (currentCode().length === CODE_LEN) { checkCode(); }
+        });
+
+        cell.addEventListener("keydown", function (e) {
+            if (e.key === "Backspace") {
+                if (cell.value) {
+                    fill(cell, "");
+                } else if (i > 0) {
+                    e.preventDefault();
+                    fill(cells[i - 1], "");
+                    cells[i - 1].focus();
+                }
+                setStatus(gateStatus, "Enter your code");
+                gate.classList.remove("scratch__gate--bad");
+            } else if (e.key === "ArrowLeft" && i > 0) {
+                cells[i - 1].focus();
+            } else if (e.key === "ArrowRight" && i < CODE_LEN - 1) {
+                cells[i + 1].focus();
+            } else if (e.key === "Enter") {
+                checkCode();
+            }
+        });
+
+        cell.addEventListener("paste", function (e) {
+            e.preventDefault();
+            var text = (e.clipboardData || window.clipboardData).getData("text") || "";
+            var chars = text.trim().toUpperCase().replace(/\s+/g, "").split("");
+            for (var k = 0; k < CODE_LEN; k++) {
+                fill(cells[k], chars[k] || "");
+            }
+            var last = Math.min(chars.length, CODE_LEN) - 1;
+            cells[Math.max(0, last)].focus();
+            if (currentCode().length === CODE_LEN) { checkCode(); }
+        });
+
+        cell.addEventListener("focus", function () { cell.select(); });
+    });
+
+    // ---- drop ---------------------------------------------------------------
+
+    function drop() {
+        var text = textField.value.trim();
+        if (!text) { textField.focus(); return; }
+        if (!activeCode) { return; }
+
+        dropBtn.disabled = true;
+        setStatus(noteStatus, "Dropping…");
+
+        fetch(RELAY + "/scratch" + q, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code: activeCode, text: text })
+        })
+            .then(function (r) {
+                return r.json().then(function (d) { return { ok: r.ok, body: d }; });
+            })
+            .then(function (res) {
+                dropBtn.disabled = false;
+                if (res.ok && res.body && res.body.ok) {
+                    textField.value = "";
+                    setStatus(noteStatus, "Dropped. It arrives on the next sync.", "ok");
+                    textField.focus();
+                } else {
+                    var why = (res.body && res.body.error) || "drop failed";
+                    if (/lease/.test(why)) {
+                        // Dead lease — back to the gate.
+                        activeCode = null;
+                        note.hidden = true;
+                        gate.hidden = false;
+                        clearCells();
+                        setStatus(gateStatus, "Lease expired. Enter a fresh code.", "bad");
+                    } else {
+                        setStatus(noteStatus, why, "bad");
+                    }
+                }
+            })
+            .catch(function () {
+                dropBtn.disabled = false;
+                setStatus(noteStatus, "Couldn't reach the relay.", "bad");
+            });
+    }
+
+    dropBtn.addEventListener("click", drop);
+
+    cells[0].focus();
+})();

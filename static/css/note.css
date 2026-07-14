@@ -1,0 +1,147 @@
+/* scratch.css -- the public Note screen. Mobile-first, built on Haberdash
+   components + tokens so it inherits the design system's theme (blue-on-light
+   by default). Only layout + the segmented code cells live here; color,
+   spacing, radius, and type all come from Haberdash custom properties. */
+
+.scratch {
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0;
+    display: flex;
+    /* Give the form inputs a surface to sit on (Haberdash reads --input-bg). */
+    --input-bg: var(--surface-light, #fff);
+    /* Spectra doesn't emit --focus-ring-shadow; derive it from --primary so the
+       ring tracks the active theme instead of Haberdash's default blue. */
+    --focus-ring-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 28%, transparent);
+}
+
+.scratch__stage {
+    margin: auto;
+    width: 100%;
+    max-width: 30rem;
+    padding: var(--space-xl);
+    box-sizing: border-box;
+}
+
+.scratch__screen {
+    animation: scratch-in var(--transition-base, 200ms) ease both;
+}
+
+/* The screens set display:flex, which would override the low-specificity
+   [hidden] default — so hide explicitly at higher specificity. */
+.scratch__screen[hidden] {
+    display: none;
+}
+
+@keyframes scratch-in {
+    from { opacity: 0; transform: translateY(0.5rem); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* ---- Gate: four segmented cells, centered ---- */
+.scratch__gate {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xl);
+    min-height: 70vh;
+    min-height: 70dvh;
+}
+
+.scratch__cells {
+    display: flex;
+    gap: var(--space-sm);
+}
+
+.scratch__cell {
+    width: 3.5rem;
+    height: 4.5rem;
+    padding: 0;
+    text-align: center;
+    text-transform: uppercase;
+    font-size: var(--font-size-3xl);
+    font-weight: var(--font-weight-bold);
+    line-height: 1;
+    color: var(--primary);
+    /* A warm, theme-tracking resting border so empty cells read on any theme
+       (Haberdash's --border is very faint on the dark Spectra surface). */
+    border-width: var(--border-width-md);
+    border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+    border-radius: var(--radius-lg);
+    caret-color: var(--primary);
+}
+
+.scratch__cell:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: var(--focus-ring-shadow);
+}
+
+.scratch__cell--filled {
+    border-color: var(--primary);
+}
+
+.scratch__gate--bad .scratch__cell {
+    border-color: var(--error);
+    color: var(--error);
+}
+
+/* ---- Note screen: title, field, drop ---- */
+.scratch__note {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+}
+
+.scratch__note-title {
+    margin: 0;
+    text-align: center;
+    color: var(--primary);
+    font-size: var(--font-size-2xl);
+    font-weight: var(--font-weight-bold);
+}
+
+.scratch__field {
+    min-height: 45vh;
+    min-height: 45dvh;
+    resize: vertical;
+    font-size: var(--font-size-lg);
+    line-height: var(--line-height-relaxed, 1.7);
+    /* Form controls don't inherit color — set it, or the field text falls back
+       to UA black and vanishes on the dark Spectra surface. */
+    color: var(--text);
+}
+
+.scratch__field::placeholder {
+    color: var(--text-secondary);
+    opacity: 1;
+}
+
+.scratch__drop {
+    width: 100%;
+}
+
+/* ---- Shared status line ---- */
+.scratch__status {
+    margin: 0;
+    text-align: center;
+    min-height: 1.25rem;
+    color: var(--text-secondary);
+    font-size: var(--font-size-base);
+}
+
+.scratch__status--ok  { color: var(--success); }
+.scratch__status--bad { color: var(--error); }
+
+.scratch__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
