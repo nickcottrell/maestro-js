@@ -38,6 +38,45 @@
     to   { opacity: 1; transform: none; }
 }
 
+/* ---- Status badge: what's connected this session (mirrors Playback) ---- */
+.scratch__head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-lg);
+    font-size: var(--font-size-base);
+    color: var(--text-secondary);
+}
+
+.scratch__session { color: var(--text-secondary); }
+
+.state-dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    flex: none;
+    display: inline-block;
+    border-radius: var(--radius-full, 999px);
+    background: var(--text-secondary, #9aa0a6);
+}
+
+.state-dot--idle   { background: var(--text-secondary, #9aa0a6); }
+.state-dot--active { background: var(--primary); }
+.state-dot--busy   { background: var(--warning, #d6b451); animation: scratch-pulse 1s infinite; }
+
+@keyframes scratch-pulse { 50% { opacity: 0.3; } }
+
+.chip {
+    margin-left: auto;               /* push the relay chip to the right edge */
+    font-size: 0.75rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: var(--radius-full, 999px);
+    border: 1px solid var(--border);
+}
+
+.chip--on, .chip--live { color: var(--success); border-color: currentColor; }
+.chip--off  { color: var(--text-secondary); }
+.chip--warn { color: var(--warning); border-color: currentColor; }
+
 /* ---- Gate: four segmented cells, centered ---- */
 .scratch__gate {
     display: flex;
@@ -45,8 +84,8 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-xl);
-    min-height: 70vh;
-    min-height: 70dvh;
+    min-height: 60vh;
+    min-height: 60dvh;
 }
 
 .scratch__cells {

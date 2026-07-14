@@ -35,10 +35,31 @@
     var textField = document.getElementById("text");
     var noteStatus = document.getElementById("noteStatus");
     var dropBtn = document.getElementById("drop");
+    var sessionState = document.getElementById("sessionState");
+    var sessionLabel = document.getElementById("sessionLabel");
+    var relayChip = document.getElementById("relayChip");
 
     var CODE_LEN = cells.length;
     var activeCode = null;
     var checking = false;
+
+    // ---- status badge: what's connected this session ----
+    function setSession(kind, label) {
+        if (sessionState) { sessionState.className = "state-dot state-dot--" + kind; }
+        if (sessionLabel && label) { sessionLabel.textContent = label; }
+    }
+
+    function setRelay(ok) {
+        if (!relayChip) { return; }
+        relayChip.textContent = ok ? "relay ●" : "relay ○";
+        relayChip.className = "chip " + (ok ? "chip--live" : "chip--off");
+        relayChip.title = ok ? "relay reachable" : "relay unreachable";
+    }
+
+    function probeRelay() {
+        fetch(RELAY + "/health").then(function (r) { setRelay(r.ok); })
+            .catch(function () { setRelay(false); });
+    }
 
     function setStatus(el, msg, kind) {
         el.textContent = msg || "";
@@ -63,6 +84,7 @@
         activeCode = currentCode();
         gate.hidden = true;
         note.hidden = false;
+        setSession("active", "unlocked");
         setStatus(noteStatus, source ? ("Unlocked · " + source) : "Unlocked", "ok");
         textField.focus();
     }
@@ -78,6 +100,7 @@
             .then(function (r) { return r.json(); })
             .then(function (d) {
                 checking = false;
+                setRelay(true);
                 if (d && d.valid) {
                     unlock(d.source);
                 } else {
@@ -90,6 +113,7 @@
             })
             .catch(function () {
                 checking = false;
+                setRelay(false);
                 setStatus(gateStatus, "Couldn't reach the relay.", "bad");
             });
     }
@@ -180,6 +204,7 @@
             })
             .then(function (res) {
                 dropBtn.disabled = false;
+                setRelay(true);
                 if (res.ok && res.body && res.body.ok) {
                     textField.value = "";
                     setStatus(noteStatus, "Dropped. It arrives on the next sync.", "ok");
@@ -192,6 +217,7 @@
                         note.hidden = true;
                         gate.hidden = false;
                         clearCells();
+                        setSession("idle", "locked");
                         setStatus(gateStatus, "Lease expired. Enter a fresh code.", "bad");
                     } else {
                         setStatus(noteStatus, why, "bad");
@@ -200,11 +226,13 @@
             })
             .catch(function () {
                 dropBtn.disabled = false;
+                setRelay(false);
                 setStatus(noteStatus, "Couldn't reach the relay.", "bad");
             });
     }
 
     dropBtn.addEventListener("click", drop);
 
+    probeRelay();
     cells[0].focus();
 })();
