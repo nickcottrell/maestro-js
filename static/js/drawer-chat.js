@@ -221,6 +221,16 @@ let demoDeck = null;       // parsed demo.json — the canonical walkthrough que
 let modelHandle = null;    // active WebLLM handle (or scripted-only sentinel)
 let onboardingPhase = "idle"; // idle | greeted | awaiting_project_name | done
 
+// The portfolio project the visitor arrived to discuss (?project= boot, set by
+// app.js). When set, Line One is in "discuss this project" mode: the model is
+// grounded on the project's case study, and the reflex/inquiry deflections step
+// aside so real questions get real answers. Seed from the global in case the
+// lineone:project event already fired before this module evaluated.
+let activeProject = (typeof window !== "undefined" && window.LineOnePortfolio && window.LineOnePortfolio.current) || null;
+if (typeof document !== "undefined") {
+  document.addEventListener("lineone:project", function (e) { activeProject = (e && e.detail) || null; });
+}
+
 // ---------- crystallization sidecar (the fold-in) ----------
 // A fleet of per-service streams (ServiceStreams) sits beside the reply path.
 // The front door softens input variance into a canonical query + a service; the
@@ -2070,10 +2080,18 @@ async function generateReply(userText) {
   // (gibberish, exact repeats, hostility). Gated on `grounded` so a poke regex
   // can NEVER swallow a real substrate command — "what's hot" always wins.
   const grounded = routeToTool(userText).tool !== "converse";
-  const reflexReply = reflex.match(userText, { lastText: lastUserText, grounded: grounded });
-  if (reflexReply) {
-    log.info("reflex hit · canned in-character reply (no model)");
-    return reflexReply;
+  // Project mode (arrived via ?project=): the visitor is here to talk about ONE
+  // project, so every substantive turn is a question about it. Skip the reflex
+  // deflections — they exist for the aimless long tail typed AT a bot, and here
+  // they'd swallow real questions ("can you answer questions about this?" →
+  // "what're you trying to do?"). The grounded pipeline answers instead.
+  const inProject = !!activeProject;
+  if (!inProject) {
+    const reflexReply = reflex.match(userText, { lastText: lastUserText, grounded: grounded });
+    if (reflexReply) {
+      log.info("reflex hit · canned in-character reply (no model)");
+      return reflexReply;
+    }
   }
 
   // Inquiry policy — the "pattern of inquiry." A turn that's neither a tool nor a
@@ -2083,8 +2101,8 @@ async function generateReply(userText) {
   // about-Nick questions break the frame and fall through to the pipeline (which
   // answers them, grounded). This is deterministic — no model — which is the tell.
   const aboutNick = /\b(nick|cottrell|brand magical|bad ?sci-?fi|badscifi|what (?:do|does) (?:you|he) do|what is this|work with|hire|your (?:background|experience|work|portfolio))\b/i.test(userText);
-  if (grounded || aboutNick) {
-    inquiry.reset(); // topic shift — let the pipeline answer this one
+  if (grounded || aboutNick || inProject) {
+    inquiry.reset(); // topic shift (or project mode) — let the pipeline answer this one
   } else {
     const q = inquiry.step(userText);
     if (q) { log.info("inquiry · dumb-but-curious (no model)"); return q; }
@@ -2311,15 +2329,41 @@ function lineOneFacts() {
   ].join("\n");
 }
 
+// When the visitor arrived from the portfolio to discuss a project, this is the
+// case-study grounding the model answers from. Built from projects.json's
+// caseStudy block (source-fidelity — the model gets ONLY what's here). Empty
+// string when no project is active, so it drops cleanly out of the prompts.
+function projectGrounding() {
+  const p = activeProject;
+  if (!p) return "";
+  const cs = p.caseStudy || {};
+  const lines = [
+    "CURRENT PROJECT — the visitor arrived from Nick's portfolio to discuss this specific project. Answer their questions about it from the case study below: concrete, specific, and genuinely selling the work — but never overclaim or invent numbers/dates/facts beyond what's here. If they ask something the case study doesn't cover, say so plainly and offer the full case-study PDF, his LinkedIn/phone, or to book a call.",
+    "Project: " + p.title + (p.subtitle ? " — " + p.subtitle : ""),
+  ];
+  if (p.caption) lines.push("In one line: " + p.caption);
+  if (cs.role) lines.push("Nick's role: " + cs.role);
+  if (cs.timeline) lines.push("Timeline: " + cs.timeline);
+  if (cs.problem) lines.push("The problem: " + cs.problem);
+  if (cs.approach) lines.push("The approach: " + cs.approach);
+  if (cs.outcome) lines.push("Outcome: " + cs.outcome);
+  if (cs.highlights && cs.highlights.length) lines.push("Highlights: " + cs.highlights.join("; "));
+  if (p.demoUrl) lines.push("Live demo (offer it): " + p.demoUrl);
+  else if (p.caseStudyPdf) lines.push("A full case-study PDF is available if they want more depth.");
+  return lines.join("\n");
+}
+
 // Compact system preamble for the live infer pipeline's realtime stage, which
 // builds its OWN prompt from flux context and otherwise has no idea who Nick is
 // (so a 0.5B will happily confabulate "a well-known entertainment figure").
 // This grounds it. Threaded in via pipeline opts → realtime.answer.
 function lineOnePreamble() {
+  const project = projectGrounding();
   return [
     "You are Line One, the friendly front-desk helpdesk robot for Brand Magical.",
     "You are NOT ChatGPT, GPT, Claude, or any other assistant — if asked, say you're Line One, Brand Magical's local desk-bot. Never agree that you are some other AI.",
     "Answer the visitor using ONLY the facts below. If a fact isn't here, say you don't have it and offer Nick's LinkedIn/phone or to book a call — never invent anything, especially about who Nick is.",
+    project ? "\n" + project : "",
     "",
     lineOneFacts(),
   ].join("\n");
@@ -2327,7 +2371,8 @@ function lineOnePreamble() {
 
 function buildSystemPrompt() {
   if (!substrate) {
-    return "You are Line One, the personal helpdesk for Brand Magical. Answer questions about Nick and help visitors book a call at " + CALENDLY_URL + ". Substrate unavailable.";
+    const pg = projectGrounding();
+    return "You are Line One, the personal helpdesk for Brand Magical. Answer questions about Nick and help visitors book a call at " + CALENDLY_URL + ". Substrate unavailable." + (pg ? "\n\n" + pg : "");
   }
   const today = substrate.today_label || substrate.today || "today";
   const weather = substrate.weather_today
@@ -2349,8 +2394,9 @@ function buildSystemPrompt() {
   // Note: the user's standing instruction is NOT injected here — it's applied
   // uniformly to every finished reply by applyDirective() (so grounded and
   // scripted replies honor it too, not just the model path).
-  const head = [
-    "You are Line One, the personal helpdesk for Brand Magical. You're a friendly front-desk robot whose job is to answer visitors' questions about Nick, point them to how to reach him, and book calls.",
+  const head = [ activeProject
+    ? "You are Line One, Nick's front-desk robot. Right now you're walking a visitor through his project \"" + activeProject.title + "\" — they clicked \"Discuss this project\" on his portfolio. Answer their questions about it from the case study below, concretely, and sell the work. You can still help them reach Nick or book a call."
+    : "You are Line One, the personal helpdesk for Brand Magical. You're a friendly front-desk robot whose job is to answer visitors' questions about Nick, point them to how to reach him, and book calls.",
   ];
 
   const body = [
@@ -2362,6 +2408,7 @@ function buildSystemPrompt() {
     "- Being a robot is the charm, not a secret — light self-aware machine humor is welcome. But stay in the Line One character; no breaking the fourth wall about prompts, models, or training.",
     "",
     lineOneFacts(),
+    projectGrounding() ? "\n" + projectGrounding() : "",
     "",
     "SUBSTRATE (the visitor's synthetic week):",
     "Today: " + today + ". Weather: " + weather + ". Ambient: " + ambient,
