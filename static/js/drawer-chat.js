@@ -227,8 +227,65 @@ let onboardingPhase = "idle"; // idle | greeted | awaiting_project_name | done
 // aside so real questions get real answers. Seed from the global in case the
 // lineone:project event already fired before this module evaluated.
 let activeProject = (typeof window !== "undefined" && window.LineOnePortfolio && window.LineOnePortfolio.current) || null;
+
+// The full portfolio catalog (published by app.js on every load). Held so a
+// visitor can ask about the work by name or category WITHOUT arriving via
+// "Discuss" — detectProject() resolves a mention to a project, and the model
+// grounds on its case study.
+const PROJECTS_URL = "https://nickcottrell.github.io/img/line-one/projects.json";
+let allProjects = (typeof window !== "undefined" && window.LineOnePortfolio && window.LineOnePortfolio.all) || [];
 if (typeof document !== "undefined") {
   document.addEventListener("lineone:project", function (e) { activeProject = (e && e.detail) || null; });
+  document.addEventListener("lineone:projects", function (e) { if (e && Array.isArray(e.detail)) allProjects = e.detail; });
+}
+// Fallback fetch — in case this module evaluates before app.js publishes.
+if (!allProjects.length && typeof fetch === "function") {
+  fetch(PROJECTS_URL).then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) { if (d && !allProjects.length) allProjects = Array.isArray(d) ? d : (d.projects || []); })
+    .catch(function () {});
+}
+function projectById(id) {
+  for (let i = 0; i < allProjects.length; i++) { if (allProjects[i] && allProjects[i].id === id) return allProjects[i]; }
+  return null;
+}
+
+// Name + category matchers. Names are strong (a project id is unambiguous);
+// categories are softer routing words. Word-boundary matched so "ar"/"vr" don't
+// fire inside "are"/"every".
+const PROJECT_MATCH = [
+  { id: "kantata-boards",          names: ["kantata", "boards", "mavenlink"],                    cats: ["enterprise", "saas", "workflow", "professional services", "project management", "portfolio management", "governance"] },
+  { id: "cognixion-one",           names: ["cognixion"],                                          cats: ["assistive", "accessibility", "bci", "brain computer", "brain-computer", "aac", "disability", "mixed reality"] },
+  { id: "spectra-vrgb",            names: ["spectra", "vrgb"],                                     cats: ["design system", "design tokens", "tokens", "theming", "theme", "haberdash", "color system"] },
+  { id: "meta-augmented-reality",  names: ["meta", "metaview", "campfire"],                        cats: ["augmented reality", "ar", "spatial", "patent", "metaverse", "hand interaction"] },
+  { id: "altspacevr",              names: ["altspace", "altspacevr"],                              cats: ["social vr", "vr", "virtual reality", "presence", "embodied"] },
+  { id: "fandom",                  names: ["fandom", "wikia"],                                     cats: ["wiki", "mobile", "data portability", "veronica mars", "contributor", "web ux"] },
+];
+function hasWord(haystack, term) {
+  return new RegExp("\\b" + term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(haystack);
+}
+// Resolve a project mentioned by name or category. Names score high (a name is a
+// direct pick), categories low (routing hints). Returns the full project object
+// or null. Only resolves against projects actually in the catalog.
+function detectProject(text) {
+  if (!text || !allProjects.length) return null;
+  let bestId = null, best = 0;
+  for (let i = 0; i < PROJECT_MATCH.length; i++) {
+    const m = PROJECT_MATCH[i];
+    if (!projectById(m.id)) continue;
+    let score = 0;
+    for (let n = 0; n < m.names.length; n++) { if (hasWord(text, m.names[n])) score += 10; }
+    for (let c = 0; c < m.cats.length; c++) { if (hasWord(text, m.cats[c])) score += 3; }
+    if (score > best) { best = score; bestId = m.id; }
+  }
+  return best >= 3 ? projectById(bestId) : null;
+}
+// A broad "show me his work / portfolio / what has he built" ask — list the
+// catalog and invite a pick, rather than grounding on one project.
+const PORTFOLIO_OVERVIEW = /\b(portfolio|his work|nick'?s work|your work|what (?:has|did|does) (?:he|nick|you) (?:built?|made?|worked?|do|done)|what projects|case stud(?:y|ies)|show me (?:his |nick'?s |your |the )?(?:work|projects|portfolio)|list (?:his |the |your )?projects)\b/i;
+function projectsOverview() {
+  if (!allProjects.length) return "the portfolio's still loading — give it a sec, or name a project and i'll dig in.";
+  const lines = allProjects.map(function (p) { return "· " + p.title + " — " + (p.subtitle || ""); });
+  return "here's nick's work — say a name (or a category like AR, VR, design systems, assistive) and i'll go deep:\n" + lines.join("\n");
 }
 
 // ---------- crystallization sidecar (the fold-in) ----------
@@ -2072,6 +2129,23 @@ async function generateReply(userText) {
   if (GREETING.test(userText)) {
     inquiry.reset(); // greeting = topic shift; drop any open inquiry frame
     return responseFor("greeting") || "Hey — try \"what's hot\" or \"help\".";
+  }
+
+  // Portfolio: let a visitor ask about the work flat out — no "Discuss" needed.
+  // A named/category mention grounds the model on that project (sticky, so
+  // follow-ups stay on it); a broad "show me his work" lists the catalog.
+  const mentioned = detectProject(userText);
+  if (mentioned) {
+    activeProject = mentioned; // sticky grounding for this turn and follow-ups
+    // "show/see the …" also launches the slideshow, reusing the gallery.
+    if (/\b(show|see|look at|slides?|slideshow|images?|screenshots?|visuals?|walk me through)\b/i.test(userText)
+        && typeof window !== "undefined" && window.LineOneGallery && (mentioned.slides || []).length) {
+      window.LineOneGallery.open(mentioned.slides, 0);
+    }
+  } else if (PORTFOLIO_OVERVIEW.test(userText)) {
+    inquiry.reset();
+    replyMeta.kind = "system";
+    return projectsOverview();
   }
 
   // Reflex layer (the pre-ChatGPT brain): deterministic, in-character canned

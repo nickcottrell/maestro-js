@@ -3424,31 +3424,35 @@ initAudio();
   window.history.replaceState({}, "", newUrl);
 })();
 
-// Query-string boot: ?project=<id> — arriving from the portfolio's "Discuss"
-// button. Load the shared project data (one source of truth, served by the
-// portfolio), resolve the named project, and open Line One in its context.
-// The slideshow auto-launch (next step) hangs off the lineone:project event;
-// for now we expose the data and greet from it. The param is kept, not cleaned,
-// because a project is a persistent context — a refresh should re-enter it.
+// Portfolio catalog + ?project= boot. The project data (one source of truth,
+// served by the portfolio) is loaded on EVERY Line One load — so a visitor can
+// ask about the work by name or category without arriving via "Discuss". When
+// ?project=<id> is present (the Discuss button), we also greet from it and fire
+// lineone:project so the gallery auto-launches. The param is kept, not cleaned —
+// a project is a persistent context, so a refresh re-enters it.
 (function() {
   var params = new URLSearchParams(window.location.search);
   var projectId = params.get("project");
-  if (!projectId) return;
-
   var PROJECTS_URL = "https://nickcottrell.github.io/img/line-one/projects.json";
 
   fetch(PROJECTS_URL)
     .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
     .then(function(data) {
       var all = Array.isArray(data) ? data : (data && data.projects) || [];
+
+      // Always publish the catalog — drawer-chat reads it to detect a project
+      // mentioned by name/category and ground the model on its case study.
+      window.LineOnePortfolio = { all: all, current: null };
+      document.dispatchEvent(new CustomEvent("lineone:projects", { detail: all }));
+      console.log("[line-one] portfolio catalog loaded:", all.length, "projects");
+
+      if (!projectId) return; // no Discuss entry — catalog is enough
+
       var project = null;
       for (var i = 0; i < all.length; i++) {
         if (all[i] && all[i].id === projectId) { project = all[i]; break; }
       }
-
-      // Expose for the gallery/skill layer, and announce via a DOM event — the
-      // seam the slideshow auto-launch will listen on.
-      window.LineOnePortfolio = { all: all, current: project };
+      window.LineOnePortfolio.current = project;
       document.dispatchEvent(new CustomEvent("lineone:project", { detail: project }));
 
       if (!project) {
