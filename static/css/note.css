@@ -134,6 +134,16 @@
 .scratch__status--ok  { color: var(--success); }
 .scratch__status--bad { color: var(--error); }
 
+/* ---- Notice line: muted, honest, bottom of the surface ---- */
+.scratch__notice {
+    margin-top: var(--space-xl);
+    text-align: center;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    opacity: 0.75;
+}
+
 .scratch__sr-only {
     position: absolute;
     width: 1px;
