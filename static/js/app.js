@@ -139,6 +139,21 @@ drawerToggle.addEventListener('click', () => {
   drawer.classList.toggle('open');
 });
 
+// The center state dot is the primary "talk to me" affordance — clicking it opens
+// the conversation drawer and focuses the input. stopPropagation so the same click
+// doesn't bubble to the click-outside handler below and immediately close it.
+const stateDotHit = document.getElementById('stateDot');
+if (stateDotHit) {
+  stateDotHit.style.cursor = 'pointer';
+  stateDotHit.setAttribute('title', 'Open conversation');
+  stateDotHit.addEventListener('click', (e) => {
+    e.stopPropagation();
+    drawer.classList.add('open');
+    const input = document.getElementById('drawerTextInput');
+    if (input) input.focus();
+  });
+}
+
 // Close drawer when clicking outside
 document.addEventListener('click', (e) => {
   if (drawer.classList.contains('open') &&
@@ -3463,6 +3478,11 @@ initAudio();
         return;
       }
       console.log("[line-one] booted into project:", project.id, "—", project.title);
+
+      // The visitor arrived to talk about this project (Discuss button) — open the
+      // drawer so the drop (intro + strip) is actually visible. Without this the
+      // gallery renders into a closed drawer and Line One looks silent on arrival.
+      drawer.classList.add("open");
     })
     .catch(function(err) { console.error("[line-one] project boot failed", err); });
 })();

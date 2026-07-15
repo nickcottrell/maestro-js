@@ -266,7 +266,17 @@
     var conv = document.getElementById("conversation");
     if (!conv || !project) return;
 
-    if (opts.intro !== false) { addAssistantCard(introFor(project)); }
+    if (opts.intro !== false) {
+      var intro = introFor(project);
+      // Prefer the conversation layer's say() so the intro is SPOKEN (TTS) and
+      // renders through the same tail as a normal reply. Fall back to a silent
+      // card only if drawer-chat hasn't exposed it (stub / load-order edge).
+      if (typeof window !== "undefined" && window.LineOneChat && window.LineOneChat.say) {
+        window.LineOneChat.say(intro);
+      } else {
+        addAssistantCard(intro);
+      }
+    }
 
     var slides = project.slides || [];
     if (slides.length) {

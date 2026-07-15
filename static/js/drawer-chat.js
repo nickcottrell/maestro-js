@@ -481,6 +481,27 @@ function appendCard(role, text) {
   conv.scrollTop = conv.scrollHeight;
 }
 
+// Speak-and-render one assistant line through the SAME tail as a normal reply —
+// card + TTS + the state dot's "speaking" timer. Exposed on window so the gallery
+// drop (a classic script that can't import this module's speak) can make Line One
+// actually TALK its intro on the ?project= boot, instead of dropping a silent
+// card. Fire-and-forget: the card renders synchronously, speech plays async. The
+// intro is verbatim brand copy, so no persona SFX pass — it's said as written.
+async function sayLine(text) {
+  if (!text) return;
+  appendCard("assistant", text);
+  silenceLoops();
+  if (isTTSEnabled() && typeof window !== "undefined" && window.speechSynthesis) {
+    setState("speaking");
+    await ttsSpeak(text);
+    setState("ready");
+  }
+}
+if (typeof window !== "undefined") {
+  window.LineOneChat = window.LineOneChat || {};
+  window.LineOneChat.say = sayLine;
+}
+
 // ---------- intent → scripted response ----------
 
 // Normalize user text for exact-match comparison. Exact spelling v1 — no
@@ -1685,12 +1706,21 @@ function registerSkills() {
     data: null,
     run: () => {
       if (!allProjects.length) return { text: "the portfolio's still loading — give it a sec, then ask again.", data: { count: 0 } };
-      // Launch a reel: one hero slide per project, captioned by title.
-      if (typeof window !== "undefined" && window.LineOneGallery) {
+      // Reel: one hero slide per project, captioned by title. Drop it through the
+      // SAME funnel as a single-project ask (present) so it leaves a persistent
+      // strip behind, not just a transient lightbox. intro:false because the skill
+      // already returns projectsOverview() as the spoken/rendered reply — the reel
+      // is a synthetic "project" whose slides are the heroes.
+      if (typeof window !== "undefined" && window.LineOneGallery && window.LineOneGallery.present) {
         const reel = allProjects
           .map((p) => ({ src: (p.slides && p.slides[0] && p.slides[0].src) || "", caption: p.title + (p.subtitle ? " — " + p.subtitle : "") }))
           .filter((s) => s.src);
-        if (reel.length) window.LineOneGallery.open(reel, 0);
+        if (reel.length) {
+          window.LineOneGallery.present(
+            { id: "portfolio", title: "Nick's work", subtitle: "the reel — tap any piece to go deep", slides: reel },
+            { launch: true, intro: false }
+          );
+        }
       }
       return { text: projectsOverview(), data: { count: allProjects.length } };
     },
