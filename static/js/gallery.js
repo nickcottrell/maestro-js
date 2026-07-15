@@ -258,39 +258,76 @@
 
   // present(project, opts) — the single place a project lands in the thread.
   //   opts.launch  (bool)  auto-open the slideshow after the strip renders.
-  //   opts.intro   (bool)  render the intro card here (default true). The in-chat
-  //                        path passes false because it returns introFor() as the
-  //                        turn's reply — its own renderer speaks, no double card.
+  //   opts.intro   (bool)  render + speak the intro here (default true). The
+  //                        in-chat path passes false — it returns introFor() as
+  //                        the turn's reply, its own renderer speaks.
+  //   opts.gated   (bool)  boot path (?project=): render the strip + a small
+  //                        Start button instead of auto-launching. The tap is a
+  //                        real user gesture — which is what unlocks audio — so
+  //                        it fires the slideshow AND the spoken intro together,
+  //                        the autoplay a cold page load can't do on its own.
   function present(project, opts) {
     opts = opts || {};
     var conv = document.getElementById("conversation");
     if (!conv || !project) return;
 
-    if (opts.intro !== false) {
-      var intro = introFor(project);
-      // Prefer the conversation layer's say() so the intro is SPOKEN (TTS) and
-      // renders through the same tail as a normal reply. Fall back to a silent
-      // card only if drawer-chat hasn't exposed it (stub / load-order edge).
+    var slides = project.slides || [];
+    var intro = introFor(project);
+    // Render + speak the intro through the conversation layer's say() (TTS +
+    // the same tail as a normal reply); silent-card fallback if it isn't exposed.
+    var speakIntro = function () {
       if (typeof window !== "undefined" && window.LineOneChat && window.LineOneChat.say) {
         window.LineOneChat.say(intro);
       } else {
         addAssistantCard(intro);
       }
-    }
+    };
 
-    var slides = project.slides || [];
-    if (slides.length) {
+    function appendStrip() {
+      if (!slides.length) return;
       var card = document.createElement("article");
       card.className = "card assistant gallery-card";
       card.dataset.project = project.id || "";
       renderStrip(card, project);
       conv.appendChild(card);
     }
+
+    // Gated boot: strip first, then a small Start button. Nothing auto-plays.
+    if (opts.gated) {
+      appendStrip();
+      var startWrap = document.createElement("div");
+      startWrap.className = "gallery-start";
+      startWrap.style.cssText = "text-align:center; margin:0.5em 0 0.75em;";
+      var startBtn = document.createElement("button");
+      startBtn.type = "button";
+      startBtn.className = "btn btn--sm btn--primary gallery-start__btn";
+      startBtn.textContent = "▶ Start";
+      startBtn.addEventListener("click", function () {
+        // This click is the gesture that unlocks audio — prime the speech queue
+        // synchronously, then fire the intro and launch the slideshow together.
+        try {
+          if (window.speechSynthesis) {
+            var u = new SpeechSynthesisUtterance(" "); u.volume = 0;
+            window.speechSynthesis.speak(u);
+          }
+        } catch (e) { /* ignore */ }
+        startWrap.remove();
+        speakIntro();
+        if (slides.length) open(slides, 0);
+      });
+      startWrap.appendChild(startBtn);
+      conv.appendChild(startWrap);
+      conv.scrollTop = conv.scrollHeight;
+      return;
+    }
+
+    if (opts.intro !== false) { speakIntro(); }
+    appendStrip();
     conv.scrollTop = conv.scrollHeight;
 
-    // Auto-launch — the point of "Discuss this project". Delay a beat so the
-    // intro + strip render underneath first; dismiss (Esc / ✕ / backdrop / swipe)
-    // drops back into the conversation with the strip still there.
+    // Auto-launch — the in-chat "Discuss this project" paths. Delay a beat so the
+    // intro + strip render underneath first; dismiss drops back into the thread
+    // with the strip still there.
     if (opts.launch && slides.length) {
       setTimeout(function () { open(slides, 0); }, 500);
     }
@@ -298,7 +335,7 @@
 
   // ---------- boot: arrive from ?project= ----------
   document.addEventListener("lineone:project", function (e) {
-    if (e && e.detail) { present(e.detail, { launch: true, intro: true }); }
+    if (e && e.detail) { present(e.detail, { gated: true }); }
   });
 
   window.LineOneGallery = {
