@@ -43,6 +43,65 @@
     var activeCode = null;
     var checking = false;
 
+    // ---- on-device note encryption (fragment key) --------------------------
+    // The minted link carries a 256-bit key in its #fragment (never sent to any
+    // server). If present, the note body is AES-GCM encrypted here before it
+    // leaves the device — the relay only ever holds ciphertext. No key, no
+    // fragment (someone typed the code by hand): the note drops as plaintext,
+    // and the header lock chip says so. String concat only (house rule).
+    var encChip = document.getElementById("encChip");
+
+    function b64urlToBytes(s) {
+        s = s.replace(/-/g, "+").replace(/_/g, "/");
+        while (s.length % 4) { s += "="; }
+        var bin = atob(s);
+        var out = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) { out[i] = bin.charCodeAt(i); }
+        return out;
+    }
+
+    function bytesToB64url(bytes) {
+        var bin = "";
+        for (var i = 0; i < bytes.length; i++) { bin += String.fromCharCode(bytes[i]); }
+        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+
+    // The key lives only in the fragment, which is never transmitted.
+    var keyParam = null;
+    if (window.location.hash) {
+        try { keyParam = new URLSearchParams(window.location.hash.slice(1)).get("k"); } catch (e) {}
+    }
+    var cryptoKeyPromise = null;
+    if (keyParam && window.crypto && window.crypto.subtle) {
+        try {
+            cryptoKeyPromise = crypto.subtle.importKey(
+                "raw", b64urlToBytes(keyParam), { name: "AES-GCM" }, false, ["encrypt"]);
+        } catch (e) { cryptoKeyPromise = null; }
+    }
+
+    function setEnc(on) {
+        if (!encChip) { return; }
+        encChip.textContent = on ? "encrypted ●" : "plaintext ○";
+        encChip.className = "chip " + (on ? "chip--live" : "chip--off");
+        encChip.title = on ? "encrypted on this device before sending"
+                           : "no key in link — dropping as plaintext";
+    }
+    setEnc(!!cryptoKeyPromise);
+
+    // Resolve the note body to send: an {v,iv,ct} envelope when armed, else the
+    // plaintext. Fresh 96-bit IV per note. Rejects only on a real crypto fault.
+    function encodeBody(plain) {
+        if (!cryptoKeyPromise) { return Promise.resolve(plain); }
+        var iv = crypto.getRandomValues(new Uint8Array(12));
+        var data = new TextEncoder().encode(plain);
+        return cryptoKeyPromise.then(function (key) {
+            return crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, data);
+        }).then(function (ctBuf) {
+            return JSON.stringify({ v: 1, iv: bytesToB64url(iv),
+                                    ct: bytesToB64url(new Uint8Array(ctBuf)) });
+        });
+    }
+
     // ---- status badge: what's connected this session ----
     function setSession(kind, label) {
         if (sessionState) { sessionState.className = "state-dot state-dot--" + kind; }
@@ -186,18 +245,11 @@
         return s;
     }
 
-    function drop() {
-        var text = textField.value.trim();
-        if (!text) { textField.focus(); return; }
-        if (!activeCode) { return; }
-
-        dropBtn.disabled = true;
-        setStatus(noteStatus, "Dropping…");
-
-        fetch(RELAY + "/scratch" + q, {
+    function sendDrop(bodyText) {
+        return fetch(RELAY + "/scratch" + q, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ code: activeCode, text: text, signals: gatherSignals() })
+            body: JSON.stringify({ code: activeCode, text: bodyText, signals: gatherSignals() })
         })
             .then(function (r) {
                 return r.json().then(function (d) { return { ok: r.ok, body: d }; });
@@ -229,6 +281,24 @@
                 setRelay(false);
                 setStatus(noteStatus, "Couldn't reach the relay.", "bad");
             });
+    }
+
+    function drop() {
+        var text = textField.value.trim();
+        if (!text) { textField.focus(); return; }
+        if (!activeCode) { return; }
+
+        dropBtn.disabled = true;
+        setStatus(noteStatus, cryptoKeyPromise ? "Encrypting…" : "Dropping…");
+
+        // Encrypt on-device (if armed), THEN send. A crypto fault fails closed —
+        // we do not silently fall back to plaintext when a key was present.
+        encodeBody(text).then(function (bodyText) {
+            return sendDrop(bodyText);
+        }).catch(function () {
+            dropBtn.disabled = false;
+            setStatus(noteStatus, "Couldn't encrypt the note.", "bad");
+        });
     }
 
     dropBtn.addEventListener("click", drop);

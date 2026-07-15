@@ -10,7 +10,7 @@
          revalidated). Keep in step with index.html; bump on every deploy.
          Read it in the console with  MAESTRO_JS.version -->
     <script>
-      window.MAESTRO_JS = { version: "v0.6.30", built: "2026-07-14", view: "note" };
+      window.MAESTRO_JS = { version: "v0.6.32", built: "2026-07-15", view: "note" };
       console.log(
         "%c maestro-js " + window.MAESTRO_JS.version +
         " %c note · " + window.MAESTRO_JS.built + " ",
@@ -29,10 +29,10 @@
     <!-- Spectra live VRGB tokens override Haberdash defaults, injected by the
          shared loader so the Note screen matches Playback / Pipeline / main. -->
     <style id="vrgb-tokens">/* Tokens injected here by the Spectra Theme Loader */</style>
-    <script src="./static/js/spectra-theme-loader.js?v=v0.6.30"></script>
+    <script src="./static/js/spectra-theme-loader.js?v=v0.6.32"></script>
 
     <!-- Note surface CSS: layout-only, all colour via Haberdash tokens. -->
-    <link rel="stylesheet" href="./static/css/note.css?v=v0.6.30">
+    <link rel="stylesheet" href="./static/css/note.css?v=v0.6.32">
 </head>
 <body class="scratch">
     <main class="scratch__stage">
@@ -41,6 +41,7 @@
         <header class="scratch__head">
             <span class="state-dot state-dot--idle" id="sessionState"></span>
             <span class="scratch__session" id="sessionLabel">locked</span>
+            <span class="chip chip--off" id="encChip" title="note encryption">plaintext ○</span>
             <span class="chip chip--off" id="relayChip" title="relay connection">relay ○</span>
         </header>
 
@@ -76,10 +77,10 @@
         <!-- Notice: says exactly what's kept. Truthful + minimal — grow it only
              when we actually collect more (no claiming capture we don't do). -->
         <footer class="scratch__notice">
-            Private note box · sends basic device info (browser · timezone · screen) for a recognition check · your note + an anonymized coordinate wait until collected, then they're removed · don't send anything sensitive
+            Private note box · opened from your minted link, the note is encrypted on this device before it's sent — the relay only holds ciphertext · sends basic device info (browser · timezone · screen) for a recognition check · your note + an anonymized coordinate wait until collected, then they're removed
         </footer>
 
     </main>
-    <script src="./static/js/note.js?v=v0.6.30"></script>
+    <script src="./static/js/note.js?v=v0.6.32"></script>
 </body>
 </html>
