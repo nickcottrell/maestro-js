@@ -3453,6 +3453,9 @@ initAudio();
         if (all[i] && all[i].id === projectId) { project = all[i]; break; }
       }
       window.LineOnePortfolio.current = project;
+      // gallery.js listens for this and runs the drop — intro line + persistent
+      // strip + auto-launched slideshow. The opener lives there now (present →
+      // introFor), so this path just hands off the project; no opener here.
       document.dispatchEvent(new CustomEvent("lineone:project", { detail: project }));
 
       if (!project) {
@@ -3460,14 +3463,6 @@ initAudio();
         return;
       }
       console.log("[line-one] booted into project:", project.id, "—", project.title);
-
-      // Grounded opener — only what the data says (title, subtitle, caption).
-      if (typeof addMessage === "function") {
-        var opener = "Let's talk about **" + project.title + "** — " + project.subtitle + ".";
-        if (project.caption) { opener += "\n\n" + project.caption; }
-        opener += "\n\nAsk me anything about it.";
-        addMessage("assistant", opener);
-      }
     })
     .catch(function(err) { console.error("[line-one] project boot failed", err); });
 })();

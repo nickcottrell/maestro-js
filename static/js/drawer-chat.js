@@ -78,7 +78,7 @@ const log = makeLog("drawer");
 // suffix names the current line of work. If the console badge doesn't show the
 // current version, you're on stale code (hard-reload or open a fresh tab).
 const VERSION = (typeof window !== "undefined" && window.MAESTRO_JS && window.MAESTRO_JS.version) || "dev";
-const BUILD = VERSION + " · persona-1 · line-one-robot-voice";
+const BUILD = VERSION + " · persona-1 · line-one-gallery-drop";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.15";
 
@@ -2182,9 +2182,17 @@ async function generateReply(userText) {
   const mentioned = detectProject(userText);
   if (mentioned) {
     activeProject = mentioned; // sticky grounding for this turn and follow-ups
+    // An explicit "show me X" is a request to SEE the work — run the gallery drop
+    // (persistent strip + launched slideshow) and let Line One frame it in voice.
+    // We pass intro:false and RETURN introFor() as this turn's reply, so the intro
+    // flows through the normal reply renderer (one card, not two) and the strip
+    // stays behind after the lightbox closes. A bare mention with no show-verb
+    // just grounds the model and falls through to the questions pipeline.
     if (SHOW_INTENT.test(userText)
         && typeof window !== "undefined" && window.LineOneGallery && (mentioned.slides || []).length) {
-      window.LineOneGallery.open(mentioned.slides, 0);
+      const lead = window.LineOneGallery.introFor(mentioned);
+      window.LineOneGallery.present(mentioned, { launch: true, intro: false });
+      return lead;
     }
   }
 
