@@ -126,12 +126,21 @@
     color: var(--error);
 }
 
-/* ---- Note screen: title, field, drop ---- */
+/* ---- Note screen: title, drop, field ----
+   Visual order on mobile is title → Drop → field, so the button stays pinned
+   in the upper half and never slips under the on-screen keyboard. The markup
+   keeps its natural sequence (label → field → button) for a sane tab order;
+   only the paint order is swapped here. */
 .scratch__note {
     display: flex;
     flex-direction: column;
     gap: var(--space-lg);
 }
+
+.scratch__note-title { order: 1; }
+.scratch__drop       { order: 2; }
+.scratch__field      { order: 3; }
+.scratch__status     { order: 4; }
 
 .scratch__note-title {
     margin: 0;
@@ -142,8 +151,10 @@
 }
 
 .scratch__field {
-    min-height: 45vh;
-    min-height: 45dvh;
+    /* Kept short so the field + Drop button both clear the keyboard when the
+       user is typing on mobile. The resize handle is still there to grow it. */
+    min-height: 6rem;
+    max-height: 40dvh;
     resize: vertical;
     font-size: var(--font-size-lg);
     line-height: var(--line-height-relaxed, 1.7);
