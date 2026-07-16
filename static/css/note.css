@@ -153,8 +153,8 @@
 .scratch__field {
     /* Tall by default — the Drop button sits above it, so a big field can run
        down past the keyboard and let the fine print fall below the fold. */
-    min-height: calc(45vh - 1rem);
-    min-height: calc(45dvh - 1rem);
+    min-height: 32vh;
+    min-height: 32dvh;
     resize: vertical;
     font-size: var(--font-size-lg);
     line-height: var(--line-height-relaxed, 1.7);
