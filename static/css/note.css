@@ -151,10 +151,10 @@
 }
 
 .scratch__field {
-    /* Kept short so the field + Drop button both clear the keyboard when the
-       user is typing on mobile. The resize handle is still there to grow it. */
-    min-height: 6rem;
-    max-height: 40dvh;
+    /* Tall by default — the Drop button sits above it, so a big field can run
+       down past the keyboard and let the fine print fall below the fold. */
+    min-height: 45vh;
+    min-height: 45dvh;
     resize: vertical;
     font-size: var(--font-size-lg);
     line-height: var(--line-height-relaxed, 1.7);
