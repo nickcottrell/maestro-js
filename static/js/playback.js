@@ -266,7 +266,11 @@
         return loadSegments().then(function (segs) {
             var ctx = { timestamp: fmt(t), t_seconds: Math.floor(t), source: "none", excerpt: "" };
             if (!segs.length) { return ctx; }
-            var lo = t - 40, hi = t + 40;
+            // The author is reviewing their own draft, so spoilers don't apply:
+            // give a generous BACKWARD window (the lead-up carries the "why" of a
+            // moment — motivation, stakes) plus a short look-ahead. Wide enough to
+            // reason across a scene, bounded so the excerpt still fits the model.
+            var lo = t - 240, hi = t + 30;
             var picked = segs.filter(function (s) {
                 return Number(s.end || 0) >= lo && Number(s.start || 0) <= hi;
             });

@@ -29,10 +29,16 @@ export async function answer(canonical, hits, opts = {}) {
   // opts.systemPreamble carries the caller's identity + grounding facts (e.g.
   // Line One's "who is Nick" knowledge). Without it this stage has no idea who
   // anyone is and a small model will confabulate — so it leads the prompt.
+  // opts.expansive → a discussion turn that wants a real reading, not a terse
+  // core: give it room (2–4 sentences) and drop the compression instruction that
+  // otherwise flattens answers to one echoed line.
+  const tail = opts.expansive
+    ? "Answer thoughtfully and specifically in two to four sentences — offer a genuine reading, not a summary or a one-line echo."
+    : "Answer the user concisely and factually in one or two sentences. Be terse — " +
+      "this is a compressed answer core, not prose.";
   const sys =
     (opts.systemPreamble ? opts.systemPreamble + "\n\n" : "") +
-    "Answer the user concisely and factually in one or two sentences. Be terse — " +
-    "this is a compressed answer core, not prose." +
+    tail +
     (context ? "\nRelevant recent context (may help):\n" + context : "");
   const messages = [{ role: "system", content: sys }, { role: "user", content: canonical }];
 
@@ -42,7 +48,7 @@ export async function answer(canonical, hits, opts = {}) {
     try {
       const out = (await engine.generate(role, messages, {
         temperature: i === 0 ? CFG.TEMPERATURE : Math.min(0.9, CFG.TEMPERATURE + 0.3 * i),
-        max_tokens: CFG.MAX_TOKENS,
+        max_tokens: opts.expansive ? 320 : CFG.MAX_TOKENS,
       }) || "").trim();
       if (out) cands.push(out);
     } catch (e) { log.warn("generate failed (cand " + i + ")", e); }

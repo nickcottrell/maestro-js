@@ -9,7 +9,7 @@
 
 import * as ingress from "./ingress.js";
 import * as flux from "./flux.js";
-import * as realtime from "./realtime.js";
+import * as realtime from "./realtime.js?v=v0.6.40";
 import * as egress from "./egress.js";
 import * as codec from "./codec.js";
 import * as db from "./db.js";
@@ -60,7 +60,7 @@ export async function run(input, opts = {}) {
 
   // fast | realtime — retrieve flux context, answer, crystallize.
   const hits = flux.retrieve(decision.canonical, decision.tags);
-  const ans = await realtime.answer(decision.canonical, hits, { fast: decision.route === "fast", systemPreamble: opts.systemPreamble });
+  const ans = await realtime.answer(decision.canonical, hits, { fast: decision.route === "fast", systemPreamble: opts.systemPreamble, expansive: opts.expansive });
   const minted = egress.mint(decision, ans, { service: "chat" });
   return { reply: minted.reply, source: decision.route, decision, hits };
 }

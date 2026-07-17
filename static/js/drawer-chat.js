@@ -33,7 +33,7 @@ import { ServiceStreams } from "./dual-runtime.js";
 // Qwens; pipeline.run does ingress → flux → realtime/tool → egress. This
 // replaces the old loadModel/modelHandle/ServiceStreams converse tangle.
 import * as inferEngine from "./infer/engine.js";
-import * as pipeline from "./infer/pipeline.js?v=v0.6.39";
+import * as pipeline from "./infer/pipeline.js?v=v0.6.40";
 import * as inferDB from "./infer/db.js";
 import * as inferEmbed from "./infer/embed.js";
 import * as inferResolve from "./infer/resolve.js";
@@ -2311,8 +2311,9 @@ async function generateReply(userText) {
     const res = await pipeline.run(queryText, {
       tools: inPiece ? {} : pipelineTools(queryText),
       regexRoute: inPiece ? null : routeToTool,
-      systemPreamble: lineOnePreamble(),
+      systemPreamble: inPiece ? pieceDiscussPreamble() : lineOnePreamble(),
       forceRoute: inPiece ? "realtime" : undefined,
+      expansive: inPiece,   // a reading deserves 2–4 real sentences, not a terse core
     });
     res.resolved = r0.followup ? { from: userText, to: queryText } : null;
     const d = res.decision || {};
@@ -2560,6 +2561,26 @@ function pieceGrounding() {
     "“" + m.excerpt + "”",
     "Talk about THIS passage: what's in it, what it means, whatever they ask of it. Use ONLY what's in the passage above; if they ask about something further along than they've heard, tell them they're not there yet rather than guessing ahead.",
     "If you point back to this exact moment, write its time in square brackets like [" + (m.timestamp || "0:00") + "] — the visitor can tap it to jump the tape there. Cite ONLY the time you were just given; never invent other timestamps.",
+  ].join("\n");
+}
+
+// The Discuss-mode preamble. NOT the helpdesk persona — for talking about a
+// draft, the model is a perceptive reading companion (an editor's ear). This
+// REPLACES lineOnePreamble for piece turns: the helpdesk framing was making it
+// refuse over spellings and offer to "help" instead of engaging with the story.
+function pieceDiscussPreamble() {
+  const m = _pieceMoment;
+  if (!m || !m.excerpt) return lineOnePreamble();
+  return [
+    "You're a perceptive reading companion — an editor's ear — talking with the author of this draft as they listen back to it. It's a work of fiction.",
+    "Engage with the STORY: character motivation, what's at stake, the tension in a beat, how a moment lands, the craft of it. Offer a genuine reading — specific and interpretive. Never just echo the question back or flatly summarize.",
+    "Read charitably. If a name or detail is slightly off (they type Soren for Sorin), infer what they mean and answer — never refuse over a spelling.",
+    "Stay grounded in the passage below. If they ask about something it doesn't cover, say what the passage does show and reason from it — don't invent names, events, or motives.",
+    "You are NOT a helpdesk. Don't offer to help, don't ask what they'd like to talk about, don't call yourself an assistant. Stay in the work with them.",
+    "If you point to this moment, cite the time like [" + (m.timestamp || "0:00") + "] so they can tap to jump there.",
+    "",
+    "They're listening to \"" + m.title + "\" around " + (m.timestamp || "this moment") + ". The passage they're in:",
+    "“" + m.excerpt + "”",
   ].join("\n");
 }
 
