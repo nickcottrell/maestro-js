@@ -139,8 +139,9 @@
     }
 
     playBtn.addEventListener("click", togglePlay);
-    audio.addEventListener("play", function () { playGlyph.textContent = "❚❚"; });
-    audio.addEventListener("pause", function () { playGlyph.textContent = "▶"; });
+    // The button says the ACTION it performs — clearer than a glyph.
+    audio.addEventListener("play", function () { playGlyph.textContent = "pause"; });
+    audio.addEventListener("pause", function () { playGlyph.textContent = "resume"; });
 
     audio.addEventListener("loadedmetadata", function () {
         if (isFinite(audio.duration) && audio.duration > 0) { duration = audio.duration; }

@@ -2133,6 +2133,11 @@ const PIECE_CLOSER_RE = new RegExp("^(?:\\s*(?:" + [
 // on while the nudge is pending; a real question falls through and stays grounded.
 const PIECE_ASSENT_RE = /^(?:\s*(?:ok(?:ay)?|sure|yes|yeah?|yep|yup|fine|alright|right|sounds good|good idea|will do|go ahead|go back(?: to (?:it|the story))?|please do|let'?s|back to (?:it|the story|listening|the book|reading)|get back(?: to (?:it|the story))?|move on|continue|resume|keep (?:listening|reading|going|playing)|play(?: it)?|hit play)\b[\s,.!]*)+$/i;
 
+// An EXPLICIT resume/play command — "resume", "play", "go back", "ok lets go
+// back". Unambiguous transport intent, so it kicks the resume directly, offer
+// pending or not (unlike the offer-gated assent, which guards bare "ok").
+const PIECE_RESUME_RE = /^(?:\s*(?:ok(?:ay)?|sure|yeah?|yep|alright|right|please|let'?s|go)\s+)*(?:resume(?:\s+(?:audio|playback|the story|it))?|play(?:\s+it)?|un-?pause|hit play|roll(?:\s+it)?|go back(?:\s+to\s+(?:it|the story))?|back to (?:it|the story|listening|reading))[\s,.!]*$/i;
+
 // Prefer the 1.5B reviser for softening once it's online — it's a much better
 // classifier/normalizer than the 0.5B. Until then the 0.5B does it.
 function softenModel() {
@@ -2254,6 +2259,19 @@ async function generateReply(userText) {
       "Nice — let's pick it back up where you left off.",
       "Good to hear. Back into it — let's see where it goes.",
     ], "piece_closer");
+  }
+
+  // Explicit resume/play command — kick the audio back directly, offer or not.
+  // "resume", "play", "go back", "ok lets go back". Announce, then roll.
+  if (_pieceMoment && _pieceMoment.excerpt && PIECE_RESUME_RE.test(userText)) {
+    disengagePiece();
+    replyMeta.kind = "system";
+    setTimeout(function () { _tapeTransport("play"); }, 1300);
+    return pickVaried([
+      "Resuming audio…",
+      "Ok — resuming audio…",
+      "Rolling the tape back…",
+    ], "piece_resume");
   }
 
   // Assent to the reintegration OFFER: while the "back to the story?" nudge is
