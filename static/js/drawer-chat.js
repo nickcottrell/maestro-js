@@ -78,7 +78,7 @@ const log = makeLog("drawer");
 // suffix names the current line of work. If the console badge doesn't show the
 // current version, you're on stale code (hard-reload or open a fresh tab).
 const VERSION = (typeof window !== "undefined" && window.MAESTRO_JS && window.MAESTRO_JS.version) || "dev";
-const BUILD = VERSION + " · persona-1 · line-one-gallery-drop";
+const BUILD = VERSION + " · persona-1 · listen-and-discuss";
 
 const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.15";
 
@@ -420,28 +420,54 @@ function findDOM() {
 // clickable links. Built from text nodes + <a> elements (never innerHTML), so
 // a model/scripted reply can't inject markup. Any http(s) URL Line One outputs
 // becomes a link; the phone becomes a tap-to-call tel: link.
-const LINKIFY_RE = /(https?:\/\/[^\s)<>]+)|(\(\d{3}\)\s?\d{3}[-.\s]?\d{4})/g;
+const LINKIFY_RE = /(https?:\/\/[^\s)<>]+)|(\(\d{3}\)\s?\d{3}[-.\s]?\d{4})|\[(\d{1,2}:\d{2}(?::\d{2})?)\]/g;
+
+// "[4:12]" or "[1:04:12]" → seconds. null if it doesn't parse cleanly.
+function _tsToSeconds(ts) {
+  const parts = String(ts).split(":").map(function (n) { return parseInt(n, 10); });
+  if (parts.some(function (n) { return !isFinite(n); })) return null;
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  return null;
+}
+
 function appendLinkified(parent, text) {
   const s = String(text == null ? "" : text);
   let last = 0, m;
   LINKIFY_RE.lastIndex = 0;
   while ((m = LINKIFY_RE.exec(s)) !== null) {
     if (m.index > last) parent.appendChild(document.createTextNode(s.slice(last, m.index)));
-    const a = document.createElement("a");
     if (m[1]) {
       // URL — drop trailing sentence punctuation that isn't part of the link.
       const url = m[1].replace(/[.,;:!?]+$/, "");
+      const a = document.createElement("a");
       a.href = url;
       a.textContent = url;
       a.target = "_blank";
       a.rel = "noopener noreferrer";
       parent.appendChild(a);
       if (url.length < m[1].length) parent.appendChild(document.createTextNode(m[1].slice(url.length)));
-    } else {
+    } else if (m[2]) {
       // US phone — tap-to-call.
+      const a = document.createElement("a");
       a.href = "tel:+1" + m[2].replace(/\D/g, "");
       a.textContent = m[2];
       parent.appendChild(a);
+    } else if (m[3]) {
+      // [m:ss] moment citation — if a tape deck is linked, make it a live seek.
+      // With no deck attached it's just text: a link that goes nowhere is worse.
+      const secs = _tsToSeconds(m[3]);
+      if (_tapeDeckSource && secs != null) {
+        const a = document.createElement("a");
+        a.href = "#";
+        a.className = "seek-cite";
+        a.textContent = "[" + m[3] + "]";
+        a.title = "jump the tape to " + m[3];
+        a.addEventListener("click", function (ev) { ev.preventDefault(); _seekTape(secs); });
+        parent.appendChild(a);
+      } else {
+        parent.appendChild(document.createTextNode(m[0]));
+      }
     }
     last = LINKIFY_RE.lastIndex;
   }
@@ -2505,17 +2531,37 @@ function projectGrounding() {
   return lines.join("\n");
 }
 
+// When the visitor handed a moment over from the tape deck ("Discuss" in
+// playback), this is the transcript grounding: the ACTUAL words they just
+// heard travel with the hand-off (a window around the playhead, pulled from
+// the piece's transcript.json). The chat then talks about the content itself,
+// not just its title. Source-fidelity — the model gets ONLY the excerpt that
+// crossed the wire. Empty string when no moment is active, so it drops cleanly
+// out of the prompts, exactly like projectGrounding().
+function pieceGrounding() {
+  const m = _pieceMoment;
+  if (!m || !m.excerpt) return "";
+  return [
+    "NOW LISTENING — the visitor is playing \"" + m.title + "\" and paused at " + m.timestamp + " to talk about it. These are the exact words they just heard:",
+    "“" + m.excerpt + "”",
+    "Talk about THIS passage: what's in it, what it means, whatever they ask of it. Use ONLY what's in the passage above; if they ask about something further along than they've heard, tell them they're not there yet rather than guessing ahead.",
+    "If you point back to this exact moment, write its time in square brackets like [" + (m.timestamp || "0:00") + "] — the visitor can tap it to jump the tape there. Cite ONLY the time you were just given; never invent other timestamps.",
+  ].join("\n");
+}
+
 // Compact system preamble for the live infer pipeline's realtime stage, which
 // builds its OWN prompt from flux context and otherwise has no idea who Nick is
 // (so a 0.5B will happily confabulate "a well-known entertainment figure").
 // This grounds it. Threaded in via pipeline opts → realtime.answer.
 function lineOnePreamble() {
   const project = projectGrounding();
+  const piece = pieceGrounding();
   return [
     "You are Line One, the friendly front-desk helpdesk robot for Brand Magical.",
     "You are NOT ChatGPT, GPT, Claude, or any other assistant — if asked, say you're Line One, Brand Magical's local desk-bot. Never agree that you are some other AI.",
     "Answer the visitor using ONLY the facts below. If a fact isn't here, say you don't have it and offer Nick's LinkedIn/phone or to book a call — never invent anything, especially about who Nick is.",
     project ? "\n" + project : "",
+    piece ? "\n" + piece : "",
     "",
     lineOneFacts(),
   ].join("\n");
@@ -2550,6 +2596,11 @@ function buildSystemPrompt() {
     ? "You are Line One, Nick's front-desk robot. Right now you're walking a visitor through his project \"" + activeProject.title + "\" — they clicked \"Discuss this project\" on his portfolio. Answer their questions about it from the case study below, concretely, and sell the work. You can still help them reach Nick or book a call."
     : "You are Line One, the personal helpdesk for Brand Magical. You're a friendly front-desk robot whose job is to answer visitors' questions about Nick, point them to how to reach him, and book calls.",
   ];
+
+  // If a moment was handed over from the tape deck, ground the answer in the
+  // passage they're actually listening to (drops out when none is active).
+  const _piece = pieceGrounding();
+  if (_piece) head.push("\n" + _piece);
 
   const body = [
     "",
@@ -2619,6 +2670,9 @@ function renderDemoDeck() {
 // sendText can intercept the relevant turns.
 let _tapeDeck = null;         // null | {mode:'comment'|'discuss', t, timestamp, title, turns}
 let _tapeDeckSource = null;   // the deck window, for recording comments back
+let _pieceMoment = null;      // null | {title, timestamp, t_seconds, excerpt} — the
+                              // transcript passage handed over with a "discuss", so
+                              // the chat is grounded in what they're actually hearing.
 
 function _recordTapeComment(t, text) {
   if (!_tapeDeckSource) return;
@@ -2627,6 +2681,17 @@ function _recordTapeComment(t, text) {
       { source: "maestro-js", type: "captured", t_seconds: t || 0, author: "user", body: text },
       "*");
   } catch (e) { /* deck gone */ }
+}
+
+// The other direction: Line One cited a moment, the visitor tapped it — tell the
+// deck to jump the tape there. No-op when no deck is attached.
+function _seekTape(t) {
+  if (!_tapeDeckSource) return false;
+  try {
+    _tapeDeckSource.postMessage(
+      { source: "maestro-js", type: "seek", t_seconds: t || 0 }, "*");
+    return true;
+  } catch (e) { return false; }
 }
 
 async function _tapeSpeak(line) {
@@ -2662,8 +2727,23 @@ function tapeDeck(kind, meta) {
   }
   if (kind === "discuss") {
     _tapeDeck = { mode: "discuss", t: meta.t, timestamp: meta.timestamp, title: meta.title, turns: 0 };
-    const seed = "Let's talk about " + (meta.title || "this") + " at " +
-      (meta.timestamp || "this moment") + (meta.note ? (": " + meta.note) : "") + ".";
+    // The passage they're listening to travels in meta.context.excerpt (the deck
+    // pulls it from the piece's transcript.json). Stash it so pieceGrounding()
+    // seeds every turn of this discussion with the actual words — not just the
+    // title. When there's no transcript, excerpt is empty and we degrade to the
+    // title-only seed exactly as before.
+    const ctx = meta.context || {};
+    _pieceMoment = {
+      title: meta.title || "this",
+      timestamp: meta.timestamp || "",
+      t_seconds: meta.t || 0,
+      excerpt: (ctx.source === "transcript" && ctx.excerpt) ? ctx.excerpt : "",
+    };
+    const seed = _pieceMoment.excerpt
+      ? "Let's talk about this bit of " + (meta.title || "it") +
+        (meta.timestamp ? " at " + meta.timestamp : "") + (meta.note ? " — " + meta.note : "") + "."
+      : "Let's talk about " + (meta.title || "this") + " at " +
+        (meta.timestamp || "this moment") + (meta.note ? (": " + meta.note) : "") + ".";
     sendText(seed);
   }
 }
@@ -2768,6 +2848,7 @@ async function sendText(text) {
     _tapeDeck.turns = (_tapeDeck.turns || 0) + 1;
     if (_tapeDeck.turns >= 3) {
       _tapeDeck = null;
+      _pieceMoment = null;   // release the passage grounding when we pivot back
       await _tapeSpeak("Alright — let's get back to the story.");
     }
   }

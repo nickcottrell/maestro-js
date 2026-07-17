@@ -350,6 +350,17 @@
         var d = ev.data;
         if (!d || d.source !== "maestro-js") { return; }
         if (d.type === "pong") { _linked = true; setLink("linked"); return; }
+        if (d.type === "seek") {
+            // Line One cited a moment and the visitor tapped it — jump the tape
+            // there. Best-effort play(): a cross-window tap isn't a user gesture
+            // here, so autoplay may be blocked; the position still moves either way.
+            var st = Number(d.t_seconds);
+            if (isFinite(st) && st >= 0) {
+                audio.currentTime = duration ? Math.min(duration, st) : st;
+                try { audio.play(); } catch (e) {}
+            }
+            return;
+        }
         if (d.type === "captured" && session) {
             addComment(d.t_seconds || 0, d.author || "user", d.body || "");
         }

@@ -248,6 +248,46 @@ body {
   position: relative;
 }
 
+/* Seek citation — a [m:ss] the bot dropped that jumps the tape deck to that
+   moment. Reads as a tappable timecode chip, not a blue link. Only rendered as
+   a link when a deck is attached (drawer-chat.js gates it); otherwise it's
+   plain text and this rule never applies. */
+.card__body .seek-cite {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs, 0.25rem);
+  padding: 0 var(--space-xs, 0.25rem);
+  margin: 0 1px;
+  font-size: var(--font-size-sm, 0.875rem);
+  font-weight: var(--font-weight-bold, 700);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  color: var(--text, #fff);
+  background: var(--surface-secondary, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
+  border-radius: var(--radius-sm, 4px);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+/* ▸ play-triangle marker signals "seek here", follows the chip's text color. */
+.card__body .seek-cite::before {
+  content: "\25B8";
+  color: inherit;
+  opacity: 0.7;
+  font-size: 0.85em;
+}
+
+.card__body .seek-cite:hover,
+.card__body .seek-cite:focus-visible {
+  color: var(--background, #000);
+  background: var(--primary, #fff);
+  border-color: var(--primary, #fff);
+  outline: none;
+}
+
 .snr-dot {
   position: absolute;
   bottom: 10px;
