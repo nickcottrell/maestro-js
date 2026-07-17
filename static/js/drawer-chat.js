@@ -33,7 +33,7 @@ import { ServiceStreams } from "./dual-runtime.js";
 // Qwens; pipeline.run does ingress → flux → realtime/tool → egress. This
 // replaces the old loadModel/modelHandle/ServiceStreams converse tangle.
 import * as inferEngine from "./infer/engine.js";
-import * as pipeline from "./infer/pipeline.js?v=v0.6.40";
+import * as pipeline from "./infer/pipeline.js?v=v0.6.49";
 import * as inferDB from "./infer/db.js";
 import * as inferEmbed from "./infer/embed.js";
 import * as inferResolve from "./infer/resolve.js";

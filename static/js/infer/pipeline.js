@@ -61,7 +61,11 @@ export async function run(input, opts = {}) {
   // fast | realtime — retrieve flux context, answer, crystallize.
   const hits = flux.retrieve(decision.canonical, decision.tags);
   const ans = await realtime.answer(decision.canonical, hits, { fast: decision.route === "fast", systemPreamble: opts.systemPreamble, expansive: opts.expansive });
-  const minted = egress.mint(decision, ans, { service: "chat" });
+  // A forced (piece-discuss) turn is moment-specific — grounded on THIS passage,
+  // not general knowledge. Mark it volatile like a tool result so it never
+  // crystallizes into the cache and poisons later non-piece turns keyed by the
+  // same canonical ("why", "who is X"). This is the DB-taint fix.
+  const minted = egress.mint(decision, ans, { service: "chat", volatile: !!opts.forceRoute });
   return { reply: minted.reply, source: decision.route, decision, hits };
 }
 
