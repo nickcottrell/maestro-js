@@ -2262,12 +2262,14 @@ async function generateReply(userText) {
   // an unrecognized assent just keeps discussing — never an accidental eviction.
   if (_pieceMoment && _pieceMoment.excerpt && _tapeDeck && (_tapeDeck.offered || _tapeDeck.commitPrompted) && PIECE_ASSENT_RE.test(userText)) {
     disengagePiece();
-    _tapeTransport("play");   // agreeing to go back IS the play press — hit it
     replyMeta.kind = "system";
+    // Announce first, THEN resume — the audio waits for the "resuming" beat so it
+    // doesn't jump in under the words. A handoff, not a jump-cut.
+    setTimeout(function () { _tapeTransport("play"); }, 1300);
     return pickVaried([
-      "Ok — back to it.",
-      "Ok, playing.",
-      "Right — rolling.",
+      "Ok — resuming audio…",
+      "Resuming audio…",
+      "Right — rolling the tape back…",
     ], "piece_assent");
   }
 
@@ -2814,8 +2816,8 @@ async function engageTick() {
       await _tapeSpeak("we've drifted off this passage — still on it? ask away, or say \"done\" / hit play and I'll let it go.");
     } else if (Date.now() - (_tapeDeck.commitAt || 0) > ENGAGE_GRACE) {
       disengagePiece();   // cold + no re-commit → release; you have to commit to STAY
-      _tapeTransport("play");   // back to the story — resume the tape
-      await _tapeSpeak("alright — letting the passage go. back to the story.");
+      await _tapeSpeak("alright — letting the passage go. resuming audio…");
+      setTimeout(function () { _tapeTransport("play"); }, 1300);   // announce first, then resume
     }
   } else if (t < ENGAGE_COOL && !_tapeDeck.offered) {
     _tapeDeck.offered = true;
@@ -2984,11 +2986,23 @@ function beginStreamCard() {
 // Stream a grounded discuss answer into a card, riding the graceful chain until
 // the first token lands. Returns the full text, or "" (and removes its card) on
 // failure so generateReply can fall through to the pipeline.
+// Taper: how a person winds a topic down — open full and developed, then tighter
+// each turn, down to quick conversational beats. Driven by discussion depth
+// (_tapeDeck.turns); resets per Discuss session. This is what makes a thread feel
+// like it's concluding instead of monologuing at full length forever.
+function discussTaper(turn) {
+  if (turn <= 1) return { max: 280, guide: "two to four sentences — a genuine, developed reading" };
+  if (turn <= 3) return { max: 150, guide: "two or three sentences — build on it, stay specific" };
+  if (turn <= 5) return { max: 85,  guide: "a sentence or two — conversational and to the point" };
+  return { max: 50, guide: "a quick beat — a line, like winding the conversation down" };
+}
+
 async function streamGrounded(userText) {
   const card = beginStreamCard();
   if (!card) return "";
+  const tap = discussTaper((_tapeDeck && _tapeDeck.turns) || 0);
   const sys = pieceDiscussPreamble() +
-    "\n\nAnswer thoughtfully and specifically in two to four sentences — a genuine reading, not a one-line echo.";
+    "\n\nAnswer in " + tap.guide + ". A real reading that fits where you are in the conversation — not a summary, not a one-line echo.";
   const messages = [{ role: "system", content: sys }, { role: "user", content: userText }];
   const t0 = Date.now();
   let firstToken = false;
