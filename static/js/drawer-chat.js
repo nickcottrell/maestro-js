@@ -2127,6 +2127,11 @@ const PIECE_CLOSER_RE = new RegExp("^(?:\\s*(?:" + [
   "(?:that'?s|that was|this is|this was)\\s+(?:really |so |very |pretty |super )?(?:" + _CLOSER_PRAISE + ")",
 ].join("|") + ")\\b[\\s,.!?]*)+$", "i");
 
+// Assent to the reintegration offer — return/agreement phrases ("ok let's get
+// back to the story", "sure, back to it", "sounds good", "hit play"). Only acted
+// on while the nudge is pending; a real question falls through and stays grounded.
+const PIECE_ASSENT_RE = /^(?:\s*(?:ok(?:ay)?|sure|yes|yeah?|yep|yup|fine|alright|right|sounds good|good idea|will do|go ahead|please do|let'?s|back to (?:it|the story|listening|the book|reading)|get back(?: to (?:it|the story))?|move on|continue|resume|keep (?:listening|reading|going|playing)|play(?: it)?|hit play)\b[\s,.!]*)+$/i;
+
 // Prefer the 1.5B reviser for softening once it's online — it's a much better
 // classifier/normalizer than the 0.5B. Until then the 0.5B does it.
 function softenModel() {
@@ -2249,6 +2254,21 @@ async function generateReply(userText) {
       "Nice — let's pick it back up where you left off.",
       "Good to hear. Back into it — let's see where it goes.",
     ], "piece_closer");
+  }
+
+  // Assent to the reintegration OFFER: while the "back to the story?" nudge is
+  // pending, a return/agreement reply ratifies it → disengage to listening. A
+  // real question declines it and stays grounded (falls through below). Fail-safe:
+  // an unrecognized assent just keeps discussing — never an accidental eviction.
+  if (_pieceMoment && _pieceMoment.excerpt && _tapeDeck && _tapeDeck.nudged && PIECE_ASSENT_RE.test(userText)) {
+    _tapeDeck = null;
+    _pieceMoment = null;
+    replyMeta.kind = "system";
+    return pickVaried([
+      "Back to it — hit play whenever you're ready.",
+      "Sounds good — I'll leave you to the story.",
+      "Right — back to listening.",
+    ], "piece_assent");
   }
 
   // Pure greeting/ack — answer from the scripted bank, no model. This is the
