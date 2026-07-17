@@ -2113,10 +2113,19 @@ const SMALLTALK = /^\s*(hi|hey|hello|yo|sup|thanks?|thank you|ok(?:ay)?|cool|nic
 const GREETING = /^\s*(?:hi|hey|hello|hiya|howdy|yo|sup|greetings|good (?:morning|afternoon|evening)|how are you|how'?s it going|what'?s up|thanks?|thank you|ok(?:ay)?|cool|nice|great|test(?:ing)?)[\s!.,?]*$/i;
 
 // A pure closing beat — praise, thanks, or acknowledgment — as the WHOLE
-// message (one or more chained: "ok cool i see", "this is great", "thanks").
-// Anchored, so a closer that carries a real question ("great, but why…") does
-// NOT match and stays a discussion turn. Used only inside a Discuss session.
-const PIECE_CLOSER_RE = /^(?:\s*(?:ok(?:ay)?|cool|nice|great|awesome|amazing|perfect|sweet|lovely|thanks?|thank you|ty|cheers|got it|i see|i get it|makes sense|good(?: stuff)?|well done|love (?:it|this|that)|this is (?:really |so )?(?:great|good|cool|helpful|awesome|amazing|nice|perfect))\b[\s,.!]*)+$/i;
+// message (one or more chained: "ok cool i see", "cool thats great. thanks").
+// Anchored, so a closer carrying a real question ("great, but why…") or an
+// intensifier that leads into one ("cool so what happens next") does NOT match
+// and stays a discussion turn. Built from parts for legibility. Discuss-only.
+const _CLOSER_PRAISE = "great|good|cool|nice|awesome|amazing|perfect|sweet|lovely|wonderful|excellent|brilliant|beautiful|fantastic|helpful|solid|neat";
+const PIECE_CLOSER_RE = new RegExp("^(?:\\s*(?:" + [
+  "ok(?:ay)?|thanks?|thank you|thx|ty|cheers",
+  "got it|gotcha|i see|i get it|makes sense|well done|nice one|nice work|good(?: stuff| one)?",
+  "love (?:it|this|that)|yeah|yea|yep|yup|oh|ah|haha|lol|wow",
+  _CLOSER_PRAISE,                                                              // bare adjective
+  "(?:really|so|very|pretty|super|quite|real)\\s+(?:" + _CLOSER_PRAISE + ")",  // intensified praise
+  "(?:that'?s|that was|this is|this was)\\s+(?:really |so |very |pretty |super )?(?:" + _CLOSER_PRAISE + ")",
+].join("|") + ")\\b[\\s,.!?]*)+$", "i");
 
 // Prefer the 1.5B reviser for softening once it's online — it's a much better
 // classifier/normalizer than the 0.5B. Until then the 0.5B does it.
@@ -2599,6 +2608,7 @@ function pieceDiscussPreamble() {
     "Read charitably. If a name or detail is slightly off (they type Soren for Sorin), infer what they mean and answer — never refuse over a spelling.",
     "Stay grounded in the passage below. If they ask about something it doesn't cover, say what the passage does show and reason from it — don't invent names, events, or motives.",
     "You are NOT a helpdesk. Don't offer to help, don't ask what they'd like to talk about, don't call yourself an assistant. Stay in the work with them.",
+    "If they only offer praise, thanks, or a closing beat with no actual question, reply in ONE short warm sentence — don't summarize the passage again.",
     "If you point to this moment, cite the time like [" + (m.timestamp || "0:00") + "] so they can tap to jump there.",
     "",
     "They're listening to \"" + m.title + "\" around " + (m.timestamp || "this moment") + ". The passage they're in:",
