@@ -365,6 +365,14 @@
             }
             return;
         }
+        if (d.type === "transport") {
+            // Line One hit a transport control (agreeing to go back = play).
+            // Best-effort: the audio was already unlocked by the reader's earlier
+            // play, so resume works cross-window; pause always works.
+            if (d.action === "play") { try { audio.play(); } catch (e) {} }
+            else if (d.action === "pause") { try { audio.pause(); } catch (e) {} }
+            return;
+        }
         if (d.type === "captured" && session) {
             addComment(d.t_seconds || 0, d.author || "user", d.body || "");
         }

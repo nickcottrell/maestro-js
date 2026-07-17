@@ -2131,7 +2131,7 @@ const PIECE_CLOSER_RE = new RegExp("^(?:\\s*(?:" + [
 // Assent to the reintegration offer — return/agreement phrases ("ok let's get
 // back to the story", "sure, back to it", "sounds good", "hit play"). Only acted
 // on while the nudge is pending; a real question falls through and stays grounded.
-const PIECE_ASSENT_RE = /^(?:\s*(?:ok(?:ay)?|sure|yes|yeah?|yep|yup|fine|alright|right|sounds good|good idea|will do|go ahead|please do|let'?s|back to (?:it|the story|listening|the book|reading)|get back(?: to (?:it|the story))?|move on|continue|resume|keep (?:listening|reading|going|playing)|play(?: it)?|hit play)\b[\s,.!]*)+$/i;
+const PIECE_ASSENT_RE = /^(?:\s*(?:ok(?:ay)?|sure|yes|yeah?|yep|yup|fine|alright|right|sounds good|good idea|will do|go ahead|go back(?: to (?:it|the story))?|please do|let'?s|back to (?:it|the story|listening|the book|reading)|get back(?: to (?:it|the story))?|move on|continue|resume|keep (?:listening|reading|going|playing)|play(?: it)?|hit play)\b[\s,.!]*)+$/i;
 
 // Prefer the 1.5B reviser for softening once it's online — it's a much better
 // classifier/normalizer than the 0.5B. Until then the 0.5B does it.
@@ -2262,11 +2262,12 @@ async function generateReply(userText) {
   // an unrecognized assent just keeps discussing — never an accidental eviction.
   if (_pieceMoment && _pieceMoment.excerpt && _tapeDeck && (_tapeDeck.offered || _tapeDeck.commitPrompted) && PIECE_ASSENT_RE.test(userText)) {
     disengagePiece();
+    _tapeTransport("play");   // agreeing to go back IS the play press — hit it
     replyMeta.kind = "system";
     return pickVaried([
-      "Back to it — hit play whenever you're ready.",
-      "Sounds good — I'll leave you to the story.",
-      "Right — back to listening.",
+      "Ok — back to it.",
+      "Ok, playing.",
+      "Right — rolling.",
     ], "piece_assent");
   }
 
@@ -2803,7 +2804,8 @@ async function engageTick() {
       await _tapeSpeak("we've drifted off this passage — still on it? ask away, or say \"done\" / hit play and I'll let it go.");
     } else if (Date.now() - (_tapeDeck.commitAt || 0) > ENGAGE_GRACE) {
       disengagePiece();   // cold + no re-commit → release; you have to commit to STAY
-      await _tapeSpeak("alright — letting the passage go. back to the story whenever.");
+      _tapeTransport("play");   // back to the story — resume the tape
+      await _tapeSpeak("alright — letting the passage go. back to the story.");
     }
   } else if (t < ENGAGE_COOL && !_tapeDeck.offered) {
     _tapeDeck.offered = true;
@@ -2849,6 +2851,18 @@ function _seekTape(t) {
   try {
     _tapeDeckSource.postMessage(
       { source: "maestro-js", type: "seek", t_seconds: t || 0 }, "*");
+    return true;
+  } catch (e) { return false; }
+}
+
+// Transport control — the physical ratification. When the reader agrees to go
+// back, we don't just SAY "hit play", we hit it: resume the deck. First seed of
+// play controls in the discuss context.
+function _tapeTransport(action) {
+  if (!_tapeDeckSource) return false;
+  try {
+    _tapeDeckSource.postMessage(
+      { source: "maestro-js", type: "transport", action: action }, "*");
     return true;
   } catch (e) { return false; }
 }
