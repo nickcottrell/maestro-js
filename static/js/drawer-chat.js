@@ -2122,6 +2122,7 @@ const PIECE_CLOSER_RE = new RegExp("^(?:\\s*(?:" + [
   "ok(?:ay)?|thanks?|thank you|thx|ty|cheers",
   "got it|gotcha|i see|i get it|makes sense|well done|nice one|nice work|good(?: stuff| one)?",
   "love (?:it|this|that)|yeah|yea|yep|yup|oh|ah|haha|lol|wow",
+  "done|i'?m done|that'?s (?:it|enough|all)|stop|no more|move on|enough",      // explicit exit
   _CLOSER_PRAISE,                                                              // bare adjective
   "(?:really|so|very|pretty|super|quite|real)\\s+(?:" + _CLOSER_PRAISE + ")",  // intensified praise
   "(?:that'?s|that was|this is|this was)\\s+(?:really |so |very |pretty |super )?(?:" + _CLOSER_PRAISE + ")",
@@ -2245,8 +2246,7 @@ async function generateReply(userText) {
   // treating it as a question or a bare greeting. Deterministic — no model — and
   // it ends the Discuss session cleanly. Only fires inside a live session.
   if (_pieceMoment && _pieceMoment.excerpt && PIECE_CLOSER_RE.test(userText)) {
-    _tapeDeck = null;
-    _pieceMoment = null;
+    disengagePiece();
     replyMeta.kind = "system";
     return pickVaried([
       "That's good to hear — let's drop back in and keep going.",
@@ -2260,9 +2260,8 @@ async function generateReply(userText) {
   // pending, a return/agreement reply ratifies it → disengage to listening. A
   // real question declines it and stays grounded (falls through below). Fail-safe:
   // an unrecognized assent just keeps discussing — never an accidental eviction.
-  if (_pieceMoment && _pieceMoment.excerpt && _tapeDeck && _tapeDeck.nudged && PIECE_ASSENT_RE.test(userText)) {
-    _tapeDeck = null;
-    _pieceMoment = null;
+  if (_pieceMoment && _pieceMoment.excerpt && _tapeDeck && (_tapeDeck.offered || _tapeDeck.commitPrompted) && PIECE_ASSENT_RE.test(userText)) {
+    disengagePiece();
     replyMeta.kind = "system";
     return pickVaried([
       "Back to it — hit play whenever you're ready.",
@@ -2761,6 +2760,57 @@ let _pieceMoment = null;      // null | {title, timestamp, t_seconds, excerpt} �
                               // transcript passage handed over with a "discuss", so
                               // the chat is grounded in what they're actually hearing.
 
+// ---- engagement thermal token ----------------------------------------------
+// The in/out boundary as temperature, not a turn count (a count has no notion of
+// time). A Discuss session heats to full; each grounded turn reheats it; idle
+// time decays it. Crossing COOL surfaces the soft offer once; crossing COLD
+// forces the commit — and without a re-commit the passage is released, so you
+// have to commit to STAY and distraction can't hold the grounding forever.
+// Time-based, so it's robust to background-tab timer throttling: temp is read
+// from the clock, not counted in ticks. Same monotone-scalar-with-rolloff shape
+// as the confidence and redaction dials — engagement is a third axis.
+let _engage = null;           // { temp:0..1, lastHeat:ms } or null
+let _engageTimer = null;
+const ENGAGE_TAU = 90000;     // decay constant (ms): ~90s idle → temp ~0.37
+const ENGAGE_COOL = 0.5;      // below → surface the offer
+const ENGAGE_COLD = 0.2;      // below → force the commit; grace, then release
+const ENGAGE_TICK = 15000;
+const ENGAGE_GRACE = 45000;   // cold with no re-commit for this long → release
+
+function engageTemp() {
+  if (!_engage) return 0;
+  return _engage.temp * Math.exp(-(Date.now() - _engage.lastHeat) / ENGAGE_TAU);
+}
+function engageHeat() {
+  _engage = { temp: 1, lastHeat: Date.now() };
+  if (_tapeDeck) { _tapeDeck.offered = false; _tapeDeck.commitPrompted = false; _tapeDeck.commitAt = 0; }
+}
+function startEngageDecay() {
+  if (_engageTimer) clearInterval(_engageTimer);
+  _engageTimer = setInterval(engageTick, ENGAGE_TICK);
+}
+function disengagePiece() {   // the one exit — clears grounding + token + timer
+  _tapeDeck = null; _pieceMoment = null; _engage = null;
+  if (_engageTimer) { clearInterval(_engageTimer); _engageTimer = null; }
+}
+async function engageTick() {
+  if (!_pieceMoment || !_tapeDeck || _tapeDeck.mode !== "discuss") return;
+  const t = engageTemp();
+  if (t < ENGAGE_COLD) {
+    if (!_tapeDeck.commitPrompted) {
+      _tapeDeck.commitPrompted = true;
+      _tapeDeck.commitAt = Date.now();
+      await _tapeSpeak("we've drifted off this passage — still on it? ask away, or say \"done\" / hit play and I'll let it go.");
+    } else if (Date.now() - (_tapeDeck.commitAt || 0) > ENGAGE_GRACE) {
+      disengagePiece();   // cold + no re-commit → release; you have to commit to STAY
+      await _tapeSpeak("alright — letting the passage go. back to the story whenever.");
+    }
+  } else if (t < ENGAGE_COOL && !_tapeDeck.offered) {
+    _tapeDeck.offered = true;
+    await _tapeSpeak("we can head back to the story whenever you like — or keep going, I'm still on this passage.");
+  }
+}
+
 // The anchor layer (L2): reconcile garbled ASR names in a grounding excerpt to
 // canonical, using a registry built off the ground-truth draft. Loaded once; a
 // no-op until it lands (excerpt stays as-is, same as before). NOT a scan edit —
@@ -2848,6 +2898,8 @@ function tapeDeck(kind, meta) {
       t_seconds: meta.t || 0,
       excerpt: reconcileExcerpt((ctx.source === "transcript" && ctx.excerpt) ? ctx.excerpt : ""),
     };
+    engageHeat();          // engagement token to full
+    startEngageDecay();    // idle decay drives the offer/commit from here
     const seed = _pieceMoment.excerpt
       ? "Let's talk about this bit of " + (meta.title || "it") +
         (meta.timestamp ? " at " + meta.timestamp : "") + (meta.note ? " — " + meta.note : "") + "."
@@ -2963,16 +3015,10 @@ async function sendText(text) {
     if (!isSeed) _recordTapeComment(at, text, "user");
     if (reply && reply.trim()) _recordTapeComment(at, reply, "line-one");
     _tapeDeck.turns = (_tapeDeck.turns || 0) + 1;
-    if (!isSeed) _tapeDeck.userTurns = (_tapeDeck.userTurns || 0) + 1;
-    // After a couple turns, nudge back toward listening — ONCE, softly, and KEEP
-    // the passage warm. A hard exit here dumped follow-up story questions into the
-    // aimless-deflection layer ("curious little machine"), which reads as broken.
-    // So the passage stays grounded; the reader leaves by playing the tape or a
-    // closer ("thanks") — never by getting kicked out mid-thought.
-    if ((_tapeDeck.userTurns || 0) >= 2 && !_tapeDeck.nudged) {
-      _tapeDeck.nudged = true;
-      await _tapeSpeak("we can head back to the story whenever you like — or keep going, I'm still on this passage.");
-    }
+    // Activity reheats the engagement token — the offer/commit are now driven by
+    // idle decay (engageTick), not a turn count. Discuss as long as you're active;
+    // the boundary only surfaces once you cool off.
+    engageHeat();
   }
 
   log.groupEnd();
