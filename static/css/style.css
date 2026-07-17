@@ -288,6 +288,27 @@ body {
   outline: none;
 }
 
+/* Streaming: the graceful-chain beat (honest latency vocabulary) reads as quiet
+   secondary text; the cursor blinks on the tail while the reading streams in. */
+.card__body .stream-beat {
+  color: var(--text-secondary, #888);
+  font-style: italic;
+}
+.card__body .stream-cursor {
+  display: inline-block;
+  width: 0.5ch;
+  height: 1em;
+  margin-left: 1px;
+  background: currentColor;
+  vertical-align: text-bottom;
+  opacity: 0.7;
+  animation: stream-blink 1s steps(2, start) infinite;
+}
+@keyframes stream-blink {
+  0%, 100% { opacity: 0.7; }
+  50%      { opacity: 0; }
+}
+
 .snr-dot {
   position: absolute;
   bottom: 10px;

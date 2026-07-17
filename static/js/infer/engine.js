@@ -224,9 +224,38 @@ export function generate(role, messages, opts) {
   return p;
 }
 
+// generateStream(role, messages, opts, onDelta) — same serialized queue, but
+// streams: onDelta(deltaText, accumulated) fires per chunk so the surface can
+// render as it goes (kills dead-air; the blinking cursor rides the tail).
+// Returns the full text when done.
+export async function generateStream(role, messages, opts, onDelta) {
+  const resolved = resolveRole(role);
+  const modelId = MODELS[resolved] || resolved;
+  const run = async () => {
+    if (!ready || !engine) throw new Error("[engine] not ready");
+    const params = Object.assign(
+      { model: modelId, messages: messages, stream: true, temperature: 0.3, max_tokens: 160 },
+      opts || {}
+    );
+    const t0 = Date.now();
+    let full = "";
+    const stream = await engine.chat.completions.create(params);
+    for await (const chunk of stream) {
+      const ch = chunk && chunk.choices && chunk.choices[0];
+      const d = ch && ch.delta ? (ch.delta.content || "") : "";
+      if (d) { full += d; if (onDelta) { try { onDelta(d, full); } catch (e) { /* render guard */ } } }
+    }
+    log.info("stream " + resolved + " · " + full.length + " chars · " + (Date.now() - t0) + "ms");
+    return full;
+  };
+  const p = queue.then(run, run);
+  queue = p.then(() => {}, () => {});
+  return p;
+}
+
 if (typeof window !== "undefined") {
   window.InferEngine = {
-    load, retry, generate, isReady, tier, residentModels,
+    load, retry, generate, generateStream, isReady, tier, residentModels,
     webgpuAvailable, deviceClass, breakerTripped, MODELS,
   };
 }

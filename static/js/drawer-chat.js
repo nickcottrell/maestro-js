@@ -2354,6 +2354,16 @@ async function generateReply(userText) {
   const queryText = r0.text;
   if (r0.followup) console.log("[resolve] \"" + userText + "\" → \"" + queryText + "\" (topic: " + lastTopic + ")");
 
+  // Discuss turns STREAM: open with a graceful-chain beat ("checking…"), render
+  // the reading token-by-token behind it (kills dead air), cursor on the tail.
+  // Falls through to the normal pipeline if streaming is unavailable or empty.
+  if (inPiece && inferEngine && typeof inferEngine.generateStream === "function"
+      && modelHandle && !modelHandle.scriptedOnly) {
+    const streamed = await streamGrounded(queryText);
+    if (streamed && streamed.trim()) { replyMeta.streamed = true; return streamed; }
+    // streaming failed / empty → fall through to the pipeline (non-streamed)
+  }
+
   try {
     // A Discuss session pins every turn to the grounded realtime lane (1.5B +
     // transcript): no tool routing, no 0.5B fast lane, no cache — so follow-ups
@@ -2923,6 +2933,91 @@ function tapeDeck(kind, meta) {
   }
 }
 
+// ---- streaming render + the graceful chain ---------------------------------
+// The graceful chain: honest, escalating beats that fill latency until the first
+// token lands. Same disclosure-dial shape as confidence/redaction/engagement —
+// a time scalar rolling through truthful states toward a bounded terminal. The
+// TIME beats ship now; the verdict beats ("yeah…"/"not really…") layer on later
+// once a cheap rollup hands up a yes/no. Each beat is true for its band.
+const CHAIN_BEATS = [
+  { at: 0,     say: ["checking…", "one sec…", "let me look…"] },
+  { at: 3500,  say: ["still with you…", "just a tic…"] },
+  { at: 7000,  say: ["give me a minute…"] },
+  { at: 11000, say: ["this might take a while…"] },
+];
+const CHAIN_TERMINAL = 18000;   // no first token by here → give up, fall through
+
+// Create an assistant card that renders incrementally: a status BEAT (the chain)
+// and a TEXT node (the streamed reading), with a blinking cursor on the tail.
+function beginStreamCard() {
+  const conv = document.getElementById("conversation");
+  if (!conv) return null;
+  const card = document.createElement("article");
+  card.className = "card assistant";
+  card.dataset.timestamp = String(Date.now());
+  const header = document.createElement("header");
+  header.className = "card__header";
+  const icon = document.createElement("span");
+  icon.className = "card__icon"; icon.setAttribute("aria-hidden", "true"); icon.textContent = "\u{1F916}";
+  const title = document.createElement("h3");
+  title.className = "card__title"; title.textContent = "Assistant";
+  header.appendChild(icon); header.appendChild(title);
+  const body = document.createElement("div"); body.className = "card__body";
+  const p = document.createElement("p"); p.style.whiteSpace = "pre-wrap";
+  const textNode = document.createElement("span");
+  const beatNode = document.createElement("span"); beatNode.className = "stream-beat";
+  const cursor = document.createElement("span"); cursor.className = "stream-cursor"; cursor.setAttribute("aria-hidden", "true");
+  p.appendChild(textNode); p.appendChild(beatNode); p.appendChild(cursor);
+  body.appendChild(p);
+  card.appendChild(header); card.appendChild(body);
+  conv.appendChild(card);
+  const scroll = function () { conv.scrollTop = conv.scrollHeight; };
+  scroll();
+  return {
+    setBeat: function (b) { beatNode.textContent = b || ""; scroll(); },
+    pushText: function (full) { beatNode.textContent = ""; textNode.textContent = full; scroll(); },
+    finish: function () { beatNode.textContent = ""; if (cursor.parentNode) cursor.parentNode.removeChild(cursor); },
+    fail: function () { if (card.parentNode) card.parentNode.removeChild(card); },
+  };
+}
+
+// Stream a grounded discuss answer into a card, riding the graceful chain until
+// the first token lands. Returns the full text, or "" (and removes its card) on
+// failure so generateReply can fall through to the pipeline.
+async function streamGrounded(userText) {
+  const card = beginStreamCard();
+  if (!card) return "";
+  const sys = pieceDiscussPreamble() +
+    "\n\nAnswer thoughtfully and specifically in two to four sentences — a genuine reading, not a one-line echo.";
+  const messages = [{ role: "system", content: sys }, { role: "user", content: userText }];
+  const t0 = Date.now();
+  let firstToken = false;
+  card.setBeat(pickVaried(CHAIN_BEATS[0].say, "chain0"));
+  const chainTimer = setInterval(function () {
+    if (firstToken) return;
+    const el = Date.now() - t0;
+    let stage = CHAIN_BEATS[0];
+    for (let i = 0; i < CHAIN_BEATS.length; i++) if (el >= CHAIN_BEATS[i].at) stage = CHAIN_BEATS[i];
+    card.setBeat(pickVaried(stage.say, "chain" + stage.at));
+    if (el > CHAIN_TERMINAL && !firstToken) { clearInterval(chainTimer); }  // bounded — chain stops escalating
+  }, 1200);
+  let full = "";
+  try {
+    full = await inferEngine.generateStream("realtime", messages,
+      { max_tokens: 320, temperature: 0.3 },
+      function (d, acc) {
+        if (!firstToken) { firstToken = true; clearInterval(chainTimer); }
+        card.pushText(acc);
+      });
+  } catch (e) {
+    log.warn("stream failed", e);
+  }
+  clearInterval(chainTimer);
+  if (!full || !full.trim()) { card.fail(); return ""; }
+  card.finish();
+  return full;
+}
+
 async function sendText(text) {
   if (!text || !text.trim()) return;
   text = text.trim();
@@ -2983,26 +3078,31 @@ async function sendText(text) {
     return;
   }
 
-  // Apply the user's standing instruction to EVERY reply (grounded, model, or
-  // scripted) — not just the model path. Fact-preserving rewrite via the model.
-  reply = await applyDirective(reply);
+  // Streamed discuss turns already rendered themselves token-by-token (graceful
+  // chain beat + cursor), so skip the finishing passes and the second render —
+  // the raw streamed reading IS the surface reply.
+  if (!replyMeta.streamed) {
+    // Apply the user's standing instruction to EVERY reply (grounded, model, or
+    // scripted) — not just the model path. Fact-preserving rewrite via the model.
+    reply = await applyDirective(reply);
 
-  const intensity = pirateIntensity();
-  if (intensity > 0) {
-    log.info("pirate modulation · intensity=" + intensity.toFixed(2));
-    reply = applyPirateModulation(reply, intensity);
+    const intensity = pirateIntensity();
+    if (intensity > 0) {
+      log.info("pirate modulation · intensity=" + intensity.toFixed(2));
+      reply = applyPirateModulation(reply, intensity);
+    }
+
+    // Line One house voice — the LAST finishing pass. Rate-gated robot SFX, only
+    // on conversational turns: suppressed on tool/data answers and form acks
+    // (replyMeta), and when the visitor has set a standing instruction (they've
+    // taken the wheel on voice). Surface-only, never throws.
+    reply = persona.apply(reply, {
+      tool: replyMeta.kind !== "chat",
+      suppressed: !!((settingsState().instructions || {}).text),
+    });
+
+    appendCard("assistant", reply);
   }
-
-  // Line One house voice — the LAST finishing pass. Rate-gated robot SFX, only
-  // on conversational turns: suppressed on tool/data answers and form acks
-  // (replyMeta), and when the visitor has set a standing instruction (they've
-  // taken the wheel on voice). Surface-only, never throws.
-  reply = persona.apply(reply, {
-    tool: replyMeta.kind !== "chat",
-    suppressed: !!((settingsState().instructions || {}).text),
-  });
-
-  appendCard("assistant", reply);
   silenceLoops();
   log.info("reply rendered · " + reply.length + " chars");
 
