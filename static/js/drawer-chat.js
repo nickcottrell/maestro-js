@@ -2889,8 +2889,10 @@ async function sendText(text) {
     if (!isSeed) _recordTapeComment(at, text, "user");
     if (reply && reply.trim()) _recordTapeComment(at, reply, "line-one");
     _tapeDeck.turns = (_tapeDeck.turns || 0) + 1;
-    // Assume piece-mode for a handful of turns, then reintegrate to listening.
-    if (_tapeDeck.turns >= 5) {
+    if (!isSeed) _tapeDeck.userTurns = (_tapeDeck.userTurns || 0) + 1;
+    // The opening reading is free; then the author gets 2 turns of their own to
+    // dig in, and we reintegrate to listening.
+    if ((_tapeDeck.userTurns || 0) >= 2) {
       _tapeDeck = null;
       _pieceMoment = null;   // release the passage grounding when we pivot back
       await _tapeSpeak("Alright — let's get back to the story.");
