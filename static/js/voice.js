@@ -494,7 +494,8 @@ if (typeof window !== "undefined") {
     try { window.focus(); } catch (e) { /* focus policy */ }
     if (window.SpectraDemo && typeof window.SpectraDemo.tapeDeck === "function") {
       window.SpectraDemo.tapeDeck(d.kind, {
-        t: d.t_seconds, timestamp: d.timestamp, title: d.title, note: d.note, source: source,
+        t: d.t_seconds, timestamp: d.timestamp, title: d.title, note: d.note,
+        context: d.context, source: source,
       });
     } else {
       speak(d.kind === "comment" ? "Ready." : "Let's talk about that moment.");

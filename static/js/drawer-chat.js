@@ -60,7 +60,7 @@ import {
   isTTSEnabled,
   initPushToTalk,
   stopRecognition,
-} from "./voice.js?v=v0.6.15";
+} from "./voice.js?v=v0.6.37";
 
 import { pickVaried, timeOfDay, compose } from "./phrasing.js?v=v0.6.15";
 
