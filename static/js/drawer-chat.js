@@ -2112,6 +2112,12 @@ const SMALLTALK = /^\s*(hi|hey|hello|yo|sup|thanks?|thank you|ok(?:ay)?|cool|nic
 // inference on "hi".
 const GREETING = /^\s*(?:hi|hey|hello|hiya|howdy|yo|sup|greetings|good (?:morning|afternoon|evening)|how are you|how'?s it going|what'?s up|thanks?|thank you|ok(?:ay)?|cool|nice|great|test(?:ing)?)[\s!.,?]*$/i;
 
+// A pure closing beat — praise, thanks, or acknowledgment — as the WHOLE
+// message (one or more chained: "ok cool i see", "this is great", "thanks").
+// Anchored, so a closer that carries a real question ("great, but why…") does
+// NOT match and stays a discussion turn. Used only inside a Discuss session.
+const PIECE_CLOSER_RE = /^(?:\s*(?:ok(?:ay)?|cool|nice|great|awesome|amazing|perfect|sweet|lovely|thanks?|thank you|ty|cheers|got it|i see|i get it|makes sense|good(?: stuff)?|well done|love (?:it|this|that)|this is (?:really |so )?(?:great|good|cool|helpful|awesome|amazing|nice|perfect))\b[\s,.!]*)+$/i;
+
 // Prefer the 1.5B reviser for softening once it's online — it's a much better
 // classifier/normalizer than the 0.5B. Until then the 0.5B does it.
 function softenModel() {
@@ -2218,6 +2224,22 @@ async function generateReply(userText) {
       "Locked in: \"" + standing + "\". I'll apply that to everything from here on.",
       "Noted as a standing order: \"" + standing + "\".",
     ], "instr_set");
+  }
+
+  // Praise / thanks / a closing beat MID-DISCUSSION ("this is great", "thanks",
+  // "ok cool i see"): accept it warmly and reintegrate to the story, rather than
+  // treating it as a question or a bare greeting. Deterministic — no model — and
+  // it ends the Discuss session cleanly. Only fires inside a live session.
+  if (_pieceMoment && _pieceMoment.excerpt && PIECE_CLOSER_RE.test(userText)) {
+    _tapeDeck = null;
+    _pieceMoment = null;
+    replyMeta.kind = "system";
+    return pickVaried([
+      "That's good to hear — let's drop back in and keep going.",
+      "Glad it lands. Let's get back to the story.",
+      "Nice — let's pick it back up where you left off.",
+      "Good to hear. Back into it — let's see where it goes.",
+    ], "piece_closer");
   }
 
   // Pure greeting/ack — answer from the scripted bank, no model. This is the
