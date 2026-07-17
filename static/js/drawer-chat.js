@@ -2944,12 +2944,14 @@ async function sendText(text) {
     if (reply && reply.trim()) _recordTapeComment(at, reply, "line-one");
     _tapeDeck.turns = (_tapeDeck.turns || 0) + 1;
     if (!isSeed) _tapeDeck.userTurns = (_tapeDeck.userTurns || 0) + 1;
-    // The opening reading is free; then the author gets 2 turns of their own to
-    // dig in, and we reintegrate to listening.
-    if ((_tapeDeck.userTurns || 0) >= 2) {
-      _tapeDeck = null;
-      _pieceMoment = null;   // release the passage grounding when we pivot back
-      await _tapeSpeak("Alright — let's get back to the story.");
+    // After a couple turns, nudge back toward listening — ONCE, softly, and KEEP
+    // the passage warm. A hard exit here dumped follow-up story questions into the
+    // aimless-deflection layer ("curious little machine"), which reads as broken.
+    // So the passage stays grounded; the reader leaves by playing the tape or a
+    // closer ("thanks") — never by getting kicked out mid-thought.
+    if ((_tapeDeck.userTurns || 0) >= 2 && !_tapeDeck.nudged) {
+      _tapeDeck.nudged = true;
+      await _tapeSpeak("we can head back to the story whenever you like — or keep going, I'm still on this passage.");
     }
   }
 
