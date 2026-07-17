@@ -25,8 +25,14 @@ export async function run(input, opts = {}) {
 
   const decision = await ingress.classify(input, { toolNames, regexRoute: opts.regexRoute });
 
-  // Cache check — knowledge turns only (tool turns are volatile/fresh).
-  if (decision.route !== "tool") {
+  // Forced grounded lane (e.g. a tape-deck Discuss session): every turn is a
+  // question about the passage — never a tool, never the 0.5B fast lane, never a
+  // stale cache hit. Pin the route to realtime (1.5B) with the caller's preamble.
+  if (opts.forceRoute) { decision.route = opts.forceRoute; decision.tool = null; }
+
+  // Cache check — knowledge turns only (tool turns are volatile/fresh), and
+  // never on a forced route (the moment is volatile — regenerate every time).
+  if (decision.route !== "tool" && !opts.forceRoute) {
     const cached = db.lookup(decision.canonical);
     if (cached) {
       const dec = codec.decode(cached.content);

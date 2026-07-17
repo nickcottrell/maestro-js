@@ -33,7 +33,7 @@ import { ServiceStreams } from "./dual-runtime.js";
 // Qwens; pipeline.run does ingress → flux → realtime/tool → egress. This
 // replaces the old loadModel/modelHandle/ServiceStreams converse tangle.
 import * as inferEngine from "./infer/engine.js";
-import * as pipeline from "./infer/pipeline.js";
+import * as pipeline from "./infer/pipeline.js?v=v0.6.39";
 import * as inferDB from "./infer/db.js";
 import * as inferEmbed from "./infer/embed.js";
 import * as inferResolve from "./infer/resolve.js";
@@ -2304,7 +2304,16 @@ async function generateReply(userText) {
   if (r0.followup) console.log("[resolve] \"" + userText + "\" → \"" + queryText + "\" (topic: " + lastTopic + ")");
 
   try {
-    const res = await pipeline.run(queryText, { tools: pipelineTools(queryText), regexRoute: routeToTool, systemPreamble: lineOnePreamble() });
+    // A Discuss session pins every turn to the grounded realtime lane (1.5B +
+    // transcript): no tool routing, no 0.5B fast lane, no cache — so follow-ups
+    // ("how does she react?") stay on the passage instead of hitting a track
+    // tool or babbling generically. We assume piece-mode for the whole window.
+    const res = await pipeline.run(queryText, {
+      tools: inPiece ? {} : pipelineTools(queryText),
+      regexRoute: inPiece ? null : routeToTool,
+      systemPreamble: lineOnePreamble(),
+      forceRoute: inPiece ? "realtime" : undefined,
+    });
     res.resolved = r0.followup ? { from: userText, to: queryText } : null;
     const d = res.decision || {};
     console.log("[reply] " + res.source + (res.hit ? "·cache" : "") + " · route=" + d.route + " r" + d.rating + " #" + (d.tags || []).join(",") + " · " + (res.reply || "").length + " chars");
@@ -2679,11 +2688,11 @@ let _pieceMoment = null;      // null | {title, timestamp, t_seconds, excerpt} �
                               // transcript passage handed over with a "discuss", so
                               // the chat is grounded in what they're actually hearing.
 
-function _recordTapeComment(t, text) {
+function _recordTapeComment(t, text, author) {
   if (!_tapeDeckSource) return;
   try {
     _tapeDeckSource.postMessage(
-      { source: "maestro-js", type: "captured", t_seconds: t || 0, author: "user", body: text },
+      { source: "maestro-js", type: "captured", t_seconds: t || 0, author: author || "user", body: text },
       "*");
   } catch (e) { /* deck gone */ }
 }
@@ -2850,8 +2859,17 @@ async function sendText(text) {
 
   // Tape Deck discussion: count the exchanges; after ~3, pivot back to the story.
   if (_tapeDeck && _tapeDeck.mode === "discuss") {
+    // Capture the exchange back into the session so the discussion shows in the
+    // transcript (the deck records these as comments at the moment's timestamp,
+    // where they flow into digest/notes outputs). The auto-seed isn't a real
+    // user utterance, so we skip recording it — but we keep its grounded answer.
+    const at = (_pieceMoment && _pieceMoment.t_seconds) || _tapeDeck.t || 0;
+    const isSeed = (_tapeDeck.turns || 0) === 0;
+    if (!isSeed) _recordTapeComment(at, text, "user");
+    if (reply && reply.trim()) _recordTapeComment(at, reply, "line-one");
     _tapeDeck.turns = (_tapeDeck.turns || 0) + 1;
-    if (_tapeDeck.turns >= 3) {
+    // Assume piece-mode for a handful of turns, then reintegrate to listening.
+    if (_tapeDeck.turns >= 5) {
       _tapeDeck = null;
       _pieceMoment = null;   // release the passage grounding when we pivot back
       await _tapeSpeak("Alright — let's get back to the story.");
