@@ -2741,6 +2741,28 @@ let _pieceMoment = null;      // null | {title, timestamp, t_seconds, excerpt} �
                               // transcript passage handed over with a "discuss", so
                               // the chat is grounded in what they're actually hearing.
 
+// The anchor layer (L2): reconcile garbled ASR names in a grounding excerpt to
+// canonical, using a registry built off the ground-truth draft. Loaded once; a
+// no-op until it lands (excerpt stays as-is, same as before). NOT a scan edit —
+// this is the canonical VIEW the model grounds on. See infer/anchors.js.
+let _anchorReg = null;
+async function loadAnchorRegistry() {
+  if (typeof window === "undefined" || !window.InferAnchors) return;
+  try {
+    const r = await fetch("static/data/a-bridge-in-the-sky.anchors.json?v=" + VERSION);
+    if (!r.ok) return;
+    _anchorReg = window.InferAnchors.loadRegistry(await r.json());
+    log.info("anchor registry loaded · " + _anchorReg.records.length + " anchors");
+  } catch (e) { log.warn("anchor registry load failed", e); }
+}
+function reconcileExcerpt(text) {
+  if (!text || !_anchorReg || typeof window === "undefined" || !window.InferAnchors) return text;
+  const res = window.InferAnchors.reconcileText(text, _anchorReg);
+  if (res.snaps.length) log.beat("anchor · " + res.snaps.length + " names → canonical (" +
+    res.snaps.slice(0, 3).map(function (s) { return s.from + "→" + s.to; }).join(", ") + "…)");
+  return res.text;
+}
+
 function _recordTapeComment(t, text, author) {
   if (!_tapeDeckSource) return;
   try {
@@ -2804,7 +2826,7 @@ function tapeDeck(kind, meta) {
       title: meta.title || "this",
       timestamp: meta.timestamp || "",
       t_seconds: meta.t || 0,
-      excerpt: (ctx.source === "transcript" && ctx.excerpt) ? ctx.excerpt : "",
+      excerpt: reconcileExcerpt((ctx.source === "transcript" && ctx.excerpt) ? ctx.excerpt : ""),
     };
     const seed = _pieceMoment.excerpt
       ? "Let's talk about this bit of " + (meta.title || "it") +
@@ -3109,6 +3131,7 @@ async function main() {
   adoptLatestTake();
   wireTakeListener(); // live-adopt future pushes from the pipeline window
   registerTools(); // MCP-shaped registry; handlers read substrate at call-time
+  loadAnchorRegistry(); // L2 anchor layer — fire-and-forget; grounding reconciles once it lands
   cuevaultWirePair(); // bind the "connect" link + pairing lightbox to the broker
   log.info("fixtures loaded · scripted-fallback + substrate ("
     + (substrate ? (substrate.projects ? substrate.projects.length : 0) : "?")

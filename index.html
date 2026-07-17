@@ -17,7 +17,7 @@
          If the console's first line doesn't show this number, you're on stale
          code — hard-reload or open a fresh tab. -->
     <script>
-      window.MAESTRO_JS = { version: "v0.6.43", built: "2026-07-17" };
+      window.MAESTRO_JS = { version: "v0.6.44", built: "2026-07-17" };
       console.log(
         "%c BUILD " + window.MAESTRO_JS.version +
         " %c " + window.MAESTRO_JS.built + " ",
@@ -250,6 +250,11 @@
          localStorage across the chat + pipeline windows. -->
     <script src="static/js/takes.js?v=v0.6.22"></script>
 
+    <!-- Anchor layer (window.InferAnchors): reconcile garbled ASR names in a
+         grounding excerpt to canonical. Classic script so drawer-chat (module)
+         reads the global; must load before it. -->
+    <script src="static/js/infer/anchors.js?v=v0.6.44"></script>
+
     <!-- Re-anchors the synthetic week to today (window.reanchorSubstrate).
          Classic script so both the drawer module and pipeline.js can call it;
          must load before drawer-chat runs. -->
@@ -272,6 +277,6 @@
     <!-- Drawer chat wiring (Ninja B owns; binds drawer to substrate-stub + WebLLM + voice).
          voice.js (TTS + push-to-talk) loads once as a module import of this file, so
          window.SpectraVoice and the drawer share a single instance/state. -->
-    <script type="module" src="static/js/drawer-chat.js?v=v0.6.43"></script>
+    <script type="module" src="static/js/drawer-chat.js?v=v0.6.44"></script>
 </body>
 </html>
