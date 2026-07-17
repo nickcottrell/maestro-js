@@ -2264,7 +2264,12 @@ async function generateReply(userText) {
   // they'd swallow real questions ("can you answer questions about this?" →
   // "what're you trying to do?"). The grounded pipeline answers instead.
   const inProject = !!activeProject;
-  if (!inProject) {
+  // A tape-deck "Discuss" session is project mode's twin: every turn is a
+  // question about the passage they're listening to, so it must reach the
+  // grounded pipeline (lineOnePreamble carries the transcript). Without this,
+  // the reflex/inquiry deflections below swallow real questions as long-tail.
+  const inPiece = !!(_pieceMoment && _pieceMoment.excerpt);
+  if (!inProject && !inPiece) {
     const reflexReply = reflex.match(userText, { lastText: lastUserText, grounded: grounded });
     if (reflexReply) {
       log.info("reflex hit · canned in-character reply (no model)");
@@ -2279,8 +2284,8 @@ async function generateReply(userText) {
   // about-Nick questions break the frame and fall through to the pipeline (which
   // answers them, grounded). This is deterministic — no model — which is the tell.
   const aboutNick = /\b(nick|cottrell|brand magical|bad ?sci-?fi|badscifi|what (?:do|does) (?:you|he) do|what is this|work with|hire|your (?:background|experience|work|portfolio))\b/i.test(userText);
-  if (grounded || aboutNick || inProject) {
-    inquiry.reset(); // topic shift (or project mode) — let the pipeline answer this one
+  if (grounded || aboutNick || inProject || inPiece) {
+    inquiry.reset(); // topic shift / project / discuss mode — let the pipeline answer
   } else {
     const q = inquiry.step(userText);
     if (q) { log.info("inquiry · dumb-but-curious (no model)"); return q; }
