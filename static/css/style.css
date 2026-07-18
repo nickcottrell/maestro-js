@@ -309,6 +309,11 @@ body {
   50%      { opacity: 0; }
 }
 
+/* Resume link on the wrap-down nudge — a clear CTA under the suggestion. */
+.card__body .resume-cta {
+  margin-top: var(--space-sm, 0.5rem);
+}
+
 .snr-dot {
   position: absolute;
   bottom: 10px;

@@ -2814,7 +2814,8 @@ function engageTemp() {
 }
 function engageHeat() {
   _engage = { temp: 1, lastHeat: Date.now() };
-  if (_tapeDeck) { _tapeDeck.offered = false; _tapeDeck.commitPrompted = false; _tapeDeck.commitAt = 0; }
+  // _tapeDeck.offered is the turn-count wrap nudge (fired once after 2 turns) —
+  // NOT reset here, so continued activity never retracts a pending offer.
 }
 function startEngageDecay() {
   if (_engageTimer) clearInterval(_engageTimer);
@@ -2825,21 +2826,14 @@ function disengagePiece() {   // the one exit — clears grounding + token + tim
   if (_engageTimer) { clearInterval(_engageTimer); _engageTimer = null; }
 }
 async function engageTick() {
+  // Idle safety net only — the active-discussion wrap-down is the 2-turn nudge.
+  // If they walked away entirely (long idle → cold), release and resume the story.
   if (!_pieceMoment || !_tapeDeck || _tapeDeck.mode !== "discuss") return;
-  const t = engageTemp();
-  if (t < ENGAGE_COLD) {
-    if (!_tapeDeck.commitPrompted) {
-      _tapeDeck.commitPrompted = true;
-      _tapeDeck.commitAt = Date.now();
-      await _tapeSpeak("we've drifted off this passage — still on it? ask away, or say \"done\" / hit play and I'll let it go.");
-    } else if (Date.now() - (_tapeDeck.commitAt || 0) > ENGAGE_GRACE) {
-      disengagePiece();   // cold + no re-commit → release; you have to commit to STAY
-      await _tapeSpeak("alright — letting the passage go. resuming audio…");
-      setTimeout(function () { _tapeTransport("play"); _tapeFocus(); }, 1300);   // announce first, then resume
-    }
-  } else if (t < ENGAGE_COOL && !_tapeDeck.offered) {
-    _tapeDeck.offered = true;
-    await _tapeSpeak("we can head back to the story whenever you like — or keep going, I'm still on this passage.");
+  if (engageTemp() < ENGAGE_COLD) {
+    const t = (_pieceMoment && _pieceMoment.t_seconds) || 0;
+    disengagePiece();
+    await _tapeSpeak("been quiet a while — resuming audio…");
+    setTimeout(function () { _seekTape(t); _tapeTransport("play"); _tapeFocus(); }, 1300);
   }
 }
 
@@ -2903,6 +2897,46 @@ function _tapeTransport(action) {
 function _tapeFocus() {
   if (!_tapeDeckSource) return false;
   try { _tapeDeckSource.focus(); return true; } catch (e) { return false; }
+}
+
+// Resume the recording at a moment: end the discussion, jump the tape there, roll,
+// and flow to the deck. Called from the resume-link CLICK — a real gesture, so
+// the seek/play/focus all land (the reliable path, unlike a typed command).
+function resumeAt(t) {
+  disengagePiece();
+  _seekTape(t);
+  _tapeTransport("play");
+  _tapeFocus();
+}
+
+// The wrap-down nudge: a suggestion to get back to the story + a link that says
+// "Resume at 12:33" and jumps there. This is the clean way out of a discussion.
+function appendResumeNudge(text, tSeconds, timestamp) {
+  const conv = document.getElementById("conversation");
+  if (!conv) return;
+  const card = document.createElement("article");
+  card.className = "card assistant";
+  card.dataset.timestamp = String(Date.now());
+  const header = document.createElement("header");
+  header.className = "card__header";
+  const icon = document.createElement("span");
+  icon.className = "card__icon"; icon.setAttribute("aria-hidden", "true"); icon.textContent = "\u{1F916}";
+  const title = document.createElement("h3");
+  title.className = "card__title"; title.textContent = "Assistant";
+  header.appendChild(icon); header.appendChild(title);
+  const body = document.createElement("div"); body.className = "card__body";
+  const p = document.createElement("p"); p.style.whiteSpace = "pre-wrap"; p.textContent = text;
+  const btn = document.createElement("button");
+  btn.className = "btn btn--primary btn--sm resume-cta";
+  btn.textContent = timestamp ? ("▶ Resume at " + timestamp) : "▶ Resume the story";
+  btn.addEventListener("click", function () {
+    btn.disabled = true; btn.textContent = "resuming…";
+    resumeAt(tSeconds);
+  });
+  body.appendChild(p); body.appendChild(btn);
+  card.appendChild(header); card.appendChild(body);
+  conv.appendChild(card);
+  conv.scrollTop = conv.scrollHeight;
 }
 
 async function _tapeSpeak(line) {
@@ -3169,10 +3203,16 @@ async function sendText(text) {
     if (!isSeed) _recordTapeComment(at, text, "user");
     if (reply && reply.trim()) _recordTapeComment(at, reply, "line-one");
     _tapeDeck.turns = (_tapeDeck.turns || 0) + 1;
-    // Activity reheats the engagement token — the offer/commit are now driven by
-    // idle decay (engageTick), not a turn count. Discuss as long as you're active;
-    // the boundary only surfaces once you cool off.
-    engageHeat();
+    if (!isSeed) _tapeDeck.userTurns = (_tapeDeck.userTurns || 0) + 1;
+    engageHeat();   // reheat the idle safety net
+    // After 2 full turns, suggest getting back to the story — with a link that
+    // jumps to the moment and resumes. Fires once. The click is a real gesture,
+    // so seek+play+focus all land reliably (unlike the typed-resume path).
+    if ((_tapeDeck.userTurns || 0) >= 2 && !_tapeDeck.offered) {
+      _tapeDeck.offered = true;
+      const mt = _pieceMoment || {};
+      appendResumeNudge("Good spot to pause — want to get back to the story?", mt.t_seconds || 0, mt.timestamp || "");
+    }
   }
 
   log.groupEnd();
