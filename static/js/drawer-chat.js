@@ -32,15 +32,15 @@ import { ServiceStreams } from "./dual-runtime.js";
 // The staged infer/ pipeline — the new reply path. The single engine holds both
 // Qwens; pipeline.run does ingress → flux → realtime/tool → egress. This
 // replaces the old loadModel/modelHandle/ServiceStreams converse tangle.
-import * as inferEngine from "./infer/engine.js";
-import * as pipeline from "./infer/pipeline.js?v=v0.6.49";
+import * as inferEngine from "./infer/engine.js?v=v0.6.56";
+import * as pipeline from "./infer/pipeline.js?v=v0.6.56";
 import * as inferDB from "./infer/db.js";
 import * as inferEmbed from "./infer/embed.js";
 import * as inferResolve from "./infer/resolve.js";
 import * as inferFlux from "./infer/flux.js";
 import * as inferCodec from "./infer/codec.js";
 import * as inferPolicies from "./infer/policies.js";
-import * as inferSummary from "./infer/summary.js";
+import * as inferSummary from "./infer/summary.js?v=v0.6.56";
 
 // Continuity: the subject of the last self-contained chat turn. Follow-ups with
 // a pronoun resolve against it ("is it reversible?" + "entropy"). Stays stable

@@ -7,9 +7,9 @@
 // flux context and run the 1.5B. Every non-volatile answer crystallizes into
 // the Virtual DB keyed by canonical, so repeats serve from cache (realtime).
 
-import * as ingress from "./ingress.js";
+import * as ingress from "./ingress.js?v=v0.6.56";
 import * as flux from "./flux.js";
-import * as realtime from "./realtime.js?v=v0.6.40";
+import * as realtime from "./realtime.js?v=v0.6.56";
 import * as egress from "./egress.js";
 import * as codec from "./codec.js";
 import * as db from "./db.js";

@@ -8,7 +8,7 @@
 // turns escalate. Deterministic guards (smalltalk, regex tool match) skip the
 // model entirely.
 
-import * as engine from "./engine.js";
+import * as engine from "./engine.js?v=v0.6.56";
 import * as spectral from "./spectral.js";
 import * as embed from "./embed.js";
 import { make as makeLog } from "../log.js";

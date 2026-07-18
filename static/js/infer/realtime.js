@@ -8,7 +8,7 @@
 //
 // Tunable submodule — best-of, max-tokens, temperature, context use are config.
 
-import * as engine from "./engine.js";
+import * as engine from "./engine.js?v=v0.6.56";
 import * as flux from "./flux.js";
 import { make as makeLog } from "../log.js";
 const log = makeLog("realtime");

@@ -10,7 +10,7 @@
 // flux/recall can surface it. Per-turn entries stay (the realtime log); the
 // summary is the consolidated tier above them.
 
-import * as engine from "./engine.js";
+import * as engine from "./engine.js?v=v0.6.56";
 import * as db from "./db.js";
 import * as codec from "./codec.js";
 import { make as makeLog } from "../log.js";
