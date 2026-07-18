@@ -2928,7 +2928,8 @@ function appendResumeNudge(text, tSeconds, timestamp) {
   const p = document.createElement("p"); p.style.whiteSpace = "pre-wrap"; p.textContent = text;
   const btn = document.createElement("button");
   btn.className = "btn btn--primary btn--sm resume-cta";
-  btn.textContent = timestamp ? ("▶ Resume at " + timestamp) : "▶ Resume the story";
+  const verb = pickVaried(["Resume at", "Play from", "Back to"], "resume_verb");
+  btn.textContent = timestamp ? ("▶ " + verb + " " + timestamp) : "▶ Resume the story";
   btn.addEventListener("click", function () {
     btn.disabled = true; btn.textContent = "resuming…";
     resumeAt(tSeconds);
@@ -3211,7 +3212,16 @@ async function sendText(text) {
     if ((_tapeDeck.userTurns || 0) >= 2 && !_tapeDeck.offered) {
       _tapeDeck.offered = true;
       const mt = _pieceMoment || {};
-      appendResumeNudge("Good spot to pause — want to get back to the story?", mt.t_seconds || 0, mt.timestamp || "");
+      // Fuzzy on rails: slots × non-repeating pick × an optional tail that drops
+      // out (compose filters empties). Grammatical every time, rarely the same.
+      const nudge = compose(
+        pickVaried(["Good spot to pause.", "Natural place to break.", "Solid beat to stop on.",
+          "Feels like a breath here.", "Nice pause point."], "resume_open"),
+        pickVaried(["Want to get back to the story?", "Ready to pick the tape up?", "Back to it whenever.",
+          "Shall we keep listening?", "Roll on from here?"], "resume_ask"),
+        pickVaried(["", "", "No rush.", "Whenever you like."], "resume_tail")
+      );
+      appendResumeNudge(nudge, mt.t_seconds || 0, mt.timestamp || "");
     }
   }
 
