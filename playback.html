@@ -9,7 +9,7 @@
          revalidated). Keep in step with index.html; bump on every deploy.
          Read it in the console with  MAESTRO_JS.version -->
     <script>
-      window.MAESTRO_JS = { version: "v0.6.52", built: "2026-07-17", view: "playback" };
+      window.MAESTRO_JS = { version: "v0.6.53", built: "2026-07-17", view: "playback" };
       console.log(
         "%c maestro-js " + window.MAESTRO_JS.version +
         " %c playback · " + window.MAESTRO_JS.built + " ",
@@ -60,7 +60,7 @@
                 <button id="prevMarkBtn" class="transport__side transport__side--nav" aria-label="previous comment" title="previous comment">⏮</button>
                 <button id="back15Btn" class="transport__side" aria-label="back 15 seconds" title="back 15s">−15</button>
                 <button id="playBtn" class="btn btn--primary player__play" aria-label="play or pause">
-                    <span class="player__play-glyph">resume</span>
+                    <span class="player__play-glyph">▶</span>
                 </button>
                 <button id="fwd15Btn" class="transport__side" aria-label="forward 15 seconds" title="forward 15s">+15</button>
                 <button id="nextMarkBtn" class="transport__side transport__side--nav" aria-label="next comment" title="next comment">⏭</button>
@@ -123,6 +123,6 @@
 
     <div id="toast" class="toast" hidden></div>
 
-    <script src="./static/js/playback.js?v=v0.6.52"></script>
+    <script src="./static/js/playback.js?v=v0.6.53"></script>
 </body>
 </html>

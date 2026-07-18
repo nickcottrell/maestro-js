@@ -2266,7 +2266,7 @@ async function generateReply(userText) {
   if (_pieceMoment && _pieceMoment.excerpt && PIECE_RESUME_RE.test(userText)) {
     disengagePiece();
     replyMeta.kind = "system";
-    setTimeout(function () { _tapeTransport("play"); }, 1300);
+    setTimeout(function () { _tapeTransport("play"); _tapeFocus(); }, 1300);
     return pickVaried([
       "Resuming audio…",
       "Ok — resuming audio…",
@@ -2283,7 +2283,7 @@ async function generateReply(userText) {
     replyMeta.kind = "system";
     // Announce first, THEN resume — the audio waits for the "resuming" beat so it
     // doesn't jump in under the words. A handoff, not a jump-cut.
-    setTimeout(function () { _tapeTransport("play"); }, 1300);
+    setTimeout(function () { _tapeTransport("play"); _tapeFocus(); }, 1300);
     return pickVaried([
       "Ok — resuming audio…",
       "Resuming audio…",
@@ -2835,7 +2835,7 @@ async function engageTick() {
     } else if (Date.now() - (_tapeDeck.commitAt || 0) > ENGAGE_GRACE) {
       disengagePiece();   // cold + no re-commit → release; you have to commit to STAY
       await _tapeSpeak("alright — letting the passage go. resuming audio…");
-      setTimeout(function () { _tapeTransport("play"); }, 1300);   // announce first, then resume
+      setTimeout(function () { _tapeTransport("play"); _tapeFocus(); }, 1300);   // announce first, then resume
     }
   } else if (t < ENGAGE_COOL && !_tapeDeck.offered) {
     _tapeDeck.offered = true;
@@ -2895,6 +2895,14 @@ function _tapeTransport(action) {
       { source: "maestro-js", type: "transport", action: action }, "*");
     return true;
   } catch (e) { return false; }
+}
+
+// Flow the visitor from the chat back to the listening surface — bring the deck
+// window forward. Best-effort: call it in the user's gesture so the browser
+// allows the raise. Pairs with the resume beat: chat → announce → listening.
+function _tapeFocus() {
+  if (!_tapeDeckSource) return false;
+  try { _tapeDeckSource.focus(); return true; } catch (e) { return false; }
 }
 
 async function _tapeSpeak(line) {
