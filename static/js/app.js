@@ -3487,6 +3487,39 @@ initAudio();
     .catch(function(err) { console.error("[line-one] project boot failed", err); });
 })();
 
+// ?intro= boot: a shareable link that greets the visitor with a curated intro.
+// CURATED, not free text — Line One is public, so an arbitrary ?intro=<anything>
+// would let a visitor spoof what the agent "says". Unknown keys fall back to the
+// generic greeting; add campaign variants to INTROS (or move them to a data file
+// later if there are many). ?intro (bare) or ?intro=default => the generic line.
+(function() {
+  var params = new URLSearchParams(window.location.search);
+  if (!params.has("intro")) return;
+  if (params.get("project")) return; // a project boot already greets — don't double up
+
+  var GENERIC = "Hi — I'm Line One, an agent of Brand Magical. I can show you portfolio work directly, or we can schedule time to follow up with Nick.";
+  var INTROS = {
+    "": GENERIC,
+    "default": GENERIC,
+    "brand-magical": GENERIC,
+  };
+  var key = (params.get("intro") || "").trim().toLowerCase();
+  var msg = Object.prototype.hasOwnProperty.call(INTROS, key) ? INTROS[key] : GENERIC;
+
+  // Open the drawer so the greeting is visible on arrival.
+  try { drawer.classList.add("open"); } catch (e) {}
+
+  // Say it once the chat module is ready (it may finish loading after this runs).
+  var tries = 0;
+  (function greet() {
+    if (window.LineOneChat && typeof window.LineOneChat.say === "function") {
+      window.LineOneChat.say(msg);
+    } else if (tries++ < 50) {
+      setTimeout(greet, 100);
+    }
+  })();
+})();
+
 // ============================================
 // Cue-Sheet Launcher
 // ============================================
