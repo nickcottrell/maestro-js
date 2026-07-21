@@ -1,7 +1,7 @@
 {
   "generated_by": "tools/do-menu.py",
   "note": "Generated from cue-sheets/*.yaml + deployments.yaml. Do not hand-edit.",
-  "count": 20,
+  "count": 19,
   "ops": [
     {
       "id": "_jeff-abits",
@@ -289,24 +289,6 @@
       "panel": {
         "width": 660,
         "height": 956
-      },
-      "cuesheet_path": null
-    },
-    {
-      "id": "infer",
-      "label": "Infer",
-      "icon": "🧠",
-      "order": 22,
-      "parent": null,
-      "description": "Local JS Inference -- the in-browser pipeline loop; runs tiny models client-side via WebLLM.",
-      "surfaces": [
-        "public"
-      ],
-      "url_local": null,
-      "url_public": "https://nickcottrell.github.io/infer/",
-      "panel": {
-        "width": 720,
-        "height": 1000
       },
       "cuesheet_path": null
     },
