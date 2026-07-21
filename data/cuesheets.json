@@ -3,12 +3,12 @@
     {
       "slug": "pipeline",
       "name": "Pipeline (Demo)",
-      "icon": "\ud83d\udce5",
+      "icon": "📥",
       "order": 1,
       "description": "This week's projects, the next 60 days of commitments, and today's view of each window.",
       "path": "./cue-sheets/pipeline.yaml",
       "panel": {
-        "url": "./pipeline.html",
+        "url": "https://nickcottrell.github.io/pipeline/demo/",
         "width": 660,
         "height": 956,
         "title": "Pipeline"
@@ -17,12 +17,12 @@
     {
       "slug": "inference",
       "name": "Monitor",
-      "icon": "\ud83d\udcca",
+      "icon": "📊",
       "order": 2,
       "description": "Live view of the inference pipeline and the context it holds before it crystallizes.",
       "path": "./cue-sheets/inference.yaml",
       "panel": {
-        "url": "./runtime-lab.html",
+        "url": "https://nickcottrell.github.io/runtime-lab/",
         "width": 720,
         "height": 1000,
         "title": "Monitor"
@@ -31,12 +31,12 @@
     {
       "slug": "playback",
       "name": "Playback",
-      "icon": "\ud83c\udfa7",
+      "icon": "🎧",
       "order": 3,
       "description": "Listen to a draft, argue with the screen in realtime, then wrap the session into summarized outputs.",
       "path": "./cue-sheets/playback.yaml",
       "panel": {
-        "url": "./playback.html",
+        "url": "https://nickcottrell.github.io/wander/",
         "width": 521,
         "height": 585,
         "title": "Playback"
@@ -45,12 +45,12 @@
     {
       "slug": "note",
       "name": "Scratch",
-      "icon": "\ud83d\udcdd",
+      "icon": "📝",
       "order": 4,
       "description": "Jot a quick note behind a windowed PIN. It lands in the pull inbox on the next sync.",
       "path": "./cue-sheets/note.yaml",
       "panel": {
-        "url": "./note.html",
+        "url": "https://nickcottrell.github.io/scratch/",
         "width": 480,
         "height": 800,
         "title": "Note"
@@ -59,7 +59,7 @@
     {
       "slug": "pins",
       "name": "Pins",
-      "icon": "\ud83d\udccc",
+      "icon": "📌",
       "order": 5,
       "description": "Pin the live controls and learn how to steer Line One.",
       "action": "pins"
