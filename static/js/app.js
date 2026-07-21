@@ -3573,7 +3573,11 @@ initAudio();
             var pf = "width=" + pw + ",height=" + ph + ",menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes";
             window.open(sheet.panel.url, pt, pf);
           }
-          socket.emit("cuesheet_launch", { path: sheet.path });
+          // Only Ops backed by a cue-sheet start a cue-vox conversation; the
+          // standalone panel apps (wander, pipeline, ...) are just the window.
+          if (sheet.path) {
+            socket.emit("cuesheet_launch", { path: sheet.path });
+          }
         });
 
         listEl.appendChild(item);

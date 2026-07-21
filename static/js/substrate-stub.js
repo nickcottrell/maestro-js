@@ -101,17 +101,43 @@
   var substrateReady = false;
   var readyCallbacks = [];
 
+  // The Do menu is generated in maestro (tools/do-menu.py) and published here as
+  // data/do-menu.json -- ONE manifest, shared with the cue-vox local menu. The
+  // Line One (public) menu is the `public`-surface subset, opened at url_public.
+  // Shape it into the {cuesheets:[...]} the launcher already consumes; the
+  // in-page "Pins" control is a Line One local action, not a deployed Op.
+  function doMenuToSheets(menu) {
+    var sheets = ((menu && menu.ops) || [])
+      .filter(function(o) { return (o.surfaces || []).indexOf('public') !== -1; })
+      .map(function(o) {
+        var s = { slug: o.id, name: o.label, icon: o.icon, order: o.order,
+                  description: o.description };
+        if (o.cuesheet_path) { s.path = o.cuesheet_path; }
+        if (o.url_public) {
+          var p = o.panel || {};
+          s.panel = { url: o.url_public, width: p.width || 600,
+                      height: p.height || 400, title: o.label };
+        }
+        return s;
+      });
+    sheets.push({ slug: 'pins', name: 'Pins', icon: '📌', order: 99,
+                  description: 'Pin the live controls and learn how to steer Line One.',
+                  action: 'pins' });
+    sheets.sort(function(a, b) { return (a.order || 0) - (b.order || 0); });
+    return { cuesheets: sheets };
+  }
+
   function loadSubstrate() {
-    log().boot('loading substrate + cuesheets');
+    log().boot('loading substrate + do-menu');
     var s = fetch('data/substrate.json').then(function(r) {
       return r.ok ? r.json() : {};
     }).catch(function() { return {}; });
     // Version-bust so a new Do-menu entry appears on deploy, not after the
     // Pages cache (~10 min) expires. Ties to the page's build version.
     var bust = (typeof window !== 'undefined' && window.MAESTRO_JS && window.MAESTRO_JS.version) || 'dev';
-    var c = fetch('data/cuesheets.json?v=' + bust).then(function(r) {
-      return r.ok ? r.json() : { cuesheets: [] };
-    }).catch(function() { return { cuesheets: [] }; });
+    var c = fetch('data/do-menu.json?v=' + bust).then(function(r) {
+      return r.ok ? r.json() : { ops: [] };
+    }).then(doMenuToSheets).catch(function() { return { cuesheets: [] }; });
     return Promise.all([s, c]).then(function(results) {
       substrateCache = results[0] || {};
       cuesheetsCache = results[1] || { cuesheets: [] };

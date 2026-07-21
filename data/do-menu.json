@@ -1,0 +1,332 @@
+{
+  "generated_by": "tools/do-menu.py",
+  "note": "Generated from cue-sheets/*.yaml + deployments.yaml. Do not hand-edit.",
+  "count": 20,
+  "ops": [
+    {
+      "id": "_jeff-abits",
+      "label": "ABITS",
+      "icon": "💾",
+      "order": 0,
+      "parent": null,
+      "description": "Jeff chip -- root #359B13 (He band)",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": null,
+      "url_public": null,
+      "panel": null,
+      "cuesheet_path": "cue-sheets/_jeff-abits.yaml"
+    },
+    {
+      "id": "quick-task",
+      "label": "Quick Task",
+      "icon": "⚡",
+      "order": 1,
+      "parent": null,
+      "description": "Steer your focus and get moving",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": null,
+      "url_public": null,
+      "panel": null,
+      "cuesheet_path": "cue-sheets/quick-task.yaml"
+    },
+    {
+      "id": "add-to-trello",
+      "label": "Add to Trello",
+      "icon": "📋",
+      "order": 2,
+      "parent": "quick-task",
+      "description": "Add a card to the right Trello board column",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": null,
+      "url_public": null,
+      "panel": null,
+      "cuesheet_path": "cue-sheets/add-to-trello.yaml"
+    },
+    {
+      "id": "compose",
+      "label": "Make something",
+      "icon": "📝",
+      "order": 2,
+      "parent": null,
+      "description": "Write it down, shape it up, ship it out",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": null,
+      "url_public": null,
+      "panel": null,
+      "cuesheet_path": "cue-sheets/compose.yaml"
+    },
+    {
+      "id": "ops",
+      "label": "Pull Inbox",
+      "icon": "📥",
+      "order": 2,
+      "parent": null,
+      "description": "See what came in while you were away",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": "http://localhost:3001/panel/ops",
+      "url_public": null,
+      "panel": {
+        "width": 440,
+        "height": 400
+      },
+      "cuesheet_path": "cue-sheets/ops.yaml"
+    },
+    {
+      "id": "tracks",
+      "label": "Manage my tracks",
+      "icon": "🎯",
+      "order": 2,
+      "parent": "planning",
+      "description": "Manage parallel workstreams in a time-boxed session",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": null,
+      "url_public": null,
+      "panel": null,
+      "cuesheet_path": "cue-sheets/tracks.yaml"
+    },
+    {
+      "id": "add-to-calendar",
+      "label": "Add to Calendar",
+      "icon": "📅",
+      "order": 3,
+      "parent": "quick-task",
+      "description": "Create a calendar event from a description",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": null,
+      "url_public": null,
+      "panel": null,
+      "cuesheet_path": "cue-sheets/add-to-calendar.yaml"
+    },
+    {
+      "id": "planning",
+      "label": "Plan Horizon",
+      "icon": "🔭",
+      "order": 3,
+      "parent": null,
+      "description": "Shape the weeks and months ahead",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": "http://localhost:3001/panel/planning",
+      "url_public": null,
+      "panel": {
+        "width": 520,
+        "height": 520
+      },
+      "cuesheet_path": "cue-sheets/planning.yaml"
+    },
+    {
+      "id": "cube",
+      "label": "Palette",
+      "icon": "🖌",
+      "order": 4,
+      "parent": null,
+      "description": "Curation surface for settled-but-evolving work — IP, portfolio, grounded research. Stack the receipts.",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": "http://localhost:5052/",
+      "url_public": null,
+      "panel": {
+        "width": 1024,
+        "height": 768
+      },
+      "cuesheet_path": "cue-sheets/cube.yaml"
+    },
+    {
+      "id": "draft-email",
+      "label": "Draft an email",
+      "icon": "✉",
+      "order": 4,
+      "parent": "quick-task",
+      "description": "Draft and send an email from a description",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": null,
+      "url_public": null,
+      "panel": null,
+      "cuesheet_path": "cue-sheets/draft-email.yaml"
+    },
+    {
+      "id": "pull-preflight",
+      "label": "Pull context",
+      "icon": "📥",
+      "order": 4,
+      "parent": "ops",
+      "description": "Configure and verify pull agents (Calendar, Horizon, Gmail) with guided setup and end-to-end testing",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": null,
+      "url_public": null,
+      "panel": null,
+      "cuesheet_path": "cue-sheets/pull-preflight.yaml"
+    },
+    {
+      "id": "horizon-plan",
+      "label": "Plan ahead",
+      "icon": "🔭",
+      "order": 5,
+      "parent": "planning",
+      "description": "Look ahead at a time window and build a plan from what you know, what you expect, and what you want",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": null,
+      "url_public": null,
+      "panel": null,
+      "cuesheet_path": "cue-sheets/horizon-plan.yaml"
+    },
+    {
+      "id": "scratch",
+      "label": "Scratch",
+      "icon": "📝",
+      "order": 6,
+      "parent": null,
+      "description": "The windowed-lease Note drop. Mint a code (Drop Code / mint-scratch.sh), open the drop on your phone, jot a note — it lands in the pull inbox as untrusted inbound, never a direct write.",
+      "surfaces": [
+        "local",
+        "public"
+      ],
+      "url_local": null,
+      "url_public": "https://nickcottrell.github.io/scratch/",
+      "panel": {
+        "width": 480,
+        "height": 800
+      },
+      "cuesheet_path": "cue-sheets/scratch.yaml"
+    },
+    {
+      "id": "vault",
+      "label": "Search Vault",
+      "icon": "🔒",
+      "order": 6,
+      "parent": null,
+      "description": "Search across all active vaults by keyword, tag, or era",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": null,
+      "url_public": null,
+      "panel": null,
+      "cuesheet_path": "cue-sheets/vault.yaml"
+    },
+    {
+      "id": "vault-add",
+      "label": "Add to my vault",
+      "icon": "🔒",
+      "order": 6,
+      "parent": "vault",
+      "description": "Incorporate a piece of content into the vault for future retrieval",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": null,
+      "url_public": null,
+      "panel": null,
+      "cuesheet_path": "cue-sheets/vault-add.yaml"
+    },
+    {
+      "id": "weekly-review",
+      "label": "Review the week",
+      "icon": "📋",
+      "order": 8,
+      "parent": "planning",
+      "description": "End-of-week retrospective and forward planning. Gather signals, score the week, set next week.",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": null,
+      "url_public": null,
+      "panel": null,
+      "cuesheet_path": "cue-sheets/weekly-review.yaml"
+    },
+    {
+      "id": "wander",
+      "label": "Wander",
+      "icon": "🎧",
+      "order": 20,
+      "parent": null,
+      "description": "Tape deck -- play a mounted media object, comment against the timestamp, wrap the session into summarized takes.",
+      "surfaces": [
+        "public"
+      ],
+      "url_local": null,
+      "url_public": "https://nickcottrell.github.io/wander/",
+      "panel": {
+        "width": 521,
+        "height": 585
+      },
+      "cuesheet_path": null
+    },
+    {
+      "id": "pipeline",
+      "label": "Pipeline",
+      "icon": "📊",
+      "order": 21,
+      "parent": null,
+      "description": "The shared-surface board -- tracks, notes, sliders. Public demo build (root URL reserved for production).",
+      "surfaces": [
+        "public"
+      ],
+      "url_local": null,
+      "url_public": "https://nickcottrell.github.io/pipeline/demo/",
+      "panel": {
+        "width": 660,
+        "height": 956
+      },
+      "cuesheet_path": null
+    },
+    {
+      "id": "infer",
+      "label": "Infer",
+      "icon": "🧠",
+      "order": 22,
+      "parent": null,
+      "description": "Local JS Inference -- the in-browser pipeline loop; runs tiny models client-side via WebLLM.",
+      "surfaces": [
+        "public"
+      ],
+      "url_local": null,
+      "url_public": "https://nickcottrell.github.io/infer/",
+      "panel": {
+        "width": 720,
+        "height": 1000
+      },
+      "cuesheet_path": null
+    },
+    {
+      "id": "runtime-lab",
+      "label": "Runtime Lab",
+      "icon": "📡",
+      "order": 23,
+      "parent": null,
+      "description": "Monitor -- observe the live infer pipeline over the maestro-inference channel.",
+      "surfaces": [
+        "public"
+      ],
+      "url_local": null,
+      "url_public": "https://nickcottrell.github.io/runtime-lab/",
+      "panel": {
+        "width": 720,
+        "height": 1000
+      },
+      "cuesheet_path": null
+    }
+  ]
+}
