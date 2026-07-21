@@ -2972,18 +2972,41 @@ function tapeDeck(kind, meta) {
     return;
   }
   if (kind === "discuss") {
-    _tapeDeck = { mode: "discuss", t: meta.t, timestamp: meta.timestamp, title: meta.title, turns: 0 };
     // The passage they're listening to travels in meta.context.excerpt (the deck
-    // pulls it from the piece's transcript.json). Stash it so pieceGrounding()
-    // seeds every turn of this discussion with the actual words — not just the
-    // title. When there's no transcript, excerpt is empty and we degrade to the
-    // title-only seed exactly as before.
+    // pulls it from the piece's transcript.json).
     const ctx = meta.context || {};
+    const excerpt = reconcileExcerpt((ctx.source === "transcript" && ctx.excerpt) ? ctx.excerpt : "");
+
+    // Graceful Safari fallback: the discussion runs on the in-browser WebLLM
+    // engine, which needs WebGPU. Without it, don't route the seed through the
+    // generic scripted concierge ("front desk") — that's wrong for a tape-deck
+    // moment. Give an honest, moment-grounded reply and bail instead of
+    // half-starting a discussion we can't hold up.
+    // TODO: run the discussion RAG server-side (badscifi.ai) so it's
+    // browser-independent and this fallback becomes unnecessary.
+    if (!inferEngine.webgpuAvailable()) {
+      const at = meta.timestamp ? " at " + meta.timestamp : "";
+      const passage = excerpt
+        ? " “" + excerpt.slice(0, 140) + (excerpt.length > 140 ? "…" : "") + "”"
+        : "";
+      appendCard("assistant",
+        "Got that moment" + at + "." + passage +
+        " I can't run the discussion model in this browser yet — it needs WebGPU. " +
+        "Open Line One in Chrome, or turn it on in Safari (Develop › Feature Flags › WebGPU), " +
+        "and I'll talk it through with you.");
+      _tapeSpeak("I can't run the discussion model in this browser — it needs WebGPU. Try Chrome.");
+      return;
+    }
+
+    // Stash the moment so pieceGrounding() seeds every turn of this discussion
+    // with the actual words — not just the title. Empty excerpt degrades to a
+    // title-only seed exactly as before.
+    _tapeDeck = { mode: "discuss", t: meta.t, timestamp: meta.timestamp, title: meta.title, turns: 0 };
     _pieceMoment = {
       title: meta.title || "this",
       timestamp: meta.timestamp || "",
       t_seconds: meta.t || 0,
-      excerpt: reconcileExcerpt((ctx.source === "transcript" && ctx.excerpt) ? ctx.excerpt : ""),
+      excerpt: excerpt,
     };
     engageHeat();          // engagement token to full
     startEngageDecay();    // idle decay drives the offer/commit from here
