@@ -68,6 +68,18 @@
         0%, 100% { opacity: 1; transform: scale(1); }
         50%      { opacity: 0.55; transform: scale(0.9); }
       }
+      /* Engine-mode chip: shown only when WebGPU is missing (e.g. Safari), so the
+         limited/scripted state is visible up front instead of only on Discuss. */
+      .engine-chip {
+        display: inline-flex; align-items: center;
+        font-size: 0.72em; line-height: 1; white-space: nowrap;
+        padding: 0.28em 0.6em; border-radius: var(--radius-full, 999px);
+        color: var(--state-transcribing, #ffa500);
+        background: color-mix(in srgb, var(--state-transcribing, #ffa500) 16%, transparent);
+        border: 1px solid color-mix(in srgb, var(--state-transcribing, #ffa500) 42%, transparent);
+        cursor: help;
+      }
+      .engine-chip[hidden] { display: none; }
     </style>
 
     <!-- Markdown rendering -->
@@ -104,7 +116,19 @@
             <span class="status-text" id="drawerStatusText">idle</span>
             <a href="#" class="drawer-status__stop-link" id="drawerStopLink" style="display: none;">stop audio</a>
             <a href="#" class="drawer-status__connect-link" id="cuevaultConnectLink" aria-label="Connect to your local model">connect</a>
+            <span class="engine-chip" id="engineModeChip" hidden title="The discussion model runs in-browser and needs WebGPU — available in Chrome, or in Safari via Develop › Feature Flags › WebGPU. Without it, replies fall back to scripted mode.">limited · needs Chrome</span>
         </div>
+        <script>
+          // WebGPU detection: the in-browser discussion model (WebLLM) needs it;
+          // without it the engine degrades to scripted mode (see infer/engine.js).
+          // Surface a chip up front rather than only explaining on Discuss.
+          (function () {
+            if (typeof navigator !== "undefined" && navigator.gpu) return;  // full mode — no chip
+            var reveal = function () { var c = document.getElementById("engineModeChip"); if (c) c.hidden = false; };
+            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", reveal);
+            else reveal();
+          })();
+        </script>
 
         <!-- Text Input -->
         <div class="drawer-input">
