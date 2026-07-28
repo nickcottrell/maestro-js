@@ -17,7 +17,7 @@
          If the console's first line doesn't show this number, you're on stale
          code — hard-reload or open a fresh tab. -->
     <script>
-      window.MAESTRO_JS = { version: "v0.6.56", built: "2026-07-17" };
+      window.MAESTRO_JS = { version: "v0.6.57", built: "2026-07-27" };
       console.log(
         "%c BUILD " + window.MAESTRO_JS.version +
         " %c " + window.MAESTRO_JS.built + " ",
@@ -43,7 +43,7 @@
     <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.6.22">
 
     <!-- Layout/Structure (cue-vox-specific) -->
-    <link rel="stylesheet" href="static/css/style.css?v=v0.6.54">
+    <link rel="stylesheet" href="static/css/style.css?v=v0.6.57">
 
     <!-- Gallery strip + lightbox (portfolio slideshows, ported from cue-vox) -->
     <link rel="stylesheet" href="static/css/gallery.css?v=v0.6.31">
@@ -117,7 +117,7 @@
             <span class="status-dot" id="drawerStatusDot" data-state="idle"></span>
             <span class="status-text" id="drawerStatusText">idle</span>
             <a href="#" class="drawer-status__stop-link" id="drawerStopLink" style="display: none;">stop audio</a>
-            <a href="#" class="drawer-status__connect-link" id="cuevaultConnectLink" aria-label="Connect to your local model">connect</a>
+            <span class="cuevault-pills" id="cuevaultPills"></span>
             <span class="engine-chip" id="engineModeChip" hidden title="The discussion model runs in-browser and needs WebGPU — available in Chrome, or in Safari via Develop › Feature Flags › WebGPU. Without it, replies fall back to scripted mode.">limited · needs Chrome</span>
         </div>
         <script>
@@ -258,16 +258,15 @@
                 <button class="lightbox__close" id="pairClose" aria-label="Close">&times;</button>
             </header>
             <div class="lightbox__body">
-                <p class="cuevault-pair__hint">Start the CueVault broker on your machine, then paste the pairing code it printed. The model and your data stay on that machine — only the code travels.</p>
-                <label class="cuevault-pair__label" for="pairBroker">Broker</label>
-                <input class="form__input cuevault-pair__field" id="pairBroker" type="text" value="http://localhost:8765" spellcheck="false" autocapitalize="off" autocomplete="off">
-                <label class="cuevault-pair__label" for="pairCode">Pairing code</label>
-                <input class="form__input cuevault-pair__field" id="pairCode" type="text" placeholder="XXXX-XXXX" spellcheck="false" autocapitalize="characters" autocomplete="off">
+                <p class="cuevault-pair__hint">Your model and your data stay on this computer. Type your code to connect.</p>
+                <label class="cuevault-pair__label" for="pairCode">Code</label>
+                <input class="form__input cuevault-pair__field" id="pairCode" type="text" placeholder="XXXX" spellcheck="false" autocapitalize="characters" autocomplete="off">
+                <p class="cuevault-pair__endpoint">connecting to localhost:8675</p>
                 <p class="cuevault-pair__status" id="pairStatus" data-kind="" aria-live="polite"></p>
             </div>
             <footer class="lightbox__footer">
                 <button class="btn btn--secondary" id="pairCancelBtn">Cancel</button>
-                <button class="btn btn--primary" id="pairSubmitBtn">Pair</button>
+                <button class="btn btn--primary" id="pairSubmitBtn">Connect</button>
             </footer>
         </article>
     </div>
@@ -303,6 +302,6 @@
     <!-- Drawer chat wiring (Ninja B owns; binds drawer to substrate-stub + WebLLM + voice).
          voice.js (TTS + push-to-talk) loads once as a module import of this file, so
          window.SpectraVoice and the drawer share a single instance/state. -->
-    <script type="module" src="static/js/drawer-chat.js?v=v0.6.56"></script>
+    <script type="module" src="static/js/drawer-chat.js?v=v0.6.57"></script>
 </body>
 </html>

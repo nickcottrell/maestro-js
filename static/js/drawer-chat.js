@@ -1761,7 +1761,7 @@ function registerSkills() {
 // local broker lives; same-origin local dev resolves to the same default.
 const CUEVAULT_CAP_KEY = "cuevault:cap";
 const CUEVAULT_BROKER_KEY = "cuevault:broker";
-const CUEVAULT_BROKER_DEFAULT = "http://localhost:8765";
+const CUEVAULT_BROKER_DEFAULT = "http://localhost:8675";  // 867-5(309). Fixed; not a user field.
 
 function cuevaultCap() { try { return localStorage.getItem(CUEVAULT_CAP_KEY) || ""; } catch (e) { return ""; } }
 function cuevaultSetCap(t) { try { if (t) localStorage.setItem(CUEVAULT_CAP_KEY, t); else localStorage.removeItem(CUEVAULT_CAP_KEY); } catch (e) { /* storage off */ } }
@@ -1797,15 +1797,43 @@ function cuevaultStatus(state, text) {
   const kind = state === "connected" ? "ok"
     : (state === "pairing" || state === "idle") ? "" : "error";
   cuevaultPairStatus(text, kind);
+  cuevaultRenderPills();
   panelEmit({ kind: "pairing", state: state, text: text || "", paired: !!cuevaultCap(), broker: cuevaultBroker() });
+}
+
+// Connection pills in the drawer status row (Wander-style): a live "Connected"
+// dot-pill you can click to disconnect, plus the endpoint it is paired to. When
+// unpaired, a single "Connect your model" pill opens the dialog. Paired state is
+// the capability token in localStorage, so it survives a refresh.
+function cuevaultRenderPills() {
+  const host = document.getElementById("cuevaultPills");
+  if (!host) return;
+  const endpoint = cuevaultBroker().replace(/^https?:\/\//, "");
+  if (cuevaultCap()) {
+    host.innerHTML =
+      '<button type="button" class="conn-pill conn-pill--on" id="cuevaultDisconnect" title="Disconnect from your local model">'
+      + '<span class="conn-pill__dot"></span>Connected</button>'
+      + '<span class="conn-pill conn-pill--link" title="Paired to your local model">' + endpoint + '</span>';
+    const dc = document.getElementById("cuevaultDisconnect");
+    if (dc) dc.addEventListener("click", cuevaultUnpair);
+  } else {
+    host.innerHTML =
+      '<button type="button" class="conn-pill conn-pill--off" id="cuevaultConnectPill">'
+      + '<span class="conn-pill__dot"></span>Connect your model</button>';
+    const c = document.getElementById("cuevaultConnectPill");
+    if (c) c.addEventListener("click", (ev) => { ev.preventDefault(); cuevaultOpenPair(); });
+  }
+}
+
+function cuevaultUnpair() {
+  cuevaultSetCap("");
+  cuevaultStatus("unpaired", "Disconnected.");
 }
 
 function cuevaultOpenPair() {
   const box = document.getElementById("pairLightbox");
   if (!box) return;
-  const broker = document.getElementById("pairBroker");
   const code = document.getElementById("pairCode");
-  if (broker) broker.value = cuevaultBroker();
   if (code) code.value = "";
   cuevaultPairStatus("", "");
   box.style.display = "";
@@ -1819,23 +1847,20 @@ function cuevaultClosePair() {
 
 async function cuevaultSubmitPair() {
   const codeEl = document.getElementById("pairCode");
-  const brokerEl = document.getElementById("pairBroker");
   const code = (codeEl && codeEl.value || "").trim();
-  if (brokerEl && brokerEl.value.trim()) cuevaultSetBroker(brokerEl.value.trim());
-  if (!code) { cuevaultPairStatus("Paste the code the broker printed.", "error"); return; }
-  cuevaultStatus("pairing", "Pairing…");
+  if (!code) { cuevaultPairStatus("Enter your code.", "error"); return; }
+  cuevaultStatus("pairing", "Connecting…");
   try {
     const res = await cuevaultPairRequest(code);
     if (res.ok) { cuevaultStatus("connected", "Connected."); setTimeout(cuevaultClosePair, 750); }
-    else { cuevaultStatus("failed", "Failed: " + res.error); }
+    else { cuevaultStatus("failed", res.error || "Wrong code."); }
   } catch (err) {
-    cuevaultStatus("unreachable", "No broker reachable at " + cuevaultBroker() + ". Is it running?");
+    cuevaultStatus("unreachable", "Can't reach your model at " + cuevaultBroker().replace(/^https?:\/\//, "") + " — is it running?");
   }
 }
 
 function cuevaultWirePair() {
-  const link = document.getElementById("cuevaultConnectLink");
-  if (link) link.addEventListener("click", (ev) => { ev.preventDefault(); cuevaultOpenPair(); });
+  cuevaultRenderPills();  // initial render reflecting the stored capability token
   const box = document.getElementById("pairLightbox");
   if (!box) return;
   const submit = document.getElementById("pairSubmitBtn");

@@ -804,6 +804,64 @@ body {
   color: var(--text-secondary, #888);
 }
 
+/* Connection pills (Wander-style): the "Connected" dot-pill (click to disconnect)
+   plus the endpoint it is paired to; a single "Connect your model" pill when
+   unpaired. Rendered by cuevaultRenderPills() into #cuevaultPills. */
+.cuevault-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs, 0.35rem);
+  margin-left: auto;
+}
+.conn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--border, #333);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary, #888);
+  font-size: var(--font-size-sm, 0.8125rem);
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.conn-pill__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--state-idle, #888);
+  flex: none;
+}
+.conn-pill--off:hover {
+  color: var(--text-primary, #eee);
+  border-color: var(--text-secondary, #888);
+}
+.conn-pill--on {
+  color: var(--text-primary, #eee);
+  border-color: color-mix(in srgb, var(--state-speaking, #00c853) 45%, var(--border, #333));
+}
+.conn-pill--on .conn-pill__dot {
+  background: var(--state-speaking, #00c853);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--state-speaking, #00c853) 60%, transparent);
+}
+.conn-pill--link {
+  cursor: default;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.conn-pill--link .conn-pill__dot {
+  display: none;
+}
+.cuevault-pair__endpoint {
+  font-size: var(--font-size-sm, 0.8125rem);
+  color: var(--text-secondary, #888);
+  opacity: 0.7;
+  margin: 0.15rem 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ============================================
    DRAWER INPUT
    ============================================ */
