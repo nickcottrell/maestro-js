@@ -1937,6 +1937,9 @@ function registerTools() {
         return { text: "Not connected yet — opening the connect panel. Paste the code your broker printed.", data: { ok: false, paired: false } };
       }
       try {
+        // A card-hosted model streams off the SD card -- the first reply can take
+        // minutes. Say so on the drawer status so the wait never looks like a hang.
+        setModelLabel("warming up the local model…");
         const r = await fetch(cuevaultBroker() + "/api/infer", {
           method: "POST",
           headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
@@ -1959,12 +1962,14 @@ function registerTools() {
         const tail = body.saved ? "\n\n_landed in vault as " + body.saved + "_" : "";
         return { text: body.reply + tail, data: { ok: true, model: body.model, saved: body.saved } };
       } catch (e) {
-        cuevaultStatus("unreachable", "Broker unreachable at " + cuevaultBroker() + ".");
+        cuevaultStatus("unreachable", "Can't reach your model at " + cuevaultBroker().replace(/^https?:\/\//, "") + ".");
         cuevaultOpenPair();
         return {
-          text: "Couldn't reach the local model at " + cuevaultBroker() + ". Start the CueVault broker on your machine, then connect.",
+          text: "Couldn't reach the local model at " + cuevaultBroker().replace(/^https?:\/\//, "") + ". Start it on your machine, then connect.",
           data: { ok: false, connected: false },
         };
+      } finally {
+        clearModelLabel();
       }
     },
   });
