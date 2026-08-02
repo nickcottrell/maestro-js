@@ -52,7 +52,7 @@
         "public"
       ],
       "url_local": "http://localhost:3001/",
-      "url_public": "https://nickcottrell.github.io/arcade-games/",
+      "url_public": "https://nickcottrell.github.io/arcade/",
       "panel": {
         "width": 520,
         "height": 760
