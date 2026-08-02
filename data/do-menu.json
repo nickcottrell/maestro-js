@@ -1,7 +1,7 @@
 {
   "generated_by": "core/do-menu.py",
   "note": "Generated from playbook/*.yaml + deployments.yaml. Do not hand-edit.",
-  "count": 5,
+  "count": 6,
   "ops": [
     {
       "id": "cube",
@@ -39,6 +39,25 @@
         "height": 800
       },
       "cuesheet_path": "playbook/scratch.yaml"
+    },
+    {
+      "id": "arcade",
+      "label": "Arcade",
+      "icon": "🎮",
+      "order": 7,
+      "parent": null,
+      "description": "VRGB games on the open substrate. The public surface is a browser arcade — client-side ports of the bash ROMs, playable from a phone. The local surface is the full bash arcade (all 13 games, real cue-mem token emission), pulling from local as it does now.",
+      "surfaces": [
+        "local",
+        "public"
+      ],
+      "url_local": "http://localhost:3001/",
+      "url_public": "https://nickcottrell.github.io/arcade-games/",
+      "panel": {
+        "width": 520,
+        "height": 760
+      },
+      "cuesheet_path": "playbook/arcade.yaml"
     },
     {
       "id": "wander",
