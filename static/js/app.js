@@ -3603,8 +3603,18 @@ initAudio();
             var pw = sheet.panel.width || 600;
             var ph = sheet.panel.height || 400;
             var pt = sheet.panel.title || sheet.name;
-            var pf = "width=" + pw + ",height=" + ph + ",menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes";
-            window.open(sheet.panel.url, pt, pf);
+            // Mobile Safari's popup blocker kills window.open with a sized
+            // features string, so the tile does nothing on a phone. On touch
+            // devices open a plain new tab (a tap gesture is allowed to); keep
+            // the sized panel window on desktop.
+            var isTouch = (navigator.maxTouchPoints > 0) ||
+                          window.matchMedia("(pointer: coarse)").matches;
+            if (isTouch) {
+              window.open(sheet.panel.url, "_blank");
+            } else {
+              var pf = "width=" + pw + ",height=" + ph + ",menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes";
+              window.open(sheet.panel.url, pt, pf);
+            }
           }
           // Only Ops backed by a cue-sheet start a cue-vox conversation; the
           // standalone panel apps (wander, pipeline, ...) are just the window.
