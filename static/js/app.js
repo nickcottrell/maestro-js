@@ -3448,7 +3448,30 @@ initAudio();
 (function() {
   var params = new URLSearchParams(window.location.search);
   var projectId = params.get("project");
-  var PROJECTS_URL = "https://nickcottrell.github.io/img/line-one/projects.json";
+  var imageId = params.get("image");   // the entry point into the lassoed set (the rail car)
+
+  // Portfolio base resolution: trust the referring portfolio (the Discuss button
+  // brought us here) if its ORIGIN is on the allowlist, else fall back to the
+  // canonical base. Interoperable (works from any portfolio deployment) AND secure
+  // (no arbitrary origin can point our fetch anywhere). Slide images resolve here too.
+  var PORTFOLIO_ALLOWLIST = [
+    "https://badscifi.ai", "https://www.badscifi.ai",
+    "https://nickcottrell.github.io", "https://d103b89icpzdo3.cloudfront.net"
+  ];
+  var PORTFOLIO_BASE = (function() {
+    try {
+      if (document.referrer) {
+        var u = new URL(document.referrer);
+        if (PORTFOLIO_ALLOWLIST.indexOf(u.origin) !== -1) {
+          return u.origin + u.pathname.replace(/[^/]*$/, "").replace(/\/$/, "");
+        }
+      }
+    } catch (e) {}
+    return PORTFOLIO_ALLOWLIST[0];
+  })();
+  window.LineOnePortfolioBase = PORTFOLIO_BASE;   // gallery.js resolves slide srcs against this
+  window.LineOneEntryImage = imageId;             // gallery.js can enter the rail at this image
+  var PROJECTS_URL = PORTFOLIO_BASE + "/img/line-one/projects.json";
 
   fetch(PROJECTS_URL)
     .then(function(r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })

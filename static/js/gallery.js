@@ -28,14 +28,15 @@
 (function () {
   "use strict";
 
-  // Slide srcs in projects.json are relative to the portfolio root. Line One
-  // lives under /maestro-js/, so relative paths won't resolve here — prefix the
-  // portfolio base. Absolute (http / root-relative) srcs pass through untouched.
-  var PORTFOLIO_BASE = "https://nickcottrell.github.io/";
+  // Slide srcs in projects.json are relative to the portfolio root. Line One lives
+  // under /maestro-js/, so relative paths won't resolve here — prefix the portfolio
+  // base that app.js resolved from the referrer (read lazily to avoid a load-order
+  // race). Absolute (http / root-relative) srcs pass through untouched.
   function resolveUrl(src) {
     if (!src) return "";
     if (/^https?:\/\//i.test(src) || src.charAt(0) === "/") return src;
-    return PORTFOLIO_BASE + src;
+    var base = (window.LineOnePortfolioBase || "https://nickcottrell.github.io").replace(/\/$/, "");
+    return base + "/" + src;
   }
 
   // ---------- lightbox (a single reused overlay) ----------
@@ -272,6 +273,14 @@
     if (!conv || !project) return;
 
     var slides = project.slides || [];
+    // Enter the rail where the Discuss link pointed: match ?image= (the filename)
+    // against the slide srcs. Falls back to the start of the set if absent/unmatched.
+    var entryIdx = 0;
+    if (window.LineOneEntryImage && slides.length) {
+      for (var _k = 0; _k < slides.length; _k++) {
+        if ((slides[_k].src || "").split("/").pop() === window.LineOneEntryImage) { entryIdx = _k; break; }
+      }
+    }
     var intro = introFor(project);
     // Render + speak the intro through the conversation layer's say() (TTS +
     // the same tail as a normal reply); silent-card fallback if it isn't exposed.
@@ -313,7 +322,7 @@
         } catch (e) { /* ignore */ }
         startWrap.remove();
         speakIntro();
-        if (slides.length) open(slides, 0);
+        if (slides.length) open(slides, entryIdx);
       });
       startWrap.appendChild(startBtn);
       conv.appendChild(startWrap);
@@ -329,7 +338,7 @@
     // intro + strip render underneath first; dismiss drops back into the thread
     // with the strip still there.
     if (opts.launch && slides.length) {
-      setTimeout(function () { open(slides, 0); }, 500);
+      setTimeout(function () { open(slides, entryIdx); }, 500);
     }
   }
 
