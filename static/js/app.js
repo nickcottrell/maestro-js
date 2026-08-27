@@ -3467,6 +3467,15 @@ initAudio();
         }
       }
     } catch (e) {}
+    // No trusted referrer (e.g. the visitor pasted a ?project= URL directly). If
+    // maestro-js is itself served from an allowlisted origin, that same deployment
+    // hosts the portfolio at its root -- use it before the canonical fallback, so
+    // direct entry resolves against the SAME site instead of a foreign origin.
+    try {
+      if (PORTFOLIO_ALLOWLIST.indexOf(window.location.origin) !== -1) {
+        return window.location.origin;
+      }
+    } catch (e) {}
     return PORTFOLIO_ALLOWLIST[0];
   })();
   window.LineOnePortfolioBase = PORTFOLIO_BASE;   // gallery.js resolves slide srcs against this
