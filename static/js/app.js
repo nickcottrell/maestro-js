@@ -3486,9 +3486,12 @@ initAudio();
 
       if (!projectId) return; // no Discuss entry — catalog is enough
 
+      // Match ?project= by id OR by the friendly slug (e.g. "kantata-boards"),
+      // so either the stable id or the readable title-slug lands the same project.
       var project = null;
+      var want = String(projectId).toLowerCase();
       for (var i = 0; i < all.length; i++) {
-        if (all[i] && all[i].id === projectId) { project = all[i]; break; }
+        if (all[i] && (all[i].id === projectId || (all[i].slug && all[i].slug.toLowerCase() === want))) { project = all[i]; break; }
       }
       window.LineOnePortfolio.current = project;
       // gallery.js listens for this and runs the drop — intro line + persistent

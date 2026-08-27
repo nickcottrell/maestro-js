@@ -2648,10 +2648,15 @@ function projectGrounding() {
   if (p.caption) lines.push("In one line: " + p.caption);
   if (cs.role) lines.push("Nick's role: " + cs.role);
   if (cs.timeline) lines.push("Timeline: " + cs.timeline);
+  if (cs.goal) lines.push("The goal: " + cs.goal);
   if (cs.problem) lines.push("The problem: " + cs.problem);
   if (cs.approach) lines.push("The approach: " + cs.approach);
   if (cs.outcome) lines.push("Outcome: " + cs.outcome);
   if (cs.highlights && cs.highlights.length) lines.push("Highlights: " + cs.highlights.join("; "));
+  // The longform written context Nick loaded into the manifest for this project --
+  // the deep well the engine reasons from, and can be far larger than the case study
+  // shown on the portfolio. Still source-of-truth: reason ONLY from what's here.
+  if (cs.context) lines.push("\nDEEPER CONTEXT Nick provided about this project (reason from all of it, but never invent beyond it):\n" + cs.context);
   if (p.demoUrl) lines.push("Live demo (offer it): " + p.demoUrl);
   else if (p.caseStudyPdf) lines.push("A full case-study PDF is available if they want more depth.");
   return lines.join("\n");
