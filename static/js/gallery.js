@@ -227,7 +227,8 @@
     } else {
       parts.push("Let's talk about " + name + ".");
     }
-    if (project.caption) parts.push(project.caption);
+    // Overarching teaser (the group narrative) -> the opener "what you can ask about".
+    if (project.teaser || project.caption) parts.push(project.teaser || project.caption);
     return parts.join("\n\n");
   }
 

@@ -2646,6 +2646,7 @@ function projectGrounding() {
     "Project: " + p.title + (p.subtitle ? " — " + p.subtitle : ""),
   ];
   if (p.caption) lines.push("In one line: " + p.caption);
+  if (p.teaser && p.teaser !== p.caption) lines.push("Overview (what the visitor can ask about): " + p.teaser);
   if (cs.role) lines.push("Nick's role: " + cs.role);
   if (cs.timeline) lines.push("Timeline: " + cs.timeline);
   if (cs.goal) lines.push("The goal: " + cs.goal);
