@@ -3,47 +3,75 @@
    it picks up the Spectra theme. Rendered by gallery.js off the lineone:project
    event. No vault ports — image srcs resolve straight off the portfolio. */
 
-/* ---- the intro card (?project= arrival from the portfolio) ----
-   The gated boot frames the whole drop as one card: eyebrow (provenance),
-   title/subtitle, teaser, the strip, instructions, and the Start control. */
+/* ---- the invite lock-up (?project= — a shared "magic" portfolio link) ----
+   Addressed to a recipient who was handed the link: a generic wrapper (what this
+   is, what to do, who made it) around a FEATURED project element (the metadata as
+   the hero), with Play + LinkedIn actions floated right. Accent = theme token. */
 /* Full width — out-specifies .conversation .card (80%). */
-.conversation .card.gallery-intro { width: 100%; max-width: 100%; margin: var(--space-sm, 0.5rem) 0; }
-.gallery-intro {
+.conversation .card.gallery-invite { width: 100%; max-width: 100%; margin: var(--space-sm, 0.5rem) 0; }
+.gallery-invite {
   border: 1px solid var(--line, rgba(255,255,255,0.10));
-  border-left: 3px solid var(--gallery-accent, var(--accent, rgba(255,255,255,0.25)));
+  border-left: 3px solid var(--accent, #7ab8ff);
   border-radius: var(--radius-md, 0.5rem);
   background: var(--bg-surface, rgba(255,255,255,0.03));
   overflow: hidden;
 }
-.gallery-intro__body { display: block !important; padding: var(--space-md, 0.75rem) var(--space-lg, 1rem); }
-.gallery-intro__eyebrow {
+.gallery-invite__body { display: block !important; padding: var(--space-lg, 1rem); }
+
+/* generic wrapper — addressed to the visitor */
+.gallery-invite__eyebrow {
   margin: 0 0 var(--space-xs, 0.25rem);
   font-size: var(--font-size-xs, 0.6875rem);
   text-transform: uppercase; letter-spacing: 0.08em;
-  color: var(--gallery-accent, var(--text-secondary, #9aa0a6));
+  color: var(--accent, #7ab8ff);
 }
-.gallery-intro__title {
-  margin: 0; font-size: var(--font-size-lg, 1.05rem); line-height: 1.25;
-  color: var(--text-primary, #e9e9ee);
-}
-.gallery-intro__subtitle {
-  margin: 0.15rem 0 0; font-size: var(--font-size-sm, 0.8125rem);
-  color: var(--text-secondary, #9aa0a6);
-}
-.gallery-intro__desc {
-  margin: var(--space-sm, 0.5rem) 0 0;
-  font-size: var(--font-size-sm, 0.875rem); line-height: 1.55;
+.gallery-invite__lead {
+  margin: 0; font-size: var(--font-size-sm, 0.9rem); line-height: 1.55;
   color: var(--text-primary, #d7d7dd);
 }
-.gallery-intro .gallery-strip { margin-top: var(--space-md, 0.75rem); }
-/* The strip's own title duplicates the card's title/subtitle here — drop it. */
-.gallery-intro .gallery-strip__title { display: none; }
-.gallery-intro__hint {
-  margin: var(--space-sm, 0.5rem) 0 0;
-  font-size: var(--font-size-xs, 0.75rem); line-height: 1.5;
-  color: var(--text-secondary, #9aa0a6);
+
+/* featured element — the project metadata, visually set apart as the hero */
+.gallery-invite__feature {
+  margin: var(--space-md, 0.75rem) 0 0;
+  padding: var(--space-md, 0.75rem);
+  border: 1px solid var(--line, rgba(255,255,255,0.08));
+  border-radius: var(--radius-sm, 0.375rem);
+  background: rgba(255,255,255,0.02);
 }
-.gallery-intro .gallery-start { margin-top: var(--space-md, 0.75rem); text-align: left; }
+.gallery-invite__title {
+  margin: 0; font-size: var(--font-size-lg, 1.15rem); line-height: 1.2;
+  color: var(--text-primary, #e9e9ee);
+}
+.gallery-invite__subtitle {
+  margin: 0.15rem 0 0; font-size: var(--font-size-sm, 0.8125rem);
+  color: var(--accent, #7ab8ff);
+}
+.gallery-invite__desc {
+  margin: var(--space-sm, 0.5rem) 0 0;
+  font-size: var(--font-size-sm, 0.875rem); line-height: 1.55;
+  color: var(--text-secondary, #b8bcc2);
+}
+.gallery-invite .gallery-strip { margin-top: var(--space-md, 0.75rem); }
+/* The strip's own title duplicates the featured title here — drop it. */
+.gallery-invite .gallery-strip__title { display: none; }
+.gallery-invite__meta {
+  margin: var(--space-sm, 0.5rem) 0 0;
+  font-size: var(--font-size-xs, 0.75rem); color: var(--text-secondary, #9aa0a6);
+}
+
+/* actions — Play + LinkedIn, floated right */
+.gallery-invite__actions {
+  display: flex; justify-content: flex-end; align-items: center;
+  gap: var(--space-sm, 0.5rem); margin-top: var(--space-md, 0.75rem);
+}
+.gallery-invite__actions .btn {
+  text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem;
+}
+.gallery-invite__foot {
+  margin: var(--space-sm, 0.5rem) 0 0; text-align: right;
+  font-size: var(--font-size-xs, 0.6875rem); color: var(--text-secondary, #9aa0a6);
+  opacity: 0.75;
+}
 
 /* ---- the strip (thumbnails in a chat card) ---- */
 .gallery-strip { position: relative; width: 100%; margin-top: var(--space-sm, 0.5rem); }

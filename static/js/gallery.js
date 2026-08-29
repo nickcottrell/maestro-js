@@ -302,65 +302,78 @@
       conv.appendChild(card);
     }
 
-    // Gated boot (?project= — arrived from the portfolio). Rather than dumping a
-    // bare strip, frame the moment as ONE introduction card: where it came from,
-    // what the project is, the thumbnail strip, and how to run the slideshow —
-    // with the Start control that also unlocks audio. Nothing auto-plays.
+    // Gated boot (?project= — a shared "magic" portfolio link). The recipient
+    // was handed this link and may not know what it is, so the card is a lock-up
+    // addressed to them: a generic wrapper (what this is + what to do + who made
+    // it) around a FEATURED project element (the metadata as the hero), with the
+    // Play + LinkedIn actions floated right. Nothing auto-plays; Play unlocks audio.
     if (opts.gated) {
       var card = document.createElement("article");
-      card.className = "card assistant gallery-card gallery-intro";
+      card.className = "card assistant gallery-card gallery-invite";
       card.dataset.project = project.id || "";
-      if (project.accent) card.style.setProperty("--gallery-accent", project.accent);
 
       var body = document.createElement("div");
-      body.className = "card__body gallery-intro__body";
+      body.className = "card__body gallery-invite__body";
 
+      // --- generic wrapper: addressed to whoever opened the link ---
       var eyebrow = document.createElement("p");
-      eyebrow.className = "gallery-intro__eyebrow";
-      eyebrow.textContent = "From your portfolio";
+      eyebrow.className = "gallery-invite__eyebrow";
+      eyebrow.textContent = "Nick Cottrell · Discuss";
       body.appendChild(eyebrow);
 
-      var lead = document.createElement("h3");
-      lead.className = "gallery-intro__title";
-      lead.textContent = project.title || "Project";
+      var lead = document.createElement("p");
+      lead.className = "gallery-invite__lead";
+      lead.textContent = "You hit Discuss on this project. Press Play and Line One "
+        + "walks you through it, slide by slide. Want to talk it over with Nick? "
+        + "He's on LinkedIn.";
       body.appendChild(lead);
+
+      // --- featured element: the project itself (metadata as the hero) ---
+      var feature = document.createElement("section");
+      feature.className = "gallery-invite__feature";
+
+      var title = document.createElement("h3");
+      title.className = "gallery-invite__title";
+      title.textContent = project.title || "Project";
+      feature.appendChild(title);
 
       if (project.subtitle) {
         var sub = document.createElement("p");
-        sub.className = "gallery-intro__subtitle";
+        sub.className = "gallery-invite__subtitle";
         sub.textContent = project.subtitle;
-        body.appendChild(sub);
+        feature.appendChild(sub);
       }
 
       var blurb = project.teaser || project.caption;
       if (blurb) {
         var desc = document.createElement("p");
-        desc.className = "gallery-intro__desc";
+        desc.className = "gallery-invite__desc";
         desc.textContent = blurb;
-        body.appendChild(desc);
+        feature.appendChild(desc);
       }
 
-      // The thumbnail strip lives inside the card body.
-      if (slides.length) renderStrip(body, project);
+      if (slides.length) renderStrip(feature, project);
 
-      // Basic instructions — what Start does and how to drive the slideshow.
-      var hint = document.createElement("p");
-      hint.className = "gallery-intro__hint";
+      var meta = document.createElement("p");
+      meta.className = "gallery-invite__meta";
       var count = slides.length
         ? slides.length + (slides.length === 1 ? " slide" : " slides") + " · "
         : "";
-      hint.textContent = count + "Press Start and Line One walks you through it. "
-        + "Use ‹ › or the arrow keys to move, Space to pause, Esc to close.";
-      body.appendChild(hint);
+      meta.textContent = count + "guided walkthrough with audio";
+      feature.appendChild(meta);
 
-      var startWrap = document.createElement("div");
-      startWrap.className = "gallery-start";
-      var startBtn = document.createElement("button");
-      startBtn.type = "button";
-      startBtn.className = "btn btn--sm btn--primary gallery-start__btn";
-      startBtn.textContent = "▶ Start";
+      body.appendChild(feature);
+
+      // --- actions floated right: Play (primary) + LinkedIn (new window) ---
+      var actions = document.createElement("div");
+      actions.className = "gallery-invite__actions";
+
+      var playBtn = document.createElement("button");
+      playBtn.type = "button";
+      playBtn.className = "btn btn--sm btn--primary gallery-invite__play";
+      playBtn.textContent = "▶ Play";
       var started = false;
-      startBtn.addEventListener("click", function () {
+      playBtn.addEventListener("click", function () {
         if (!started) {
           started = true;
           // First click is the gesture that unlocks audio — prime the speech
@@ -373,12 +386,27 @@
             }
           } catch (e) { /* ignore */ }
           speakIntro();
-          startBtn.textContent = "▶ Replay slideshow";
+          playBtn.textContent = "▶ Replay";
         }
         if (slides.length) open(slides, entryIdx);
       });
-      startWrap.appendChild(startBtn);
-      body.appendChild(startWrap);
+      actions.appendChild(playBtn);
+
+      var linkedin = document.createElement("a");
+      linkedin.className = "btn btn--sm btn--secondary gallery-invite__linkedin";
+      linkedin.href = "https://www.linkedin.com/in/nickcottrell";
+      linkedin.target = "_blank";
+      linkedin.rel = "noopener noreferrer";
+      linkedin.textContent = "LinkedIn ↗";
+      actions.appendChild(linkedin);
+
+      body.appendChild(actions);
+
+      // --- footnote: this is a personal share, not a public post ---
+      var foot = document.createElement("p");
+      foot.className = "gallery-invite__foot";
+      foot.textContent = "Shared in a protected context. Please don't redistribute.";
+      body.appendChild(foot);
 
       card.appendChild(body);
       conv.appendChild(card);
