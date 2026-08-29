@@ -316,10 +316,10 @@
       body.className = "card__body gallery-invite__body";
 
       // --- generic wrapper: addressed to whoever opened the link ---
-      var eyebrow = document.createElement("p");
-      eyebrow.className = "gallery-invite__eyebrow";
-      eyebrow.textContent = "Nick Cottrell · Discuss";
-      body.appendChild(eyebrow);
+      var headline = document.createElement("h2");
+      headline.className = "gallery-invite__headline";
+      headline.textContent = "Welcome to Line One";
+      body.appendChild(headline);
 
       var lead = document.createElement("p");
       lead.className = "gallery-invite__lead";
