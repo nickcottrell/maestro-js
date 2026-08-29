@@ -302,31 +302,86 @@
       conv.appendChild(card);
     }
 
-    // Gated boot: strip first, then a small Start button. Nothing auto-plays.
+    // Gated boot (?project= — arrived from the portfolio). Rather than dumping a
+    // bare strip, frame the moment as ONE introduction card: where it came from,
+    // what the project is, the thumbnail strip, and how to run the slideshow —
+    // with the Start control that also unlocks audio. Nothing auto-plays.
     if (opts.gated) {
-      appendStrip();
+      var card = document.createElement("article");
+      card.className = "card assistant gallery-card gallery-intro";
+      card.dataset.project = project.id || "";
+      if (project.accent) card.style.setProperty("--gallery-accent", project.accent);
+
+      var body = document.createElement("div");
+      body.className = "card__body gallery-intro__body";
+
+      var eyebrow = document.createElement("p");
+      eyebrow.className = "gallery-intro__eyebrow";
+      eyebrow.textContent = "From your portfolio";
+      body.appendChild(eyebrow);
+
+      var lead = document.createElement("h3");
+      lead.className = "gallery-intro__title";
+      lead.textContent = project.title || "Project";
+      body.appendChild(lead);
+
+      if (project.subtitle) {
+        var sub = document.createElement("p");
+        sub.className = "gallery-intro__subtitle";
+        sub.textContent = project.subtitle;
+        body.appendChild(sub);
+      }
+
+      var blurb = project.teaser || project.caption;
+      if (blurb) {
+        var desc = document.createElement("p");
+        desc.className = "gallery-intro__desc";
+        desc.textContent = blurb;
+        body.appendChild(desc);
+      }
+
+      // The thumbnail strip lives inside the card body.
+      if (slides.length) renderStrip(body, project);
+
+      // Basic instructions — what Start does and how to drive the slideshow.
+      var hint = document.createElement("p");
+      hint.className = "gallery-intro__hint";
+      var count = slides.length
+        ? slides.length + (slides.length === 1 ? " slide" : " slides") + " · "
+        : "";
+      hint.textContent = count + "Press Start and Line One walks you through it. "
+        + "Use ‹ › or the arrow keys to move, Space to pause, Esc to close.";
+      body.appendChild(hint);
+
       var startWrap = document.createElement("div");
       startWrap.className = "gallery-start";
-      startWrap.style.cssText = "text-align:center; margin:0.5em 0 0.75em;";
       var startBtn = document.createElement("button");
       startBtn.type = "button";
       startBtn.className = "btn btn--sm btn--primary gallery-start__btn";
       startBtn.textContent = "▶ Start";
+      var started = false;
       startBtn.addEventListener("click", function () {
-        // This click is the gesture that unlocks audio — prime the speech queue
-        // synchronously, then fire the intro and launch the slideshow together.
-        try {
-          if (window.speechSynthesis) {
-            var u = new SpeechSynthesisUtterance(" "); u.volume = 0;
-            window.speechSynthesis.speak(u);
-          }
-        } catch (e) { /* ignore */ }
-        startWrap.remove();
-        speakIntro();
+        if (!started) {
+          started = true;
+          // First click is the gesture that unlocks audio — prime the speech
+          // queue synchronously, then fire the intro and launch together. Later
+          // clicks just re-open the deck (no repeated intro).
+          try {
+            if (window.speechSynthesis) {
+              var u = new SpeechSynthesisUtterance(" "); u.volume = 0;
+              window.speechSynthesis.speak(u);
+            }
+          } catch (e) { /* ignore */ }
+          speakIntro();
+          startBtn.textContent = "▶ Replay slideshow";
+        }
         if (slides.length) open(slides, entryIdx);
       });
       startWrap.appendChild(startBtn);
-      conv.appendChild(startWrap);
+      body.appendChild(startWrap);
+
+      card.appendChild(body);
+      conv.appendChild(card);
       conv.scrollTop = conv.scrollHeight;
       return;
     }

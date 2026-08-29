@@ -3,6 +3,48 @@
    it picks up the Spectra theme. Rendered by gallery.js off the lineone:project
    event. No vault ports — image srcs resolve straight off the portfolio. */
 
+/* ---- the intro card (?project= arrival from the portfolio) ----
+   The gated boot frames the whole drop as one card: eyebrow (provenance),
+   title/subtitle, teaser, the strip, instructions, and the Start control. */
+/* Full width — out-specifies .conversation .card (80%). */
+.conversation .card.gallery-intro { width: 100%; max-width: 100%; margin: var(--space-sm, 0.5rem) 0; }
+.gallery-intro {
+  border: 1px solid var(--line, rgba(255,255,255,0.10));
+  border-left: 3px solid var(--gallery-accent, var(--accent, rgba(255,255,255,0.25)));
+  border-radius: var(--radius-md, 0.5rem);
+  background: var(--bg-surface, rgba(255,255,255,0.03));
+  overflow: hidden;
+}
+.gallery-intro__body { display: block !important; padding: var(--space-md, 0.75rem) var(--space-lg, 1rem); }
+.gallery-intro__eyebrow {
+  margin: 0 0 var(--space-xs, 0.25rem);
+  font-size: var(--font-size-xs, 0.6875rem);
+  text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--gallery-accent, var(--text-secondary, #9aa0a6));
+}
+.gallery-intro__title {
+  margin: 0; font-size: var(--font-size-lg, 1.05rem); line-height: 1.25;
+  color: var(--text-primary, #e9e9ee);
+}
+.gallery-intro__subtitle {
+  margin: 0.15rem 0 0; font-size: var(--font-size-sm, 0.8125rem);
+  color: var(--text-secondary, #9aa0a6);
+}
+.gallery-intro__desc {
+  margin: var(--space-sm, 0.5rem) 0 0;
+  font-size: var(--font-size-sm, 0.875rem); line-height: 1.55;
+  color: var(--text-primary, #d7d7dd);
+}
+.gallery-intro .gallery-strip { margin-top: var(--space-md, 0.75rem); }
+/* The strip's own title duplicates the card's title/subtitle here — drop it. */
+.gallery-intro .gallery-strip__title { display: none; }
+.gallery-intro__hint {
+  margin: var(--space-sm, 0.5rem) 0 0;
+  font-size: var(--font-size-xs, 0.75rem); line-height: 1.5;
+  color: var(--text-secondary, #9aa0a6);
+}
+.gallery-intro .gallery-start { margin-top: var(--space-md, 0.75rem); text-align: left; }
+
 /* ---- the strip (thumbnails in a chat card) ---- */
 .gallery-strip { position: relative; width: 100%; margin-top: var(--space-sm, 0.5rem); }
 .gallery-strip__title {
