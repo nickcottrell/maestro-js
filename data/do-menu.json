@@ -1,7 +1,7 @@
 {
   "generated_by": "core/do-menu.py",
   "note": "Generated from playbook/*.yaml + deployments.yaml. Do not hand-edit.",
-  "count": 6,
+  "count": 8,
   "ops": [
     {
       "id": "cube",
@@ -20,6 +20,24 @@
         "height": 768
       },
       "cuesheet_path": "playbook/cube.yaml"
+    },
+    {
+      "id": "canon",
+      "label": "Canon",
+      "icon": "🎛",
+      "order": 5,
+      "parent": null,
+      "description": "Curate the portfolio canon and preview the résumé and case studies.",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": "http://localhost:4103/canon",
+      "url_public": null,
+      "panel": {
+        "width": 1280,
+        "height": 820
+      },
+      "cuesheet_path": "playbook/canon.yaml"
     },
     {
       "id": "scratch",
@@ -58,6 +76,24 @@
         "height": 760
       },
       "cuesheet_path": "playbook/arcade.yaml"
+    },
+    {
+      "id": "voice-tuner",
+      "label": "Voice Tuner",
+      "icon": "🎚️",
+      "order": 8,
+      "parent": null,
+      "description": "Shape the governed neural voice. The register ladder (chill / mid / peak), the three per-band levers (exaggeration, pace, loudness) as ranges, the capabilities that bind an envelope to a set of tasks/tools, and the tags-to-policy bridge. Opens the tuner UI in its own window against the local cue-vox.",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": "http://localhost:3000/tune",
+      "url_public": null,
+      "panel": {
+        "width": 620,
+        "height": 880
+      },
+      "cuesheet_path": "playbook/voice-tuner.yaml"
     },
     {
       "id": "wander",
