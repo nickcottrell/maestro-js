@@ -1,7 +1,7 @@
 {
   "generated_by": "core/do-menu.py",
   "note": "Generated from playbook/*.yaml + deployments.yaml. Do not hand-edit.",
-  "count": 8,
+  "count": 11,
   "ops": [
     {
       "id": "cube",
@@ -9,7 +9,7 @@
       "icon": "🖌",
       "order": 4,
       "parent": null,
-      "description": "Curation surface for settled-but-evolving work — IP, portfolio, grounded research. Stack the receipts.",
+      "description": "Curate settled-but-evolving work and stack the receipts.",
       "surfaces": [
         "local"
       ],
@@ -27,7 +27,7 @@
       "icon": "🎛",
       "order": 5,
       "parent": null,
-      "description": "Curate the portfolio canon and preview the résumé and case studies.",
+      "description": "Curate the portfolio canon, résumé, and case studies.",
       "surfaces": [
         "local"
       ],
@@ -45,7 +45,7 @@
       "icon": "📝",
       "order": 6,
       "parent": null,
-      "description": "The windowed-lease Note drop. Mint a code (Drop Code / mint-scratch.sh), open the drop on your phone, jot a note — it lands in the pull inbox as untrusted inbound, never a direct write.",
+      "description": "Mint a code, open the drop on your phone, jot a note to the inbox.",
       "surfaces": [
         "local",
         "public"
@@ -64,7 +64,7 @@
       "icon": "🎮",
       "order": 7,
       "parent": null,
-      "description": "VRGB games on the open substrate. The public surface is a browser arcade — client-side ports of the bash ROMs, playable from a phone. The local surface is the full bash arcade (all 13 games, real cue-mem token emission), pulling from local as it does now.",
+      "description": "VRGB games on the open substrate.",
       "surfaces": [
         "local",
         "public"
@@ -83,7 +83,7 @@
       "icon": "🎚️",
       "order": 8,
       "parent": null,
-      "description": "Shape the governed neural voice. The register ladder (chill / mid / peak), the three per-band levers (exaggeration, pace, loudness) as ranges, the capabilities that bind an envelope to a set of tasks/tools, and the tags-to-policy bridge. Opens the tuner UI in its own window against the local cue-vox.",
+      "description": "Shape the governed neural voice.",
       "surfaces": [
         "local"
       ],
@@ -96,16 +96,35 @@
       "cuesheet_path": "playbook/voice-tuner.yaml"
     },
     {
+      "id": "meris",
+      "label": "Meris",
+      "icon": "🗺️",
+      "order": 9,
+      "parent": null,
+      "description": "Pin investment theses to a map and track them along the horizon.",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": "http://127.0.0.1:3003/",
+      "url_public": null,
+      "panel": {
+        "width": 1200,
+        "height": 800
+      },
+      "cuesheet_path": "playbook/meris.yaml"
+    },
+    {
       "id": "wander",
       "label": "Wander",
       "icon": "🎧",
       "order": 20,
       "parent": null,
-      "description": "Tape deck -- play a mounted media object, comment against the timestamp, wrap the session into summarized takes.",
+      "description": "Play a rendered doc, comment on the moment, wrap it into takes.",
       "surfaces": [
+        "local",
         "public"
       ],
-      "url_local": null,
+      "url_local": "http://127.0.0.1:5055/",
       "url_public": "https://nickcottrell.github.io/wander/",
       "panel": {
         "width": 521,
@@ -119,7 +138,7 @@
       "icon": "📊",
       "order": 21,
       "parent": null,
-      "description": "The shared-surface board -- tracks, notes, sliders. Public demo build (root URL reserved for production).",
+      "description": "The shared-surface board: tracks, notes, and sliders.",
       "surfaces": [
         "local",
         "public"
@@ -133,12 +152,49 @@
       "cuesheet_path": "playbook/pipeline.yaml"
     },
     {
+      "id": "spacetime",
+      "label": "Spacetime",
+      "icon": "🌍",
+      "order": 22,
+      "parent": null,
+      "description": "One clock from the stars to Earth's surface: stars, solar system, Earth and Moon, real sun and time.",
+      "surfaces": [
+        "local",
+        "public"
+      ],
+      "url_local": "http://127.0.0.1:3031/",
+      "url_public": "https://nickcottrell.github.io/spacetime/",
+      "panel": {
+        "width": 1120,
+        "height": 780
+      },
+      "cuesheet_path": null
+    },
+    {
+      "id": "unfold",
+      "label": "Unfold",
+      "icon": "🌐",
+      "order": 22,
+      "parent": null,
+      "description": "An interdimensional menagerie.",
+      "surfaces": [
+        "local"
+      ],
+      "url_local": "http://127.0.0.1:8777/cloud.html",
+      "url_public": null,
+      "panel": {
+        "width": 900,
+        "height": 820
+      },
+      "cuesheet_path": "playbook/unfold.yaml"
+    },
+    {
       "id": "runtime-lab",
       "label": "Runtime Lab",
       "icon": "📡",
       "order": 23,
       "parent": null,
-      "description": "Monitor -- observe the live infer pipeline over the maestro-inference channel.",
+      "description": "Watch the live infer pipeline.",
       "surfaces": [
         "public"
       ],
