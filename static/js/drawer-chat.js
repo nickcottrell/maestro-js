@@ -17,6 +17,7 @@ import {
   createToken,
   getToken,
   heatToken,
+  listTokens,
   pushBuffer,
 } from "./tokens.js";
 
@@ -1768,6 +1769,25 @@ function cuevaultSetCap(t) { try { if (t) localStorage.setItem(CUEVAULT_CAP_KEY,
 function cuevaultBroker() { try { return (localStorage.getItem(CUEVAULT_BROKER_KEY) || CUEVAULT_BROKER_DEFAULT).replace(/\/+$/, ""); } catch (e) { return CUEVAULT_BROKER_DEFAULT; } }
 function cuevaultSetBroker(url) { try { if (url) localStorage.setItem(CUEVAULT_BROKER_KEY, url.replace(/\/+$/, "")); } catch (e) { /* storage off */ } }
 
+// The live cue-mem slice sent with every paired turn (layer 2 of 3: identity /
+// CONTEXT / ask). Heat is the budget -- listTokens already ranks by current
+// temperature, so we take the hottest warm+ tokens, cap the count, and format a
+// compact block the model reads. Empty string when nothing is warm, so cascade
+// simply skips the layer. Serialized here, composed server-side in cascade.py.
+const CUEMEM_MIN_TEMP = 40;   // warm floor -- cold tokens are noise, not context
+const CUEMEM_MAX_ITEMS = 12;  // a budget, not the whole DB
+function cueMemContext() {
+  let hot;
+  try { hot = listTokens({ min_temp: CUEMEM_MIN_TEMP }); } catch (e) { return ""; }
+  if (!hot || !hot.length) return "";
+  const lines = hot.slice(0, CUEMEM_MAX_ITEMS).map(function (t) {
+    const temp = Math.round(t.current_temperature || 0);
+    const val = (t.value == null || t.value === "") ? "" : (": " + String(t.value));
+    return "[" + temp + "°] " + (t.label || t.token_id) + val;
+  });
+  return "Live working context (hottest first; thermal heat = relevance):\n" + lines.join("\n");
+}
+
 // Trade a pairing code for a capability token. Throws on transport failure (no
 // broker reachable); returns {ok:false,error} on a refusal the broker answered.
 async function cuevaultPairRequest(code) {
@@ -1940,10 +1960,15 @@ function registerTools() {
         // A card-hosted model streams off the SD card -- the first reply can take
         // minutes. Say so on the drawer status so the wait never looks like a hang.
         setModelLabel("warming up the local model…");
+        // Push the live cue-mem slice alongside the ask. The broker keeps the
+        // raw prompt for the vault take; cascade composes instructions + context
+        // + prompt. Omitted when nothing is warm.
+        const context = cueMemContext();
+        const payload = context ? { prompt: prompt, context: context } : { prompt: prompt };
         const r = await fetch(cuevaultBroker() + "/api/infer", {
           method: "POST",
           headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-          body: JSON.stringify({ prompt: prompt }),
+          body: JSON.stringify(payload),
         });
         if (r.status === 401) {
           cuevaultSetCap("");
@@ -3162,6 +3187,31 @@ async function sendText(text) {
 
   appendCard("user", text);
   chime("affirmative");
+
+  // PAIRED = a full switch. The moment a local model is paired, the deterministic
+  // chassis below (tape deck, demo deck, intents, scripted fallback, WebLLM) is
+  // bypassed entirely: every turn goes straight to the selected local model via
+  // /api/infer, which prepends the terminal-managed instruction layer. Here the
+  // INSTRUCTIONS are the surface, not the JS. Unpaired keeps the funnel below,
+  // untouched. deep_infer owns the round-trip (401 re-pair, unreachable, vault
+  // tail) so this reuses it rather than duplicating the door.
+  if (cuevaultCap()) {
+    setState("thinking");
+    try {
+      const res = await callTool("deep_infer", { prompt: text }, { userText: text });
+      appendCard("assistant", (res && res.text) || "No reply from the local model.");
+    } catch (e) {
+      log.error("paired deep_infer threw", e);
+      appendCard("assistant", "Something went sideways reaching the local model.");
+    }
+    lastUserText = text;
+    silenceLoops();
+    setState("ready");
+    chime("ping");
+    log.info("paired · routed straight to the local model (deterministic chassis bypassed)");
+    log.groupEnd();
+    return;
+  }
 
   // Tape Deck comment capture: this turn IS the note. Record it back to the
   // deck, ack, and stop — no model turn.
