@@ -96,14 +96,15 @@ const DEMO_PATH = "./data/demo.json?v=v0.6.15";
 console.log("%c drawer-chat " + BUILD + " ", "background:#7d2fb4;color:#fff;font-weight:700;padding:3px 8px;border-radius:4px");
 log.boot("module loaded · BUILD " + BUILD);
 
-// ---------- Inference panel feed (new pipeline → runtime-lab.html) ----------
-// The panel is a pure monitor; the chat is the source of truth. We push two
+// ---------- Inference panel feed (new pipeline → runtime-lab repo / Monitor) ----------
+// The panel is a pure monitor; the chat is the source of truth. We push a few
 // message kinds over a BroadcastChannel (same-origin, works across the popped
-// panel window): per-reply "served" events and a periodic "snapshot" of the
-// Virtual DB + counters. The panel renders whatever arrives. This NEVER touches
-// the reply path — broadcasting failures are swallowed.
+// panel window): per-reply "served" events, per-paired-turn "paired" events,
+// and a periodic "snapshot" of the Virtual DB + counters. The panel renders
+// whatever arrives. This NEVER touches the reply path — broadcasting failures
+// are swallowed.
 const panelBus = (typeof BroadcastChannel !== "undefined") ? new BroadcastChannel("maestro-inference") : null;
-const panelMetrics = { queries: 0, db: 0, fresh: 0, tool: 0 };
+const panelMetrics = { queries: 0, db: 0, fresh: 0, tool: 0, paired: 0 };
 
 function panelEmit(msg) { if (panelBus) { try { panelBus.postMessage(msg); } catch (e) { /* closed */ } } }
 
@@ -127,6 +128,25 @@ function panelServed(res) {
     spectral: d.spectral || null,
     risk: d.risk || null,
     hits: (res.hits || []).map((h) => ({ canonical: h.record.canonical, why: h.why, score: h.score })),
+  });
+  panelSnapshot();
+}
+
+// A paired turn bypasses the local infer pipeline entirely — it goes straight
+// to the local model via /api/infer, so it never reaches panelServed and the
+// Monitor would sit frozen while paired. Emit a distinct "paired" event (its
+// own counter, kept OUT of the db/fresh/tool triple so those rates stay honest
+// about the LOCAL pipeline) plus a refreshed snapshot so the paired count rides
+// along. data = deep_infer's { ok, model, saved, tools_used }.
+function panelPaired(prompt, data) {
+  const d = data || {};
+  panelMetrics.paired++;
+  panelEmit({
+    kind: "paired",
+    prompt: String(prompt || "").slice(0, 160),
+    model: d.model || "",
+    tools: (d.tools_used || []).map((t) => t && t.name).filter(Boolean),
+    saved: d.saved || "",
   });
   panelSnapshot();
 }
@@ -3208,6 +3228,10 @@ async function sendText(text) {
       out = (res && res.ok && res.result && typeof res.result.text === "string")
         ? res.result.text
         : ("Local model error: " + ((res && res.error) || "no reply") + ".");
+      // Reflect the paired turn on the Monitor (the local infer pipeline is
+      // bypassed, so this is the only signal it gets while paired).
+      const data = res && res.ok && res.result ? res.result.data : null;
+      if (data && data.ok) panelPaired(text, data);
     } catch (e) {
       log.error("paired deep_infer threw", e);
       out = "Something went sideways reaching the local model.";
