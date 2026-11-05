@@ -98,6 +98,8 @@
   // -----------------------------------------------------------------
   var substrateCache = null;
   var cuesheetsCache = null;
+  var rawMenuCache = null;   // the do-menu.json ops, kept so the menu can rebuild
+                             // with current paired state (url_local vs url_public)
   var substrateReady = false;
   var readyCallbacks = [];
 
@@ -113,9 +115,15 @@
         var s = { slug: o.id, name: o.label, icon: o.icon, order: o.order,
                   description: o.description };
         if (o.cuesheet_path) { s.path = o.cuesheet_path; }
-        if (o.url_public) {
+        // Paired -> open the REAL local surface (the pipeline op's url_local is
+        // the live dashboard on localhost:5050); unpaired -> the public demo URL.
+        // Pairing flips every op that has a local twin to the real thing.
+        var paired = false;
+        try { paired = !!localStorage.getItem('cuevault:cap'); } catch (e) {}
+        var url = (paired && o.url_local) ? o.url_local : o.url_public;
+        if (url) {
           var p = o.panel || {};
-          s.panel = { url: o.url_public, width: p.width || 600,
+          s.panel = { url: url, width: p.width || 600,
                       height: p.height || 400, title: o.label };
         }
         return s;
@@ -137,7 +145,8 @@
     var bust = (typeof window !== 'undefined' && window.MAESTRO_JS && window.MAESTRO_JS.version) || 'dev';
     var c = fetch('data/do-menu.json?v=' + bust).then(function(r) {
       return r.ok ? r.json() : { ops: [] };
-    }).then(doMenuToSheets).catch(function() { return { cuesheets: [] }; });
+    }).then(function(menu) { rawMenuCache = menu; return doMenuToSheets(menu); })
+      .catch(function() { return { cuesheets: [] }; });
     return Promise.all([s, c]).then(function(results) {
       substrateCache = results[0] || {};
       cuesheetsCache = results[1] || { cuesheets: [] };
@@ -287,7 +296,11 @@
 
         case 'cuesheet_list':
           onSubstrateReady(function() {
-            var sheets = (cuesheetsCache && cuesheetsCache.cuesheets) || [];
+            // Rebuild from the raw menu each open so paired state is CURRENT:
+            // pairing after page load must flip Pipeline to the real dashboard
+            // (url_local) without a reload.
+            var built = rawMenuCache ? doMenuToSheets(rawMenuCache) : cuesheetsCache;
+            var sheets = (built && built.cuesheets) || [];
             dispatch('cuesheet_list_result', { sheets: sheets });
           });
           break;

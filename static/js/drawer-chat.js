@@ -1984,8 +1984,12 @@ function registerTools() {
         }
         // A successful round-trip confirms the pairing is live.
         cuevaultStatus("connected", "Connected · deep_infer answered.");
+        // Surface any C2D2 tools the model called, hottest-first, as a dim lead
+        // line so the agent loop is visible, not hidden behind the prose.
+        const names = (body.tools_used || []).map(function (t) { return t && t.name; }).filter(Boolean);
+        const head = names.length ? "_→ " + names.join(" · ") + "_\n\n" : "";
         const tail = body.saved ? "\n\n_landed in vault as " + body.saved + "_" : "";
-        return { text: body.reply + tail, data: { ok: true, model: body.model, saved: body.saved } };
+        return { text: head + body.reply + tail, data: { ok: true, model: body.model, saved: body.saved, tools_used: body.tools_used } };
       } catch (e) {
         cuevaultStatus("unreachable", "Can't reach your model at " + cuevaultBroker().replace(/^https?:\/\//, "") + ".");
         cuevaultOpenPair();
@@ -3197,17 +3201,30 @@ async function sendText(text) {
   // tail) so this reuses it rather than duplicating the door.
   if (cuevaultCap()) {
     setState("thinking");
+    let out = "";
     try {
+      // callTool wraps the handler return: { ok, result } | { ok:false, error }.
       const res = await callTool("deep_infer", { prompt: text }, { userText: text });
-      appendCard("assistant", (res && res.text) || "No reply from the local model.");
+      out = (res && res.ok && res.result && typeof res.result.text === "string")
+        ? res.result.text
+        : ("Local model error: " + ((res && res.error) || "no reply") + ".");
     } catch (e) {
       log.error("paired deep_infer threw", e);
-      appendCard("assistant", "Something went sideways reaching the local model.");
+      out = "Something went sideways reaching the local model.";
     }
+    appendCard("assistant", out);
     lastUserText = text;
     silenceLoops();
-    setState("ready");
-    chime("ping");
+    // Speak the reply on the same TTS path the unpaired flow uses, so paired mode
+    // isn't mute. On end (or when TTS is off/unavailable) fall back to ready+ping.
+    if (out && isTTSEnabled() && typeof window !== "undefined" && window.speechSynthesis) {
+      setState("speaking");
+      await ttsSpeak(out);
+      setState("ready");
+    } else {
+      setState("ready");
+      chime("ping");
+    }
     log.info("paired · routed straight to the local model (deterministic chassis bypassed)");
     log.groupEnd();
     return;
