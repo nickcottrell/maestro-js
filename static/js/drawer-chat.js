@@ -42,6 +42,7 @@ import * as inferFlux from "./infer/flux.js";
 import * as inferCodec from "./infer/codec.js";
 import * as inferPolicies from "./infer/policies.js";
 import * as inferSummary from "./infer/summary.js?v=v0.6.56";
+import * as inferPool from "./infer/pool.js?v=v0.6.56";
 
 // Continuity: the subject of the last self-contained chat turn. Follow-ups with
 // a pronoun resolve against it ("is it reversible?" + "entropy"). Stays stable
@@ -211,6 +212,26 @@ function panelPaired(prompt, data) {
 // the cache; #6 primes the cache so #7 (the same canonical) hits it. Latency is
 // captured per check so the panel shows the perf story: tools are instant, the
 // model is enrichment.
+// Narrate the bench into the chat window itself, so hitting "Run" on the Monitor
+// plays the test out as a live conversation: each check's question lands as a
+// user turn, the pipeline's answer as the agent's reply — and BOTH are spoken,
+// awaited so the exchange paces like real speech (question, run the check,
+// answer, next). The step watchdog resets per check, so the speaking pause is
+// safe. The Monitor still gets the green/red out of band.
+async function benchSpeak(role, text) {
+  const line = (text && String(text).trim()) ? String(text) : "(no reply)";
+  appendCard(role, line);
+  silenceLoops();
+  if (isTTSEnabled() && typeof window !== "undefined" && window.speechSynthesis) {
+    setState("speaking");
+    try { await ttsSpeak(line); } catch (e) { /* speech is best-effort */ }
+    setState("ready");
+  }
+}
+function benchSay(line) { return benchSpeak("assistant", line); }
+function benchAsk(q) { return benchSpeak("user", q); }
+function benchAnswer(text) { return benchSpeak("assistant", text); }
+
 const SUITE = [
   { q: "hi", label: "greeting · fast path", check: (r) => r.source === "fast" },
   { q: "what's hot right now?", label: "tool · what's hot", check: (r) => r.source === "tool" && r.decision.tool === "whats_hot" },
@@ -226,9 +247,11 @@ const SUITE = [
 async function runLocalSuite() {
   log.beat("run-suite · LOCAL · " + SUITE.length + " checks");
   panelEmit({ kind: "suite-start", total: SUITE.length, mode: "local" });
+  await benchSay("Running the benchmark — " + SUITE.length + " checks against the local pipeline.");
   let topic = null, passed = 0;
   for (let i = 0; i < SUITE.length; i++) {
     const c = SUITE[i];
+    await benchAsk(c.q);
     const r0 = inferResolve.resolve(c.q, topic);
     let res;
     const t0 = (typeof performance !== "undefined") ? performance.now() : Date.now();
@@ -248,6 +271,7 @@ async function runLocalSuite() {
     if (!r0.followup && (res.decision.via === "0.5b" || res.decision.via === "fallback") && res.decision.canonical) topic = res.decision.canonical;
     let pass = false; try { pass = !!c.check(res); } catch (e) { pass = false; }
     if (pass) passed++;
+    await benchAnswer(res.reply);
     console.log("%c[suite] " + (pass ? "✓" : "✗") + " " + c.label + " — \"" + c.q + "\" → " + res.source + " " + ms + "ms",
       "color:" + (pass ? "#2f9e5f" : "#b4452f") + ";font-weight:600");
     panelEmit({ kind: "suite-step", i: i, label: c.label, q: c.q, pass: pass, source: res.source, ms: ms });
@@ -257,6 +281,7 @@ async function runLocalSuite() {
     panelServed(res);
   }
   panelEmit({ kind: "suite-done", passed: passed, total: SUITE.length, mode: "local" });
+  await benchSay(passed + " of " + SUITE.length + " green.");
   console.log("%c[suite] " + passed + "/" + SUITE.length + " green", "background:" + (passed === SUITE.length ? "#2f9e5f" : "#8a6d00") + ";color:#fff;font-weight:700;padding:2px 6px;border-radius:4px");
   return passed;
 }
@@ -276,9 +301,11 @@ const PAIRED_SUITE = [
 async function runPairedSuite() {
   log.beat("run-suite · PAIRED · " + PAIRED_SUITE.length + " checks");
   panelEmit({ kind: "suite-start", total: PAIRED_SUITE.length, mode: "paired" });
+  await benchSay("Running the benchmark — " + PAIRED_SUITE.length + " checks against the paired model.");
   let passed = 0;
   for (let i = 0; i < PAIRED_SUITE.length; i++) {
     const c = PAIRED_SUITE[i];
+    await benchAsk(c.q);
     const t0 = (typeof performance !== "undefined") ? performance.now() : Date.now();
     let r = { ok: false, text: "", tools: [], model: "" };
     try {
@@ -293,6 +320,7 @@ async function runPairedSuite() {
     const ms = Math.round(((typeof performance !== "undefined") ? performance.now() : Date.now()) - t0);
     let pass = false; try { pass = !!c.check(r); } catch (e) { pass = false; }
     if (pass) passed++;
+    await benchAnswer(r.text);
     const source = r.model || "paired";
     console.log("%c[suite·paired] " + (pass ? "✓" : "✗") + " " + c.label + " → " + source + " " + ms + "ms"
       + (r.tools.length ? " ⟨" + r.tools.join(",") + "⟩" : ""), "color:" + (pass ? "#2f9e5f" : "#b4452f") + ";font-weight:600");
@@ -301,6 +329,7 @@ async function runPairedSuite() {
     panelPaired(c.q, { ok: r.ok, model: r.model, saved: null, tools_used: r.tools.map((n) => ({ name: n })) });
   }
   panelEmit({ kind: "suite-done", passed: passed, total: PAIRED_SUITE.length, mode: "paired" });
+  await benchSay(passed + " of " + PAIRED_SUITE.length + " green.");
   log.info("paired suite · " + passed + "/" + PAIRED_SUITE.length);
   return passed;
 }
@@ -1403,6 +1432,7 @@ function showEngineRetry() {
     panelSnapshot();
     if (ok && tier === "dual") inferSummary.start((rec, n) => {
       panelEmit({ kind: "rollup", entries: n, summary: (rec && rec.content) || "" });
+      inferPool.mint(rec, n, poolEnv()); // bake the summary onto the card (T0 mints)
       panelSnapshot();
     });
     _engineRetrying = false;
@@ -1892,6 +1922,11 @@ function cuevaultSetCap(t) { try { if (t) localStorage.setItem(CUEVAULT_CAP_KEY,
 function cuevaultBroker() { try { return (localStorage.getItem(CUEVAULT_BROKER_KEY) || CUEVAULT_BROKER_DEFAULT).replace(/\/+$/, ""); } catch (e) { return CUEVAULT_BROKER_DEFAULT; } }
 function cuevaultSetBroker(url) { try { if (url) localStorage.setItem(CUEVAULT_BROKER_KEY, url.replace(/\/+$/, "")); } catch (e) { /* storage off */ } }
 
+// The env the T0 pool needs to mint-to / pull-from the card: broker + capability
+// + the session fingerprint. model is the LOCAL webllm that baked the summary
+// (T0 minted it here, not the paired engine). Empty cap => unpaired => no-op.
+function poolEnv() { return { broker: cuevaultBroker(), cap: cuevaultCap(), session: _sessionHex, model: "webllm-local" }; }
+
 // The live cue-mem slice sent with every paired turn (layer 2 of 3: identity /
 // CONTEXT / ask). Heat is the budget -- listTokens already ranks by current
 // temperature, so we take the hottest warm+ tokens, cap the count, and format a
@@ -2115,6 +2150,9 @@ function registerTools() {
         }
         // A successful round-trip confirms the pairing is live.
         cuevaultStatus("connected", "Connected · deep_infer answered.");
+        // Pull the card's live TTL pool back into memory so WebLLM reasons over
+        // the baked summaries. Throttled inside sync(); fire-and-forget.
+        inferPool.sync(poolEnv()).catch(function () { /* card out / offline */ });
         // Surface any C2D2 tools the model called, hottest-first, as a dim lead
         // line so the agent loop is visible, not hidden behind the prose.
         const names = (body.tools_used || []).map(function (t) { return t && t.name; }).filter(Boolean);
@@ -3738,6 +3776,7 @@ async function main() {
       // less honest than a clean feature-loss. The per-turn realtime log stays.
       if (ok && tier === "dual") inferSummary.start((rec, n) => {
         panelEmit({ kind: "rollup", entries: n, summary: (rec && rec.content) || "" });
+        inferPool.mint(rec, n, poolEnv()); // bake the summary onto the card (T0 mints)
         panelSnapshot();
       });
       else if (ok) log.info("rolling-summary heartbeat OFF · tier=" + tier + " (no 1.5B; per-turn log only)");
