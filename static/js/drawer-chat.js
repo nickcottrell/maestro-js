@@ -230,8 +230,16 @@ async function runSuite() {
     const r0 = inferResolve.resolve(c.q, topic);
     let res;
     const t0 = (typeof performance !== "undefined") ? performance.now() : Date.now();
-    try { res = await pipeline.run(r0.text, { tools: pipelineTools(r0.text), regexRoute: routeToTool, systemPreamble: lineOnePreamble() }); }
-    catch (e) { res = { source: "error", decision: {}, reply: "" }; }
+    // Race each check against a timeout: a model-dependent check (#6/#7) can hang
+    // on the in-browser engine while it is still downloading (or in paired mode,
+    // when the local model may never have been loaded). Without this cap the loop
+    // stalls and suite-done never fires — the Monitor sits at "running…" forever.
+    try {
+      res = await Promise.race([
+        pipeline.run(r0.text, { tools: pipelineTools(r0.text), regexRoute: routeToTool, systemPreamble: lineOnePreamble() }),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("check timed out")), 15000)),
+      ]);
+    } catch (e) { res = { source: "error", decision: {}, reply: "" }; }
     const ms = Math.round(((typeof performance !== "undefined") ? performance.now() : Date.now()) - t0);
     res.decision = res.decision || {};
     res.resolved = r0.followup ? { from: c.q, to: r0.text } : null;
