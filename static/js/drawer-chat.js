@@ -132,20 +132,29 @@ function openPanelBus(name) {
 }
 
 // Resolve the session hex from the broker, (re)key the channel to it, and repaint
-// the swatch. Best-effort: any failure keeps the base channel + clears the hex.
+// the swatch. Only a PAIRED window joins the hex channel; unpaired stays on base
+// (and never pokes localhost, so the public demo is quiet). Best-effort: any
+// failure keeps the base channel + clears the hex.
 async function syncSessionChannel() {
   let hex = "";
-  try {
-    const r = await fetch(cuevaultBroker() + "/health", { cache: "no-store" });
-    const b = await r.json();
-    if (b && b.slot_armed && b.session) hex = String(b.session);
-  } catch (e) { /* no broker reachable → base channel (public demo) */ }
+  if (cuevaultCap()) {
+    try {
+      const r = await fetch(cuevaultBroker() + "/health", { cache: "no-store" });
+      const b = await r.json();
+      if (b && b.slot_armed && b.session) hex = String(b.session);
+    } catch (e) { /* broker unreachable → base channel */ }
+  }
   _sessionHex = hex;
   openPanelBus(hex ? PANEL_CHANNEL_BASE + ":" + hex : PANEL_CHANNEL_BASE);
   if (typeof cuevaultRenderPills === "function") cuevaultRenderPills();
 }
 
-openPanelBus(PANEL_CHANNEL_BASE);   // base now; syncSessionChannel upgrades to the hex channel
+// Bootstrap the channel at MODULE LOAD — NOT behind engine-load — so the reverse
+// channel (Monitor's Run Test) and paired-turn feed work even while the model is
+// still downloading or has degraded to scripted. Reopens on the 10s rotation poll.
+openPanelBus(PANEL_CHANNEL_BASE);
+syncSessionChannel();
+setInterval(syncSessionChannel, 10000);
 
 function panelSnapshot() {
   panelEmit({ kind: "snapshot", db: inferDB.snapshot(), metrics: Object.assign({}, panelMetrics), engine: inferEngine.isReady(), embed: inferEmbed.status(), steer: inferEmbed.steerReady(), pairing: { paired: !!cuevaultCap(), broker: cuevaultBroker() } });
@@ -3664,10 +3673,6 @@ async function main() {
       if (!ok && inferEngine.breakerTripped()) showEngineRetry();
       setInterval(panelSnapshot, 1500); // keep the Inference panel live
       panelSnapshot();
-      // Key the panel channel to the broker's session fingerprint, and re-poll so
-      // a broker restart / re-pair (new hex) rekeys both windows within ~10s.
-      syncSessionChannel();
-      setInterval(syncSessionChannel, 10000);
       // Rolling summary (read-repair heartbeat) is the 1.5B's job: it consolidates
       // the cache on a beat into a temporally-neutral summary. With no 1.5B
       // resident, skip the heartbeat entirely — running it weakly on the 0.5B is
