@@ -21,6 +21,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Stamp every ?v= cache-bust token with this commit's sha, so a deploy
+      # always busts stale assets with zero hand-editing. Operates on the
+      # artifact only — the committed tree keeps its placeholder tokens.
+      - name: Stamp cache-bust tokens
+        run: bin/stamp-cachebust.sh "${GITHUB_SHA::7}"
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
