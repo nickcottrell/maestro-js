@@ -103,10 +103,49 @@ log.boot("module loaded · BUILD " + BUILD);
 // and a periodic "snapshot" of the Virtual DB + counters. The panel renders
 // whatever arrives. This NEVER touches the reply path — broadcasting failures
 // are swallowed.
-const panelBus = (typeof BroadcastChannel !== "undefined") ? new BroadcastChannel("maestro-inference") : null;
+const PANEL_CHANNEL_BASE = "maestro-inference";
+let panelBus = null;            // (re)opened by openPanelBus — keyed by the session hex when paired
+let panelChannelName = "";
+let _sessionHex = "";           // the live pairing-session fingerprint (its own color + the channel key)
 const panelMetrics = { queries: 0, db: 0, fresh: 0, tool: 0, paired: 0 };
 
 function panelEmit(msg) { if (panelBus) { try { panelBus.postMessage(msg); } catch (e) { /* closed */ } } }
+
+// The panel channel is KEYED BY THE SESSION HEX when paired, so a window on one
+// paired session physically cannot hear another session's traffic — the lock is
+// the namespace, not just a compared field. The hex is the broker's rotating
+// fingerprint (GET /health); unpaired/unreachable falls back to the base name so
+// the public no-broker demo still works. Reopened whenever the hex rotates.
+function onPanelBusMessage(e) {
+  const m = e.data || {};
+  if (m.kind === "panel-hello") panelSnapshot();
+  else if (m.kind === "run-suite") runSuite();
+}
+
+function openPanelBus(name) {
+  if (typeof BroadcastChannel === "undefined" || name === panelChannelName) return;
+  try { if (panelBus) panelBus.close(); } catch (e) { /* already closed */ }
+  panelBus = new BroadcastChannel(name);
+  panelBus.onmessage = onPanelBusMessage;
+  panelChannelName = name;
+  log.info("panel channel · " + name);
+}
+
+// Resolve the session hex from the broker, (re)key the channel to it, and repaint
+// the swatch. Best-effort: any failure keeps the base channel + clears the hex.
+async function syncSessionChannel() {
+  let hex = "";
+  try {
+    const r = await fetch(cuevaultBroker() + "/health", { cache: "no-store" });
+    const b = await r.json();
+    if (b && b.slot_armed && b.session) hex = String(b.session);
+  } catch (e) { /* no broker reachable → base channel (public demo) */ }
+  _sessionHex = hex;
+  openPanelBus(hex ? PANEL_CHANNEL_BASE + ":" + hex : PANEL_CHANNEL_BASE);
+  if (typeof cuevaultRenderPills === "function") cuevaultRenderPills();
+}
+
+openPanelBus(PANEL_CHANNEL_BASE);   // base now; syncSessionChannel upgrades to the hex channel
 
 function panelSnapshot() {
   panelEmit({ kind: "snapshot", db: inferDB.snapshot(), metrics: Object.assign({}, panelMetrics), engine: inferEngine.isReady(), embed: inferEmbed.status(), steer: inferEmbed.steerReady(), pairing: { paired: !!cuevaultCap(), broker: cuevaultBroker() } });
@@ -205,11 +244,7 @@ async function runSuite() {
 if (typeof window !== "undefined") window.InferSuite = { run: runSuite };
 
 // The panel says hello when it opens (→ snapshot) and can trigger the suite.
-if (panelBus) panelBus.onmessage = (e) => {
-  const m = e.data || {};
-  if (m.kind === "panel-hello") panelSnapshot();
-  else if (m.kind === "run-suite") runSuite();
-};
+// The handler is onPanelBusMessage, (re)attached by openPanelBus on each rekey.
 
 // ---------- tool steer descriptors (the op-package analog) ----------
 // Each tool ships a short, HONEST description of what it's for. Embedded into
@@ -1839,6 +1874,7 @@ function cuevaultStatus(state, text) {
   cuevaultPairStatus(text, kind);
   cuevaultRenderPills();
   panelEmit({ kind: "pairing", state: state, text: text || "", paired: !!cuevaultCap(), broker: cuevaultBroker() });
+  syncSessionChannel();  // pair/unpair rotates relevance of the hex → rekey the channel + repaint the swatch
 }
 
 // Connection pills in the drawer status row (Wander-style): a live "Connected"
@@ -1850,10 +1886,17 @@ function cuevaultRenderPills() {
   if (!host) return;
   const endpoint = cuevaultBroker().replace(/^https?:\/\//, "");
   if (cuevaultCap()) {
+    // The session swatch: the hex IS a color, so same-color across windows = same
+    // locked network, at a glance. Shown only once the broker's fingerprint lands.
+    const swatch = _sessionHex
+      ? '<span class="conn-pill conn-pill--link" title="Secure session fingerprint — match this across windows">'
+        + '<span class="conn-pill__dot" style="background:#' + _sessionHex + '"></span>#' + _sessionHex + '</span>'
+      : "";
     host.innerHTML =
       '<button type="button" class="conn-pill conn-pill--on" id="cuevaultDisconnect" title="Disconnect from your local model">'
       + '<span class="conn-pill__dot"></span>Connected</button>'
-      + '<span class="conn-pill conn-pill--link" title="Paired to your local model">' + endpoint + '</span>';
+      + '<span class="conn-pill conn-pill--link" title="Paired to your local model">' + endpoint + '</span>'
+      + swatch;
     const dc = document.getElementById("cuevaultDisconnect");
     if (dc) dc.addEventListener("click", cuevaultUnpair);
   } else {
@@ -3621,6 +3664,10 @@ async function main() {
       if (!ok && inferEngine.breakerTripped()) showEngineRetry();
       setInterval(panelSnapshot, 1500); // keep the Inference panel live
       panelSnapshot();
+      // Key the panel channel to the broker's session fingerprint, and re-poll so
+      // a broker restart / re-pair (new hex) rekeys both windows within ~10s.
+      syncSessionChannel();
+      setInterval(syncSessionChannel, 10000);
       // Rolling summary (read-repair heartbeat) is the 1.5B's job: it consolidates
       // the cache on a beat into a temporally-neutral summary. With no 1.5B
       // resident, skip the heartbeat entirely — running it weakly on the 0.5B is
