@@ -221,9 +221,11 @@ const SUITE = [
   { q: "what does Nick do?", label: "cache · repeat hit", check: (r) => r.source === "db" },
 ];
 
-async function runSuite() {
-  log.beat("run-suite · " + SUITE.length + " checks");
-  panelEmit({ kind: "suite-start", total: SUITE.length });
+// LOCAL suite: exercises the in-browser infer pipeline (routes + cache). Runs
+// when unpaired. When paired, runSuite dispatches to runPairedSuite instead.
+async function runLocalSuite() {
+  log.beat("run-suite · LOCAL · " + SUITE.length + " checks");
+  panelEmit({ kind: "suite-start", total: SUITE.length, mode: "local" });
   let topic = null, passed = 0;
   for (let i = 0; i < SUITE.length; i++) {
     const c = SUITE[i];
@@ -254,9 +256,58 @@ async function runSuite() {
     // suite runs "off the books" and the data views never see the test traffic.
     panelServed(res);
   }
-  panelEmit({ kind: "suite-done", passed: passed, total: SUITE.length });
+  panelEmit({ kind: "suite-done", passed: passed, total: SUITE.length, mode: "local" });
   console.log("%c[suite] " + passed + "/" + SUITE.length + " green", "background:" + (passed === SUITE.length ? "#2f9e5f" : "#8a6d00") + ";color:#fff;font-weight:700;padding:2px 6px;border-radius:4px");
   return passed;
+}
+
+// PAIRED suite: when a local model is connected, the bench runs against THAT
+// model through the broker (deep_infer → /api/infer → cascade + the C2D2 MCP
+// shelf), not the in-browser pipeline. Checks are lenient — the paired model is
+// a real 14B doing non-deterministic tool-calling, so we assert "answered" and
+// "a tool fired", not an exact route. Each check is capped (the card-hosted
+// model can take a minute on a cold first reply) so the suite always completes.
+const PAIRED_SUITE = [
+  { q: "In one short sentence, say hello.", label: "round-trip · model answers", check: (r) => !!(r.ok && r.text) },
+  { q: "Use your tools to report the current git branch of this repo.", label: "mcp · a tool fires", check: (r) => (r.tools || []).length > 0 },
+  { q: "Use a tool to tell me today's date.", label: "mcp · tool fires again", check: (r) => (r.tools || []).length > 0 },
+];
+
+async function runPairedSuite() {
+  log.beat("run-suite · PAIRED · " + PAIRED_SUITE.length + " checks");
+  panelEmit({ kind: "suite-start", total: PAIRED_SUITE.length, mode: "paired" });
+  let passed = 0;
+  for (let i = 0; i < PAIRED_SUITE.length; i++) {
+    const c = PAIRED_SUITE[i];
+    const t0 = (typeof performance !== "undefined") ? performance.now() : Date.now();
+    let r = { ok: false, text: "", tools: [], model: "" };
+    try {
+      const res = await Promise.race([
+        callTool("deep_infer", { prompt: c.q }, { userText: c.q }),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("paired check timed out")), 120000)),
+      ]);
+      const d = (res && res.ok && res.result) ? (res.result.data || {}) : {};
+      r = { ok: !!(res && res.ok && d.ok), text: (res && res.result && res.result.text) || "",
+            tools: (d.tools_used || []).map((t) => t && t.name).filter(Boolean), model: d.model || "" };
+    } catch (e) { /* r stays failed */ }
+    const ms = Math.round(((typeof performance !== "undefined") ? performance.now() : Date.now()) - t0);
+    let pass = false; try { pass = !!c.check(r); } catch (e) { pass = false; }
+    if (pass) passed++;
+    const source = r.model || "paired";
+    console.log("%c[suite·paired] " + (pass ? "✓" : "✗") + " " + c.label + " → " + source + " " + ms + "ms"
+      + (r.tools.length ? " ⟨" + r.tools.join(",") + "⟩" : ""), "color:" + (pass ? "#2f9e5f" : "#b4452f") + ";font-weight:600");
+    panelEmit({ kind: "suite-step", i: i, label: c.label, q: c.q, pass: pass, source: source, ms: ms });
+    // Feed the Monitor's paired log + counter exactly like a real paired turn.
+    panelPaired(c.q, { ok: r.ok, model: r.model, saved: null, tools_used: r.tools.map((n) => ({ name: n })) });
+  }
+  panelEmit({ kind: "suite-done", passed: passed, total: PAIRED_SUITE.length, mode: "paired" });
+  log.info("paired suite · " + passed + "/" + PAIRED_SUITE.length);
+  return passed;
+}
+
+// Dispatcher: paired → bench the connected local model; else the in-browser pipeline.
+async function runSuite() {
+  return cuevaultCap() ? runPairedSuite() : runLocalSuite();
 }
 if (typeof window !== "undefined") window.InferSuite = { run: runSuite };
 
