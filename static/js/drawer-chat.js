@@ -86,9 +86,13 @@ function snrHex(snr) {
   const hue = 168;
   const sat = 0.18 + 0.52 * s;            // 18%..70%
   const light = 0.30 + 0.28 * s;          // 30%..58%
-  return hslToHex(hue, sat, light);
+  return snrHslToHex(hue, sat, light);
 }
-function hslToHex(h, s, l) {
+// named snrHslToHex (not hslToHex): this takes s/l as 0..1 fractions, while the
+// pre-existing hslToHex (~line 1342) takes 0..100 percentages. TWO top-level
+// functions with the same name is a FATAL module-parse error — it broke
+// drawer-chat.js entirely on prod across v0.10.0–v0.10.2. Keep the names distinct.
+function snrHslToHex(h, s, l) {
   const c = (1 - Math.abs(2 * l - 1)) * s;
   const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
   const m = l - c / 2;
