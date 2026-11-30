@@ -1612,6 +1612,113 @@ function silenceLoops() {
   }
 }
 
+// Start the generation ambience: the thinking/working loops that fill the dead
+// air while a reply is being produced (mirrors cue-vox's gap fill). app.js owns
+// the <audio> elements (both already `.loop = true`) and plays `thinking` on
+// setState("thinking"); we ALSO kick `working` so the ambience is the full
+// cue-vox set, not just the single thinking tone. Gated behind the audio-unlock
+// (playSound no-ops on a locked context and swallows its own play() rejection),
+// so this can never throw. silenceLoops() stops both when the reply lands.
+function startLoops() {
+  if (typeof window === "undefined" || typeof window.playSound !== "function") return;
+  try {
+    window.playSound("thinking");
+    window.playSound("working");
+  } catch (e) { /* locked / missing — never block the reply */ }
+}
+
+// ---------- audio + speech unlock (first user gesture) ----------
+//
+// Browsers (Safari especially) block Audio playback AND speechSynthesis until a
+// user gesture. app.js already primes the SFX <audio> set on the first
+// click/keydown (unlockSfx). This ALSO primes speechSynthesis: Safari loads
+// voices async and keeps the synth queue locked until a gesture, so the first
+// real TTS can silently drop. On the first pointerdown/keydown we: (1) poke
+// app.js's SFX unlock if it hasn't fired, (2) resume + prime the speech queue
+// with a muted zero-length utterance, and (3) kick a voices load, waiting for
+// `voiceschanged` on Safari. Everything here is best-effort and swallowed — a
+// failure to unlock audio NEVER blocks the text reply (TTS is additive).
+let _audioUnlocked = false;
+function unlockAudioAndSpeech() {
+  if (_audioUnlocked) return;
+  _audioUnlocked = true;
+  try {
+    // 1. SFX layer — app.js exposes unlockSfx() (classic script global). It also
+    // self-wires on first gesture, but call it here so order never matters.
+    if (typeof window !== "undefined" && typeof window.unlockSfx === "function") {
+      window.unlockSfx();
+    }
+  } catch (e) { /* ignore */ }
+  try {
+    // 2. speechSynthesis — resume the queue and push a silent primer so the
+    // first real utterance isn't eaten. Guarded: absent on some browsers.
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      try { window.speechSynthesis.resume(); } catch (e) { /* ignore */ }
+      try {
+        const u = new SpeechSynthesisUtterance(" ");
+        u.volume = 0;
+        window.speechSynthesis.speak(u);
+      } catch (e) { /* ignore */ }
+      // 3. Voices load async on Safari — initTTS wires voiceschanged + re-picks.
+      // Kick a getVoices() now; if empty, wait once for voiceschanged, with a
+      // timed fallback so we never sit forever. TTS still works if this no-ops.
+      try {
+        const voices = window.speechSynthesis.getVoices() || [];
+        const reinit = () => { try { initTTS(); } catch (e) { /* ignore */ } };
+        if (!voices.length) {
+          let done = false;
+          const once = () => { if (done) return; done = true; reinit(); };
+          window.speechSynthesis.addEventListener("voiceschanged", once, { once: true });
+          setTimeout(once, 1500); // fallback: don't wait on a never-firing event
+        } else {
+          reinit();
+        }
+      } catch (e) { /* ignore */ }
+    }
+  } catch (e) { /* ignore */ }
+  log.beat("audio + speech unlocked on first gesture");
+}
+if (typeof window !== "undefined") {
+  // First gesture only (passive, once). pointerdown covers tap/click/stylus;
+  // keydown covers typing-first visitors. send() also calls unlockAudioAndSpeech
+  // directly so a programmatic/voice send still primes.
+  const _unlockOpts = { once: true, passive: true };
+  window.addEventListener("pointerdown", unlockAudioAndSpeech, _unlockOpts);
+  window.addEventListener("keydown", unlockAudioAndSpeech, _unlockOpts);
+}
+
+// ---------- defensive timeout wrapper (NEVER HANG) ----------
+//
+// Any await in the reply path that could stall when there is NO WebGPU engine —
+// pipeline.run, an inferEngine/embed inference, a model load, a stray network
+// fetch — is raced against this cap so it degrades to a scripted reply instead
+// of leaving Dot silent. On Safari the engine throws fast (engine.generate
+// rejects when !ready), but this makes the guarantee structural rather than
+// relying on every internal path being well-behaved. The timeout path REJECTS;
+// callers catch and fall to scriptedReply, then setState('ready').
+function withTimeout(promise, ms, label) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const t = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error((label || "operation") + " timed out after " + ms + "ms"));
+    }, ms);
+    Promise.resolve(promise).then(
+      (v) => { if (settled) return; settled = true; clearTimeout(t); resolve(v); },
+      (e) => { if (settled) return; settled = true; clearTimeout(t); reject(e); }
+    );
+  });
+}
+
+// Cap for the local in-browser reply path. Generous enough that a real 0.5B
+// turn on a slow device still lands, short enough that a stalled await on a
+// no-WebGPU browser degrades to scripted FAST (a few seconds, not a dead turn).
+const REPLY_TIMEOUT_MS = 8000;
+// Hard ceiling around the WHOLE generateReply call (belt + suspenders over the
+// per-stage cap). On timeout sendText renders a scripted floor + ready.
+const SEND_TIMEOUT_MS = 12000;
+
 // ---------- send pipeline ----------
 
 // ---------- model tool-calling (Layer 3) ----------
@@ -2767,13 +2874,16 @@ async function generateReply(userText) {
     // transcript): no tool routing, no 0.5B fast lane, no cache — so follow-ups
     // ("how does she react?") stay on the passage instead of hitting a track
     // tool or babbling generically. We assume piece-mode for the whole window.
-    const res = await pipeline.run(queryText, {
+    // NEVER HANG: race the pipeline against a cap. On a no-WebGPU browser the
+    // engine rejects fast, but a stray fetch/embed inference could still stall;
+    // the timeout rejects into the catch below → scripted floor + ready.
+    const res = await withTimeout(pipeline.run(queryText, {
       tools: inPiece ? {} : pipelineTools(queryText),
       regexRoute: inPiece ? null : routeToTool,
       systemPreamble: inPiece ? pieceDiscussPreamble() : lineOnePreamble(),
       forceRoute: inPiece ? "realtime" : undefined,
       expansive: inPiece,   // a reading deserves 2–4 real sentences, not a terse core
-    });
+    }), REPLY_TIMEOUT_MS, "pipeline.run");
     res.resolved = r0.followup ? { from: userText, to: queryText } : null;
     const d = res.decision || {};
     console.log("[reply] " + res.source + (res.hit ? "·cache" : "") + " · route=" + d.route + " r" + d.rating + " #" + (d.tags || []).join(",") + " · " + (res.reply || "").length + " chars");
@@ -3512,6 +3622,11 @@ async function sendText(text) {
   if (!text || !text.trim()) return;
   text = text.trim();
 
+  // A send IS a user gesture — prime audio + speech here too so a programmatic
+  // or voice-driven send (which may not have come through the gesture listener)
+  // still unlocks SFX + TTS before we chime/speak this turn. No-op if already done.
+  unlockAudioAndSpeech();
+
   const mode = modelHandle && !modelHandle.scriptedOnly ? "live" : "scripted";
   log.group("user message · " + text.length + " chars · mode=" + mode);
   log.info("text: " + (text.length > 80 ? text.slice(0, 77) + "…" : text));
@@ -3593,21 +3708,34 @@ async function sendText(text) {
   heatToken("ctx_setting_instructions", "token_read");
 
   setState("thinking");
+  // Fill the dead air while the reply is produced — the full thinking/working
+  // ambience (cue-vox's gap set), stopped by silenceLoops() once it lands.
+  startLoops();
 
   let reply;
   try {
-    reply = await generateReply(text);
+    // NEVER HANG: a hard ceiling around the whole reply path (over the per-stage
+    // cap in generateReply). If it ever stalls — no WebGPU, a wedged await — the
+    // timeout rejects into the catch, which routes the user's text through the
+    // scripted floor for a visible, in-voice reply and returns to ready.
+    reply = await withTimeout(generateReply(text), SEND_TIMEOUT_MS, "generateReply");
     // Record this turn for the next turn's reflex repeat-detection — set AFTER
     // generateReply has consumed the prior value.
     lastUserText = text;
   } catch (e) {
-    log.error("generateReply threw", e);
-    reply = "Something went sideways. Type 'help' for substrate commands.";
+    log.error("generateReply threw or timed out — scripted floor", e);
+    lastUserText = text;
+    // NEVER EMPTY: fall to the scripted intent router (in-voice deflection that
+    // offers a way forward: schedule · reach Nick · what's hot). Guard that too —
+    // if even scripted fails, a hardcoded non-empty line still renders.
+    try { reply = scriptedReply(text); } catch (e2) { reply = ""; }
+    if (!reply || !reply.trim()) {
+      reply = "I'm here — I can get you to Nick, book a call, or show you what's hot. What do you need?";
+    }
     silenceLoops();
-    setState("error");
     chime("error");
-    setTimeout(() => setState("ready"), 1500);
     appendCard("assistant", reply);
+    setState("ready");
     log.groupEnd();
     return;
   }
@@ -3644,10 +3772,15 @@ async function sendText(text) {
 
   // TTS the reply if available. Dot reads "speaking 0s, 1s, …" via the
   // lifted timer while it plays. On end (or if TTS is unavailable), drop
-  // back to ready with a soft ping.
+  // back to ready with a soft ping. The text already rendered above (appendCard),
+  // so TTS is additive — it can NEVER block the visible reply. We also cap the
+  // speak await: on Safari a locked/stalled synth queue might never fire onend,
+  // which would strand Dot in "speaking"; the cap guarantees we return to ready.
   if (isTTSEnabled() && typeof window !== "undefined" && window.speechSynthesis) {
     setState("speaking");
-    await ttsSpeak(reply);
+    const speakCap = Math.max(8000, Math.min(60000, reply.length * 90));
+    try { await withTimeout(ttsSpeak(reply), speakCap, "tts"); }
+    catch (e) { log.warn("TTS stalled or failed — returning to ready", e); }
     setState("ready");
   } else {
     setState("ready");
