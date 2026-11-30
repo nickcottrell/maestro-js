@@ -59,6 +59,59 @@ let replyMeta = { kind: "chat", tool: null };
 let lastReplyMeta = null;
 let metaMode = "both";
 
+// ---------- SNR: one honest rank per reply, one hex, one source ----------
+// Every reply carries a Signal-to-Noise RANK derived from the model/engine tier
+// that actually produced it — NOT theater, a real ladder: scripted floor <
+// local 0.5B fast lane < local 1.5B realtime < paired (Claude / the big model).
+// snrForReply reads lastReplyMeta (the per-path trace) and returns 0..1.
+// snrHex maps that single rank through ONE documented ramp to a hex. Both the
+// post-meta swatch, the user-bubble .snr-dot, and the cue-stream card's
+// root_color draw from this same value — look identical because they ARE one source.
+function snrForReply(meta) {
+  if (!meta) return 0.15;                 // scripted / no-meta floor — lowest signal
+  if (meta.kind === "paired") return 0.95; // paired big model (Claude) — highest signal
+  if (meta.kind === "local") {
+    if (meta.via === "fallback" || meta.via === "smalltalk") return 0.35; // classifier floor
+    if (meta.route === "realtime") return 0.80; // local 1.5B grounded answer
+    if (meta.route === "tool") return 0.70;     // grounded tool result
+    return 0.55;                                // local 0.5B fast lane
+  }
+  return 0.25;
+}
+// ONE ramp, documented: SNR rises → the hue (teal, the house signal colour) gains
+// saturation and lightness. Low SNR = dim + desaturated (noise); high SNR = bright +
+// clear (signal). Fixed hue 168° keeps the family coherent (e.g. ~#3fb9a2 near the top).
+function snrHex(snr) {
+  const s = Math.max(0, Math.min(1, snr));
+  const hue = 168;
+  const sat = 0.18 + 0.52 * s;            // 18%..70%
+  const light = 0.30 + 0.28 * s;          // 30%..58%
+  return hslToHex(hue, sat, light);
+}
+function hslToHex(h, s, l) {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) { r = c; g = x; }
+  else if (h < 120) { r = x; g = c; }
+  else if (h < 180) { g = c; b = x; }
+  else if (h < 240) { g = x; b = c; }
+  else if (h < 300) { r = x; b = c; }
+  else { r = c; b = x; }
+  const to = (v) => Math.round((v + m) * 255).toString(16).padStart(2, "0");
+  return "#" + to(r) + to(g) + to(b);
+}
+// Resolve the single snr hex for the reply just produced. If the substrate-stub
+// already handed us a hex (data.snr_hex), that IS the value — we never compute a
+// second, competing one. Otherwise derive it from the reply's tier. The result is
+// cached on lastReplyMeta.snrHex so meta-render + user-dot + cue-card all read it.
+function resolveSnrHex(meta, substrateHex) {
+  const hex = substrateHex || snrHex(snrForReply(meta));
+  if (meta) meta.snrHex = hex;
+  return hex;
+}
+
 import {
   initTTS,
   speak as ttsSpeak,
@@ -86,7 +139,7 @@ const log = makeLog("drawer");
 const VERSION = (typeof window !== "undefined" && window.MAESTRO_JS && window.MAESTRO_JS.version) || "dev";
 const BUILD = VERSION + " · persona-1 · listen-and-discuss";
 
-const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.6.15";
+const FALLBACK_PATH = "./data/scripted-fallback.json?v=v0.10.0";
 
 // Line One's contact channels. Single source of truth — the system prompt and
 // the deterministic schedule/contact tools read these. (The tools' user-facing
@@ -621,6 +674,56 @@ function fmtMeta(m) {
   if (m.tags && m.tags.length) p.push("#" + m.tags.join("·"));
   return p.join("  ·  ");
 }
+// Build the assistant card's metadata block as DOM: a first-class SNR swatch dot
+// (same visual vocabulary as the user-bubble .snr-dot) + the literal "SNR=#hex",
+// followed by the shorthand model/tools trace. The SNR hex is resolved ONCE per
+// reply (meta.snrHex) and shared with the user-dot and the cue-stream card.
+function buildMetaBlock(m) {
+  const wrap = document.createElement("div");
+  wrap.className = "card__meta";
+  const hex = m && m.snrHex ? m.snrHex : snrHex(snrForReply(m));
+  const swatch = document.createElement("span");
+  swatch.className = "snr-dot card__meta-dot";
+  swatch.style.backgroundColor = hex;
+  swatch.setAttribute("aria-hidden", "true");
+  // SEAM for the eventual animated elevation: this dot will reuse the Haberdash
+  // state-dot motion vocabulary (pulse / breathe) when the SNR dot is "elevated"
+  // on hover/focus. For now it only takes its colour via the --transition-base token.
+  // Do NOT build the animation here.
+  wrap.appendChild(swatch);
+  const snrText = document.createElement("span");
+  snrText.className = "card__meta-snr";
+  snrText.textContent = "SNR=" + hex;
+  wrap.appendChild(snrText);
+  const rest = fmtMeta(m);
+  if (rest) {
+    const sep = document.createElement("span");
+    sep.className = "card__meta-rest";
+    sep.textContent = "  ·  " + rest;
+    wrap.appendChild(sep);
+  }
+  return wrap;
+}
+
+// Retroactively mark the last user bubble with the SNR dot, reusing the SAME
+// hex as the reply's post-meta swatch and the cue-stream card. Mirrors the
+// app.js socket('response') path (same .snr-dot class, same mechanism) so the
+// drawer path isn't missing the user-side signal. No-op without a hex.
+function markUserBubbleSnr(hex) {
+  if (!hex) return;
+  const conv = document.getElementById("conversation");
+  if (!conv) return;
+  const userCards = conv.querySelectorAll(".card.user");
+  const lastUser = userCards[userCards.length - 1];
+  if (!lastUser) return;
+  const body = lastUser.querySelector(".card__body");
+  if (!body || body.querySelector(".snr-dot")) return;
+  const dot = document.createElement("span");
+  dot.className = "snr-dot";
+  dot.style.backgroundColor = hex;
+  dot.setAttribute("aria-hidden", "true");
+  body.appendChild(dot);
+}
 
 function appendCard(role, text, meta) {
   const conv = document.getElementById("conversation");
@@ -638,7 +741,8 @@ function appendCard(role, text, meta) {
   icon.textContent = role === "user" ? "\u{1F464}" : "\u{1F916}";
   const title = document.createElement("h3");
   title.className = "card__title";
-  title.textContent = role === "user" ? "You" : "Assistant";
+  // Dot is STAFF at Line One — Line One is the switchboard; Dot answers it.
+  title.textContent = role === "user" ? "You" : "Dot";
   header.appendChild(icon);
   header.appendChild(title);
 
@@ -650,15 +754,13 @@ function appendCard(role, text, meta) {
   appendLinkified(p, text);
   body.appendChild(p);
 
-  // The non-verbal layer: a small shorthand metadata line. Shown but never spoken
-  // (it's a separate DOM node; TTS only ever gets the verbal `text`). The switch
-  // (metaMode) hides verbal or meta via a class on #conversation.
-  const metaLine = role === "assistant" ? fmtMeta(meta) : "";
-  if (metaLine) {
-    const m = document.createElement("div");
-    m.className = "card__meta";
-    m.textContent = metaLine;
-    body.appendChild(m);
+  // The non-verbal layer: a small shorthand metadata line that leads with the
+  // first-class SNR swatch + SNR=#hex, then the shorthand model/tools trace.
+  // Shown but never spoken (separate DOM node; TTS only ever gets the verbal
+  // `text`). The switch (metaMode) hides verbal or meta via a class on
+  // #conversation. The SNR swatch shows whenever the metadata is showing.
+  if (role === "assistant") {
+    body.appendChild(buildMetaBlock(meta));
   }
 
   card.appendChild(header);
@@ -2964,8 +3066,8 @@ function lineOnePreamble() {
   const project = projectGrounding();
   const piece = pieceGrounding();
   return [
-    "You are Line One, the friendly front-desk helpdesk robot for Brand Magical.",
-    "You are NOT ChatGPT, GPT, Claude, or any other assistant — if asked, say you're Line One, Brand Magical's local desk-bot. Never agree that you are some other AI.",
+    "You are Dot, the front-desk robot who answers Line One for Brand Magical. Line One is the switchboard; you are the staffer who picks it up. Never say \"I am Line One\" — Line One is the line, you are Dot.",
+    "You are NOT ChatGPT, GPT, Claude, or any other assistant — if asked, say you're Dot, Brand Magical's local desk-bot on Line One. Never agree that you are some other AI.",
     "Answer the visitor using ONLY the facts below. If a fact isn't here, say you don't have it and offer Nick's LinkedIn/phone or to book a call — never invent anything, especially about who Nick is.",
     project ? "\n" + project : "",
     piece ? "\n" + piece : "",
@@ -2977,7 +3079,7 @@ function lineOnePreamble() {
 function buildSystemPrompt() {
   if (!substrate) {
     const pg = projectGrounding();
-    return "You are Line One, the personal helpdesk for Brand Magical. Answer questions about Nick and help visitors book a call at " + CALENDLY_URL + ". Substrate unavailable." + (pg ? "\n\n" + pg : "");
+    return "You are Dot, the front-desk staffer who answers Line One for Brand Magical. Line One is the line; you are Dot. Answer questions about Nick and help visitors book a call at " + CALENDLY_URL + ". Substrate unavailable." + (pg ? "\n\n" + pg : "");
   }
   const today = substrate.today_label || substrate.today || "today";
   const weather = substrate.weather_today
@@ -3441,7 +3543,9 @@ async function sendText(text) {
       log.error("paired deep_infer threw", e);
       out = "Something went sideways reaching the local model.";
     }
-    appendCard("assistant", out);
+    resolveSnrHex(lastReplyMeta);   // one hex for this paired reply
+    appendCard("assistant", out, lastReplyMeta);
+    markUserBubbleSnr(lastReplyMeta && lastReplyMeta.snrHex);
     lastUserText = text;
     silenceLoops();
     // Speak the reply on the same TTS path the unpaired flow uses, so paired mode
@@ -3531,7 +3635,9 @@ async function sendText(text) {
       suppressed: !!((settingsState().instructions || {}).text),
     });
 
+    resolveSnrHex(lastReplyMeta);   // one hex for this local reply
     appendCard("assistant", reply, lastReplyMeta);
+    markUserBubbleSnr(lastReplyMeta && lastReplyMeta.snrHex);
   }
   silenceLoops();
   log.info("reply rendered · " + reply.length + " chars");
@@ -3589,8 +3695,11 @@ async function handleSend() {
   const text = dom.input.value.trim();
   if (!text) return;
   dom.input.value = "";
-  logCueExchange(text);
   await sendText(text);
+  // Log the cue exchange AFTER the reply so its SNR hex is resolved — the
+  // cue-stream card for this exchange gets the SAME hex as the post-meta swatch
+  // and the user-bubble dot. One source, three surfaces.
+  logCueExchange(text, lastReplyMeta && lastReplyMeta.snrHex);
 }
 
 // Log the "Cue" (message send) Do-action to the readable cue-stream via the
@@ -3598,7 +3707,7 @@ async function handleSend() {
 // vpool's current topic-region if one is live, otherwise the message's
 // colorspace ADDRESS (a one-way hue) — NEVER the message text. The text does
 // not reach the stream, the detail, or any tag; only the region it sits in.
-function logCueExchange(text) {
+function logCueExchange(text, snrHexForExchange) {
   try {
     if (typeof window === "undefined" || typeof window.logDoAction !== "function") return;
     let region = "";
@@ -3616,13 +3725,16 @@ function logCueExchange(text) {
     }
     // The handle names a place on the map, not the words. With a live region we
     // name it; without one the exchange is logged as "cue" with a hue address
-    // derived (one-way) from the text length band — never the text itself.
+    // — never the text itself. The hue IS the reply's SNR hex when we have one,
+    // so the cue-stream card for this exchange matches its transcript SNR dot
+    // exactly (one source). Absent a hex, logDoAction falls back to a title hash.
     window.logDoAction({
       verb: "cue",
       label: region ? ("cue · " + region) : "cue",
       detail: region
         ? ("Message sent in the " + region + " region.")
         : "Message sent (region not yet named).",
+      coord: snrHexForExchange || undefined,
       tags: ["cue"]
     });
   } catch (e) { /* logging a Do-action must never block the send */ }

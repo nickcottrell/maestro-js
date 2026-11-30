@@ -315,6 +315,22 @@ body {
   opacity: 0.9;
 }
 
+/* First-class SNR swatch inside the assistant metadata line. Same dot vocabulary
+   as the user-bubble .snr-dot, but inline (not corner-pinned). Colour is set per
+   reply from the single SNR hex; the transition token carries the quiet colour
+   change. SEAM: the eventual animated elevation (pulse/breathe) lives here. */
+.card__meta-dot {
+  position: static;
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 0.4em;
+  opacity: 0.85;
+  transition: background-color var(--transition-base, 0.3s ease), opacity var(--transition-base, 0.3s ease);
+}
+.card__meta-snr {
+  vertical-align: middle;
+}
+
 /* ============================================
    CARD ACTIONS (user cards: mute + pin)
    ============================================ */

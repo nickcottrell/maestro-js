@@ -17,7 +17,7 @@
          If the console's first line doesn't show this number, you're on stale
          code — hard-reload or open a fresh tab. -->
     <script>
-      window.MAESTRO_JS = { version: "v0.9.0", built: "2026-11-29" };
+      window.MAESTRO_JS = { version: "v0.10.0", built: "2026-11-30" };
       console.log(
         "%c BUILD " + window.MAESTRO_JS.version +
         " %c " + window.MAESTRO_JS.built + " ",
@@ -48,7 +48,7 @@
     <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.6.22">
 
     <!-- Layout/Structure (cue-vox-specific) -->
-    <link rel="stylesheet" href="static/css/style.css?v=v0.8.0">
+    <link rel="stylesheet" href="static/css/style.css?v=v0.10.0">
 
     <!-- Gallery strip + lightbox (portfolio slideshows, ported from cue-vox) -->
     <link rel="stylesheet" href="static/css/gallery.css?v=v0.6.34">
@@ -304,6 +304,6 @@
     <!-- Drawer chat wiring (Ninja B owns; binds drawer to substrate-stub + WebLLM + voice).
          voice.js (TTS + push-to-talk) loads once as a module import of this file, so
          window.SpectraVoice and the drawer share a single instance/state. -->
-    <script type="module" src="static/js/drawer-chat.js?v=v0.9.0"></script>
+    <script type="module" src="static/js/drawer-chat.js?v=v0.10.0"></script>
 </body>
 </html>
