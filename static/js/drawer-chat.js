@@ -2281,6 +2281,14 @@ function cuevaultUnpair() {
 }
 
 function cuevaultOpenPair() {
+  // Safari / no-WebGPU: full paired mode wants WebGPU, so Dot hands off to Chrome
+  // rather than open a pairing dialog that can't deliver the full experience. The
+  // front desk (scripted floor) keeps working right here regardless. "For now" —
+  // Safari pairing can be revisited once the full paired surface is WebGPU-free.
+  if (typeof navigator !== "undefined" && !navigator.gpu) {
+    cuevaultChromeHandoff();
+    return;
+  }
   const box = document.getElementById("pairLightbox");
   if (!box) return;
   const code = document.getElementById("pairCode");
@@ -2288,6 +2296,19 @@ function cuevaultOpenPair() {
   cuevaultPairStatus("", "");
   box.style.display = "";
   if (code) setTimeout(() => code.focus(), 60);
+}
+
+// Graceful Chrome hand-off for browsers without WebGPU (Safari). Dot stays in
+// character — staff telling you where the full service lives — and best-effort
+// copies the page link. Reuses the chat card + sound/voice path; no dialog.
+function cuevaultChromeHandoff() {
+  try { if (navigator.clipboard && location && location.href) navigator.clipboard.writeText(location.href); } catch (e) { /* best-effort */ }
+  const url = (typeof location !== "undefined" && location.href) ? location.href : "this page";
+  const msg = "Pairing runs in Chrome. Full mode needs WebGPU, and Safari isn't wired for it yet — "
+    + "so I'll hold the front desk right here. Open Line One in Chrome or Edge to connect:\n" + url;
+  appendCard("assistant", msg, null);
+  try { chime("ping"); } catch (e) {}
+  try { setState("ready"); } catch (e) {}
 }
 
 function cuevaultClosePair() {
