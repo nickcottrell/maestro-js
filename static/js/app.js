@@ -13,7 +13,7 @@ const socket = (typeof window !== 'undefined' && window._spectraStubSocket)
 const drawerToggle = document.getElementById('drawerToggle');
 const drawer = document.getElementById('drawer');
 const conversation = document.getElementById('conversation');
-const stateDot = document.querySelector('.state-dot__inner');
+const stateDot = document.querySelector('.state-dot');
 const drawerStatusDot = document.getElementById('drawerStatusDot');
 const drawerStatusText = document.getElementById('drawerStatusText');
 const canvasStatus = document.getElementById('canvasStatus');
@@ -281,7 +281,7 @@ function _followUpPropose(proposal) {
   body.appendChild(question);
 
   var btnGroup = document.createElement("div");
-  btnGroup.className = "button-group";
+  btnGroup.className = "structured-question__choices";
 
   var yesBtn = document.createElement("button");
   yesBtn.className = "btn btn--primary";
@@ -1178,13 +1178,13 @@ function renderMessageContent(container, text) {
           }
         } else if (batchType === "slider") {
           // Slider -- always has a value (default 50)
-          var slider = widget.querySelector(".slider-input");
+          var slider = widget.querySelector(".slider__input");
           if (slider) {
             combinedMessage.push(question + ": " + slider.value);
           }
         } else {
           // Text input
-          var ta = widget.querySelector("textarea.text-input");
+          var ta = widget.querySelector("textarea.form__textarea");
           if (ta) {
             if (!ta.value.trim()) {
               allFilled = false;
@@ -1201,11 +1201,11 @@ function renderMessageContent(container, text) {
       var messageText = combinedMessage.join("\n");
 
       // Disable all inputs
-      container.querySelectorAll("textarea.text-input").forEach(function(ta) {
+      container.querySelectorAll("textarea.form__textarea").forEach(function(ta) {
         ta.disabled = true;
         ta.classList.add("disabled");
       });
-      container.querySelectorAll(".slider-input").forEach(function(sl) {
+      container.querySelectorAll(".slider__input").forEach(function(sl) {
         sl.disabled = true;
       });
       container.querySelectorAll(".batch-toggle").forEach(function(btn) {
@@ -1275,7 +1275,7 @@ function createYesNoQuestion(questionText) {
   container.appendChild(question);
 
   var buttonGroup = document.createElement("div");
-  buttonGroup.className = "button-group";
+  buttonGroup.className = "structured-question__choices";
   buttonGroup.style.display = "flex";
   buttonGroup.style.gap = "var(--space-sm, 0.5rem)";
   buttonGroup.style.marginTop = "var(--space-md, 0.75rem)";
@@ -1362,7 +1362,7 @@ function handleQuestionResponse(answer, buttonGroup, questionText) {
 
   // Add choice indicator after the button group
   const choiceIndicator = document.createElement('div');
-  choiceIndicator.className = 'choice-indicator';
+  choiceIndicator.className = 'structured-question__indicator';
   choiceIndicator.textContent = `Selected: ${answer}`;
 
   buttonGroup.parentNode.appendChild(choiceIndicator);
@@ -1385,7 +1385,7 @@ function createYesNoInput(inputData) {
   container.appendChild(question);
 
   var buttonGroup = document.createElement("div");
-  buttonGroup.className = "button-group";
+  buttonGroup.className = "structured-question__choices";
 
   var yesBtn = document.createElement("button");
   yesBtn.className = "btn btn--primary";
@@ -1424,7 +1424,7 @@ function createChoiceInput(inputData) {
   container.appendChild(question);
 
   var buttonGroup = document.createElement("div");
-  buttonGroup.className = "button-group";
+  buttonGroup.className = "structured-question__choices";
 
   var options = inputData.options || [];
   options.forEach(function(option) {
@@ -1463,13 +1463,13 @@ function createSemanticSlider(inputData) {
 
   // Slider container
   var sliderContainer = document.createElement("div");
-  sliderContainer.className = "slider-container";
+  sliderContainer.className = "slider slider--inline";
   sliderContainer.style.marginTop = "var(--space-md, 0.75rem)";
 
   // Scale labels (if provided)
   if (inputData.scale) {
     var lowLabel = document.createElement("div");
-    lowLabel.className = "slider-label slider-label--low";
+    lowLabel.className = "slider__end--low";
     lowLabel.textContent = inputData.scale.low || "Low";
     sliderContainer.appendChild(lowLabel);
   }
@@ -1481,14 +1481,14 @@ function createSemanticSlider(inputData) {
   slider.max = 100;
   slider.step = 1;
   slider.value = 50;
-  slider.className = "slider-input";
+  slider.className = "slider__input";
   slider.dataset.semanticLabel = inputData.semantic_label || "";
 
   sliderContainer.appendChild(slider);
 
   if (inputData.scale) {
     var highLabel = document.createElement("div");
-    highLabel.className = "slider-label slider-label--high";
+    highLabel.className = "slider__end--high";
     highLabel.textContent = inputData.scale.high || "High";
     sliderContainer.appendChild(highLabel);
   }
@@ -1555,7 +1555,7 @@ function handleSliderResponse(value, slider, submitBtn, semanticLabel, question,
 
   // Add choice indicator
   var choiceIndicator = document.createElement("div");
-  choiceIndicator.className = "choice-indicator";
+  choiceIndicator.className = "structured-question__indicator";
   choiceIndicator.textContent = "Selected: " + value + "%";
 
   slider.parentNode.parentNode.appendChild(choiceIndicator);
@@ -1589,7 +1589,7 @@ function createTextInput(inputData) {
 
   // Textarea input
   var textarea = document.createElement("textarea");
-  textarea.className = "text-input";
+  textarea.className = "form__textarea";
   textarea.placeholder = inputData.placeholder || "Enter your response...";
   textarea.rows = inputData.rows || 4;
   textarea.dataset.semanticLabel = inputData.semantic_label || "";
@@ -1654,14 +1654,14 @@ function handleTextResponse(value, textarea, submitBtn, semanticLabel, question,
 
   // Add submitted text indicator (truncated at 2 lines)
   var choiceIndicator = document.createElement("div");
-  choiceIndicator.className = "choice-indicator choice-indicator--text";
+  choiceIndicator.className = "structured-question__indicator structured-question__indicator--text";
 
   var labelEl = document.createElement("strong");
   labelEl.textContent = "Submitted: ";
   choiceIndicator.appendChild(labelEl);
 
   var textSpan = document.createElement("span");
-  textSpan.className = "submitted-text";
+  textSpan.className = "structured-question__submitted";
   textSpan.textContent = value;
   choiceIndicator.appendChild(textSpan);
 
@@ -1725,7 +1725,7 @@ function createApprovalGate(approvalData) {
 
   // Button group
   const buttonGroup = document.createElement('div');
-  buttonGroup.className = 'button-group';
+  buttonGroup.className = 'structured-question__choices';
   buttonGroup.style.marginTop = 'var(--space-md, 0.75rem)';
   buttonGroup.style.display = 'flex';
   buttonGroup.style.gap = 'var(--space-sm, 0.5rem)';
@@ -1785,7 +1785,7 @@ function handleApprovalResponse(decision, buttonGroup, approvalData) {
 
   // Add choice indicator
   const choiceIndicator = document.createElement('div');
-  choiceIndicator.className = 'choice-indicator';
+  choiceIndicator.className = 'structured-question__indicator';
   choiceIndicator.style.marginTop = 'var(--space-sm, 0.5rem)';
   choiceIndicator.innerHTML = `<strong>Decision:</strong> ${decision}`;
   buttonGroup.parentNode.appendChild(choiceIndicator);
@@ -1997,7 +1997,7 @@ function createCueCard(cueData) {
 
   // Approve/Reject buttons
   var buttonGroup = document.createElement("div");
-  buttonGroup.className = "button-group";
+  buttonGroup.className = "structured-question__choices";
   buttonGroup.style.marginTop = "var(--space-md, 0.75rem)";
   buttonGroup.style.display = "flex";
   buttonGroup.style.gap = "var(--space-sm, 0.5rem)";
@@ -2052,7 +2052,7 @@ function handleCueResponse(decision, buttonGroup, cueData) {
   }
 
   var indicator = document.createElement("div");
-  indicator.className = "choice-indicator";
+  indicator.className = "structured-question__indicator";
   indicator.innerHTML = "<strong>Decision:</strong> " + decision;
   buttonGroup.parentNode.appendChild(indicator);
 
@@ -2355,25 +2355,25 @@ function createModifierThumbnail(tokenId, sourceCard) {
   if (!data) return;
 
   var thumb = document.createElement("div");
-  thumb.className = "pinned-thumbnail";
+  thumb.className = "token-chip";
+  thumb.setAttribute("data-type", data.type);
   thumb.setAttribute("data-token-id", tokenId);
 
   var dot = document.createElement("span");
-  dot.className = "pinned-thumbnail__dot";
-  dot.setAttribute("data-type", data.type);
+  dot.className = "token-chip__dot";
   thumb.appendChild(dot);
 
   var info = document.createElement("div");
-  info.className = "pinned-thumbnail__info";
+  info.className = "token-chip__info";
 
   var label = document.createElement("p");
-  label.className = "pinned-thumbnail__label";
+  label.className = "token-chip__label";
   var formattedLabel = formatTokenLabel(data);
   label.textContent = formattedLabel;
   info.appendChild(label);
 
   var value = document.createElement("p");
-  value.className = "pinned-thumbnail__value";
+  value.className = "token-chip__value";
   // Skip value if the label already shows it (avoids double-labeling)
   var rawValue = data.value || "";
   value.textContent = (rawValue === formattedLabel) ? "" : rawValue;
@@ -2381,7 +2381,7 @@ function createModifierThumbnail(tokenId, sourceCard) {
 
   // Countdown timer
   var countdown = document.createElement("p");
-  countdown.className = "pinned-thumbnail__countdown";
+  countdown.className = "token-chip__ttl";
   countdown.textContent = "";
   info.appendChild(countdown);
 
@@ -2390,7 +2390,7 @@ function createModifierThumbnail(tokenId, sourceCard) {
   // "View in Chat" button for gallery tokens
   if (data.type === "gallery") {
     var viewBtn = document.createElement("button");
-    viewBtn.className = "pinned-thumbnail__view-btn";
+    viewBtn.className = "token-chip__view";
     viewBtn.textContent = "View in Chat";
     viewBtn.style.display = "none";
     info.appendChild(viewBtn);
@@ -2410,7 +2410,7 @@ function createModifierThumbnail(tokenId, sourceCard) {
 
   // Click countdown = mint fresh modifier (renew), click elsewhere = lightbox
   thumb.addEventListener("click", function(e) {
-    if (e.target === countdown || e.target.classList.contains("pinned-thumbnail__countdown")) {
+    if (e.target === countdown || e.target.classList.contains("token-chip__ttl")) {
       e.stopPropagation();
       socket.emit("create_modifier", { token_id: tokenId });
       return;
@@ -2444,7 +2444,7 @@ function promoteModifierThumbnail(tokenId) {
   if (!container) return;
 
   // Gather all pinned thumbnails with their remaining time
-  var thumbs = Array.prototype.slice.call(container.querySelectorAll(".pinned-thumbnail"));
+  var thumbs = Array.prototype.slice.call(container.querySelectorAll(".token-chip"));
   if (thumbs.length < 2) return;
 
   // FLIP: capture old positions
@@ -2560,7 +2560,7 @@ function startThermalCountdown(tokenId) {
       return;
     }
 
-    var countdownEl = thumb.querySelector(".pinned-thumbnail__countdown");
+    var countdownEl = thumb.querySelector(".token-chip__ttl");
     if (!countdownEl) return;
 
     // Calculate current temperature from thermal decay
@@ -2641,7 +2641,7 @@ function updateClearAllVisibility() {
 function updatePinnedTruncation() {
   var container = document.getElementById("pinnedTokens");
   if (!container) return;
-  var thumbs = container.querySelectorAll(".pinned-thumbnail");
+  var thumbs = container.querySelectorAll(".token-chip");
   var overflow = thumbs.length - PINNED_VISIBLE_MAX;
 
   // Show/hide thumbnails beyond max
@@ -2767,7 +2767,7 @@ function renderLightboxBody(container, data, editable) {
 
     if (editable) {
       var btnGroup = document.createElement("div");
-      btnGroup.className = "button-group";
+      btnGroup.className = "structured-question__choices";
       btnGroup.style.display = "flex";
       btnGroup.style.gap = "var(--space-sm, 0.5rem)";
 
@@ -2809,11 +2809,11 @@ function renderLightboxBody(container, data, editable) {
       sliderEl.max = 100;
       sliderEl.step = 1;
       sliderEl.value = data.slider_value || 50;
-      sliderEl.className = "slider-input";
+      sliderEl.className = "slider__input";
       sliderEl.style.width = "100%";
 
       var sliderValDisplay = document.createElement("div");
-      sliderValDisplay.className = "slider-value";
+      sliderValDisplay.className = "slider__value";
       sliderValDisplay.textContent = sliderEl.value + "%";
 
       sliderEl.addEventListener("input", function() {
@@ -2834,7 +2834,7 @@ function renderLightboxBody(container, data, editable) {
   } else if (data.type === "text_input") {
     if (editable) {
       var textareaEl = document.createElement("textarea");
-      textareaEl.className = "text-input";
+      textareaEl.className = "form__textarea";
       textareaEl.value = data.value || "";
       textareaEl.rows = 6;
       textareaEl.addEventListener("input", function() {
@@ -3203,7 +3203,7 @@ function sliderSemantic(n) {
 function updateThumbnailValue(tokenId, newValue) {
   var thumb = modifierTokens[tokenId];
   if (!thumb) return;
-  var valueEl = thumb.querySelector(".pinned-thumbnail__value");
+  var valueEl = thumb.querySelector(".token-chip__value");
   if (valueEl) {
     valueEl.textContent = newValue;
   }
@@ -3786,7 +3786,7 @@ socket.on("cuesheet_signoff_request", function(data) {
   body.appendChild(questionEl);
 
   var buttonGroup = document.createElement("div");
-  buttonGroup.className = "button-group";
+  buttonGroup.className = "structured-question__choices";
 
   var yesBtn = document.createElement("button");
   yesBtn.className = "btn btn--primary";
@@ -3811,7 +3811,7 @@ socket.on("cuesheet_signoff_request", function(data) {
     noBtn.classList.add("disabled");
 
     var indicator = document.createElement("div");
-    indicator.className = "choice-indicator";
+    indicator.className = "structured-question__indicator";
     indicator.textContent = "Selected: " + answer;
     buttonGroup.parentNode.appendChild(indicator);
 
@@ -5200,10 +5200,10 @@ function pinFromStream(tokenId) {
   var overlay = document.getElementById("dropOverlay");
 
   function showOverlay() {
-    if (overlay) overlay.classList.add("drop-overlay--active");
+    if (overlay) overlay.classList.add("drop-zone--active");
   }
   function hideOverlay() {
-    if (overlay) overlay.classList.remove("drop-overlay--active");
+    if (overlay) overlay.classList.remove("drop-zone--active");
   }
 
   document.body.addEventListener("dragenter", function(e) {

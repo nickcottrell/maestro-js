@@ -119,30 +119,7 @@ body {
   -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 1rem), transparent);
 }
 
-/* Drop viewer: full-screen overlay on dragover */
-.drop-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.7);
-  border: 3px dashed rgba(255, 255, 255, 0.4);
-  border-radius: 8px;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
-}
-
-.drop-overlay--active {
-  display: flex;
-}
-
-.drop-overlay__label {
-  font-size: 1.25rem;
-  color: rgba(255, 255, 255, 0.6);
-  letter-spacing: 0.05em;
-}
+/* Drop viewer overlay migrated → Haberdash .drop-zone (v0.7.0) */
 
 .conversation > * {
   margin-bottom: var(--space-lg, 1rem);
@@ -415,6 +392,7 @@ body {
   background: none;
   border: none;
   padding: 8px 0 var(--space-sm, 0.5rem);
+  letter-spacing: 0.04em;
 }
 
 .pull-trigger::before {
@@ -426,8 +404,6 @@ body {
   background: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 12L3 7h10z'/%3E%3C/svg%3E");
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 12L3 7h10z'/%3E%3C/svg%3E");
-}
-  letter-spacing: 0.04em;
 }
 
 .pull-trigger:hover {
@@ -491,24 +467,9 @@ body {
   opacity: 1;
 }
 
-/* Structured questions */
-.structured-question {
-  width: 100%;
-  margin-top: var(--space-md, 0.75rem);
-}
-
-/* First structured question doesn't need top margin */
-.card__body > .structured-question:first-child {
-  margin-top: 0;
-}
-
-.structured-question .button-group {
-  display: flex;
-  gap: var(--space-sm, 0.5rem);
-  margin-top: var(--space-md, 0.75rem);
-}
-
-/* Text paragraphs in card body */
+/* Structured question (block, choices row, indicator, submitted echo, disabled)
+   migrated → Haberdash .structured-question (v0.7.0).
+   App-specific spacing between a card__description and the question is kept. */
 .card__body > .card__description + .structured-question {
   margin-top: var(--space-lg, 1rem);
 }
@@ -517,231 +478,29 @@ body {
   margin-top: var(--space-lg, 1rem);
 }
 
-.choice-indicator {
-  margin-top: var(--space-sm, 0.5rem);
-  font-size: var(--font-size-sm, 0.875rem);
-  color: var(--text-secondary, #888);
-  text-align: right;
-}
+/* Slider migrated → Haberdash .slider / .slider--inline (v0.7.0) */
 
-.choice-indicator--text {
-  text-align: left;
-  display: block;
-  line-height: 1.4;
-}
-
-.submitted-text {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  word-wrap: break-word;
-}
-
-.structured-question .btn:disabled,
-.structured-question .btn.disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-  pointer-events: none;
-}
-
-/* Slider input */
-.slider-container {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md, 0.75rem);
-  margin-top: var(--space-md, 0.75rem);
-}
-
-.slider-label {
-  font-size: var(--font-size-sm, 0.875rem);
-  color: var(--text-secondary, #888);
-  white-space: nowrap;
-}
-
-.slider-label--low {
-  text-align: left;
-}
-
-.slider-label--high {
-  text-align: right;
-}
-
-.slider-input {
-  flex: 1;
-  height: 6px;
-  border-radius: 3px;
-  outline: none;
-  -webkit-appearance: none;
-  appearance: none;
-  background: transparent;
-}
-
-/* Webkit/Chrome track */
-.slider-input::-webkit-slider-runnable-track {
-  width: 100%;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--surface-secondary, #e0e0e0);
-  border: 1px solid var(--border, #ccc);
-}
-
-/* Firefox track */
-.slider-input::-moz-range-track {
-  width: 100%;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--surface-secondary, #e0e0e0);
-  border: 1px solid var(--border, #ccc);
-}
-
-/* Webkit/Chrome thumb */
-.slider-input::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--primary, #fff);
-  cursor: pointer;
-  border: 2px solid var(--border, rgba(255, 255, 255, 0.3));
-  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.15));
-  transition: all 0.2s ease;
-  margin-top: -7px; /* Center the thumb on the track */
-}
-
-.slider-input::-webkit-slider-thumb:hover {
-  background: var(--primary-hover, #f0f0f0);
-  box-shadow: var(--shadow-md, 0 4px 6px rgba(0, 0, 0, 0.2));
-}
-
-/* Firefox thumb */
-.slider-input::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--primary, #fff);
-  cursor: pointer;
-  border: 2px solid var(--border, rgba(255, 255, 255, 0.3));
-  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.15));
-  transition: all 0.2s ease;
-}
-
-.slider-input::-moz-range-thumb:hover {
-  background: var(--primary-hover, #f0f0f0);
-  box-shadow: var(--shadow-md, 0 4px 6px rgba(0, 0, 0, 0.2));
-}
-
-.slider-input:disabled,
-.slider-input.disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-  pointer-events: none;
-}
-
-.slider-value {
-  min-width: 50px;
-  text-align: center;
-  font-size: var(--font-size-md, 1rem);
-  font-weight: var(--font-weight-bold, 700);
-  color: var(--text, #fff);
-  padding: var(--space-xs, 0.25rem) var(--space-sm, 0.5rem);
-  background: var(--surface-secondary, rgba(255, 255, 255, 0.05));
-  border-radius: var(--radius-sm, 4px);
-}
-
-/* Text input */
+/* Text input migrated → Haberdash .form__textarea (v0.7.0).
+   The flex-column wrapper + the disabled treatment are app-specific and kept. */
 .text-input-container {
   display: flex;
   flex-direction: column;
   margin-top: var(--space-md, 0.75rem);
 }
 
-.text-input {
-  width: 100%;
+.text-input-container .form__textarea {
   min-height: 80px;
-  padding: var(--space-sm, 0.5rem) var(--space-md, 0.75rem);
-  font-family: inherit;
-  font-size: var(--font-size-md, 1rem);
-  line-height: 1.5;
-  color: var(--text, #fff);
-  background: var(--surface-secondary, rgba(255, 255, 255, 0.05));
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
-  border-radius: var(--radius-sm, 4px);
-  resize: vertical;
-  outline: none;
-  transition: all 0.2s ease;
 }
 
-.text-input::placeholder {
-  color: var(--text-secondary, #888);
-  opacity: 0.6;
-}
-
-.text-input:focus {
-  border-color: var(--primary, rgba(255, 255, 255, 0.3));
-  box-shadow: var(--shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.15));
-  background: var(--surface-secondary, rgba(255, 255, 255, 0.08));
-}
-
-.text-input:disabled,
-.text-input.disabled {
+.form__textarea:disabled,
+.form__textarea.disabled {
   opacity: 0.4;
   cursor: not-allowed;
   pointer-events: none;
   background: var(--surface-secondary, rgba(255, 255, 255, 0.02));
 }
 
-/* Approval gate */
-.approval-gate {
-  padding: var(--space-md, 0.75rem);
-  background: var(--surface-secondary, rgba(255, 255, 255, 0.03));
-  border-left: 3px solid var(--primary, rgba(255, 255, 255, 0.3));
-  border-radius: var(--radius-sm, 4px);
-}
-
-.approval-gate__title {
-  margin: 0;
-  font-size: var(--font-size-md, 1rem);
-}
-
-.approval-gate__target {
-  margin: var(--space-xs, 0.25rem) 0 0 0;
-  font-size: var(--font-size-sm, 0.875rem);
-  color: var(--text-secondary, #888);
-}
-
-.approval-gate__preview {
-  margin-top: var(--space-md, 0.75rem);
-  padding: var(--space-md, 0.75rem);
-  background: var(--surface-secondary, rgba(255, 255, 255, 0.03));
-  border-radius: var(--radius-sm, 4px);
-  font-size: var(--font-size-sm, 0.875rem);
-  max-height: 120px;
-  overflow: hidden;
-  position: relative;
-}
-
-.approval-gate__preview::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 30px;
-  background: linear-gradient(to bottom, transparent, var(--surface-secondary, rgba(255, 255, 255, 0.03)));
-  pointer-events: none;
-}
-
-.approval-gate__preview-text {
-  margin: 0;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  font-family: monospace;
-  font-size: var(--font-size-sm, 0.875rem);
-  line-height: 1.4;
-}
+/* Approval gate migrated → Haberdash .approval-gate (v0.7.0) */
 
 /* ============================================
    DRAWER STATUS
@@ -768,36 +527,7 @@ body {
   text-decoration: underline;
 }
 
-.status-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--state-idle, #888);
-}
-
-.status-dot[data-state="idle"] {
-  background: var(--state-idle, #888);
-}
-
-.status-dot[data-state="recording"] {
-  background: var(--state-recording, #ff4444);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--state-recording, #ff4444) 60%, transparent);
-}
-
-.status-dot[data-state="transcribing"] {
-  background: var(--state-transcribing, #ffd700);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--state-transcribing, #ffd700) 60%, transparent);
-}
-
-.status-dot[data-state="thinking"] {
-  background: var(--state-thinking, #4169e1);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--state-thinking, #4169e1) 60%, transparent);
-}
-
-.status-dot[data-state="speaking"] {
-  background: var(--state-speaking, #00ff00);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--state-speaking, #00ff00) 60%, transparent);
-}
+/* .status-dot migrated → Haberdash .state-dot.state-dot--sm (v0.7.0) */
 
 .status-text {
   font-size: var(--font-size-sm, 0.875rem);
@@ -935,47 +665,7 @@ body {
   padding-bottom: 2px;
 }
 
-/* ============================================
-   STATE DOT (CENTER)
-   ============================================ */
-
-.state-dot {
-  width: 100px;
-  height: 100px;
-  border-radius: 50%;
-  position: relative;
-}
-
-.state-dot__inner {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  transition: background-color 0.3s ease;
-  cursor: pointer;
-  user-select: none;
-}
-
-/* State colors */
-.state-dot__inner[data-state="idle"] {
-  background: var(--state-idle, #666);
-  border: 2px solid color-mix(in srgb, var(--state-idle, #666) 50%, white);
-}
-
-.state-dot__inner[data-state="recording"] {
-  background: var(--state-recording, #ff0000);
-}
-
-.state-dot__inner[data-state="transcribing"] {
-  background: var(--state-transcribing, #ffa500);
-}
-
-.state-dot__inner[data-state="thinking"] {
-  background: var(--state-thinking, #0080ff);
-}
-
-.state-dot__inner[data-state="speaking"] {
-  background: var(--state-speaking, #00ff00);
-}
+/* STATE DOT (CENTER + inline) migrated → Haberdash .state-dot (v0.7.0) */
 
 /* Stop audio button under dot */
 .canvas__stop-btn {
@@ -1227,7 +917,7 @@ body {
   font-weight: 600;
 }
 
-[data-mic-off] .state-dot__inner[data-state="idle"] {
+[data-mic-off] .state-dot[data-state="idle"] .state-dot__inner {
   background: var(--state-error, #e64c4c);
 }
 
@@ -1383,257 +1073,58 @@ body {
   pointer-events: auto;
 }
 
-/* ============================================
-   PINNED THUMBNAIL
-   ============================================ */
-
-.pinned-thumbnail {
-  width: 180px;
-  padding: var(--space-sm, 0.5rem) var(--space-md, 0.75rem);
-  background: var(--surface, rgba(26, 26, 26, 0.92));
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
-  border-radius: var(--radius-sm, 4px);
-  cursor: pointer;
-  opacity: 0.95;
-  transition: opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm, 0.5rem);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.2);
-  pointer-events: auto;
-}
-
-.pinned-thumbnail:hover {
-  opacity: 1;
-  border-color: var(--border-light, rgba(255, 255, 255, 0.2));
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), 0 2px 4px rgba(0, 0, 0, 0.3);
-}
-
-.pinned-thumbnail__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.pinned-thumbnail__dot[data-type="yes_no_response"] {
-  background: var(--state-speaking, #00ff00);
-}
-
-.pinned-thumbnail__dot[data-type="scalar_param"] {
-  background: var(--state-transcribing, #ffd700);
-}
-
-.pinned-thumbnail__dot[data-type="text_input"] {
-  background: var(--state-thinking, #4169e1);
-}
-
-.pinned-thumbnail__dot[data-type="approval_response"] {
-  background: var(--state-recording, #ff4444);
-}
-
-.pinned-thumbnail__dot[data-type="cue_dispatch"] {
-  background: var(--accent, rgba(100, 200, 255, 0.8));
-}
-
-.pinned-thumbnail__dot[data-type="gallery"] {
-  background: #a855f7;
-}
-
-.pinned-thumbnail__dot[data-type="cuesheet_receipt"] {
-  background: #10b981;
-}
-
-.pinned-thumbnail__info {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.pinned-thumbnail__label {
-  font-size: var(--font-size-sm, 0.875rem);
-  font-weight: var(--font-weight-bold, 700);
-  color: var(--text, #fff);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin: 0;
-}
-
-.pinned-thumbnail__value {
-  font-size: 11px;
-  color: var(--text-secondary, #888);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin: 0;
-}
-
-.pinned-thumbnail__countdown {
-  font-size: 10px;
-  color: var(--text-secondary, #888);
-  margin: 2px 0 0 0;
-  cursor: pointer;
-  opacity: 0.7;
-  transition: opacity 0.2s ease;
-}
-
-.pinned-thumbnail__countdown:hover {
-  opacity: 1;
-  color: var(--text, #fff);
-}
-
-.pinned-thumbnail__view-btn {
-  display: none;
-  font-size: 10px;
-  line-height: 1;
-  color: #a855f7;
-  background: none;
-  border: 1px solid rgba(168, 85, 247, 0.3);
-  border-radius: 3px;
-  padding: 3px 6px;
-  margin: 4px 0 0 0;
-  cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease;
-}
-
-.pinned-thumbnail__view-btn:hover {
-  background: rgba(168, 85, 247, 0.15);
-  color: #c084fc;
-}
+/* PINNED THUMBNAIL migrated → Haberdash .token-chip (v0.7.0).
+   data-type now rides the .token-chip block (was .pinned-thumbnail__dot). */
 
 /* ============================================
    LIGHTBOX MODAL
+   Base backdrop / content / header / body / footer migrated → Haberdash
+   .dialog (v0.7.0). Only the maestro-specific overrides remain:
+   - the token lightbox (#lightbox) sits ABOVE the drawer/toggle/drop-overlay,
+     is wider (960px) and taller (80vh) than the default dialog, and reserves
+     right-padding in the body for the pinned pin/export icons;
+   - the in-lightbox edit textarea (the full-height document editor).
    ============================================ */
 
-.lightbox {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  /* Above the drawer (1000) + drawer-toggle (1001) + drop-overlay (9999): a
-     modal dialog is always topmost, so the connect lightbox isn't hidden behind
-     the drawer. */
+/* A modal dialog is always topmost: above the drawer (1000), drawer-toggle
+   (1001) and drop-overlay (9999). The dialog component's default z-index is
+   too low for this app's stack. */
+.dialog {
   z-index: 10000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
-.lightbox__backdrop {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-}
-
-.lightbox__content {
-  position: relative;
+/* The token lightbox is a document surface — wider and fixed-height, unlike the
+   compact pairing dialog. */
+#lightbox .dialog__content {
   width: 94%;
   max-width: 960px;
   height: 80vh;
   max-height: 92vh;
   min-height: 320px;
-  display: flex;
-  flex-direction: column;
-  background: var(--surface, #1a1a1a);
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
-  border-radius: var(--radius-lg, 12px);
-  box-shadow: var(--shadow-lg, 0 10px 20px rgba(0, 0, 0, 0.3));
-  overflow: hidden;
 }
 
-.lightbox__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+/* Extra top room (the header overlaps the pinned icon rail) + right room in the
+   body so the pin/export icons never cover the content. */
+#lightbox .dialog__header {
   padding: 3rem 1.5rem 1.75rem 1.5rem;
-  border-bottom: 1px solid var(--border, rgba(255, 255, 255, 0.1));
-  flex-shrink: 0;
-  background: var(--surface, #1a1a1a);
-  z-index: 2;
 }
 
-.lightbox__title {
-  margin: 0;
-  font-size: var(--font-size-lg, 1.125rem);
-  font-weight: var(--font-weight-bold, 700);
-  color: var(--text-heading, var(--text, #fff));
-  letter-spacing: var(--letter-spacing-tight, -0.01em);
-}
-
-.lightbox__close {
-  background: transparent;
-  border: none;
-  color: var(--text-secondary, #888);
-  font-size: 24px;
-  cursor: pointer;
-  padding: 0;
-  line-height: 1;
-  transition: color 0.2s ease;
-}
-
-.lightbox__close:hover {
-  color: var(--text, #fff);
-}
-
-.lightbox__body {
+#lightbox .dialog__body {
   padding: 1rem 6rem 1rem 1.5rem;
-  flex: 1 1 auto;
-  overflow-y: auto;
-  min-height: 120px;
-  font-size: var(--font-size-base, 1rem);
-  line-height: var(--line-height-relaxed, 1.7);
-  -webkit-overflow-scrolling: touch;
 }
 
-.lightbox__footer {
-  display: flex;
-  gap: var(--space-sm, 0.5rem);
-  justify-content: flex-end;
-  align-items: center;
-  flex-wrap: wrap;
-  padding: var(--space-md, 0.75rem) var(--space-xl, 1.5rem);
-  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.1));
-  flex-shrink: 0;
-  background: var(--surface, #1a1a1a);
-  z-index: 2;
-  min-height: 56px;
-}
-
-/* Lightbox edit textarea */
-.lightbox__body .text-input {
-  width: 100%;
+/* The in-lightbox edit textarea: a full-height document editor, taller than the
+   base .form__textarea. */
+.dialog__body .form__textarea {
   min-height: 280px;
   max-height: 60vh;
-  resize: vertical;
-  font-family: inherit;
-  font-size: var(--font-size-base, 1rem);
-  line-height: var(--line-height-normal, 1.6);
-  padding: var(--space-md, 0.75rem);
-  background: var(--input-bg, rgba(255, 255, 255, 0.05));
-  border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
-  border-radius: var(--radius-md, 8px);
-  color: var(--text, #fff);
-  box-sizing: border-box;
-  transition: border-color var(--transition-fast, 0.15s) ease;
 }
 
-.lightbox__body .text-input:focus {
-  outline: none;
-  border-color: var(--primary, rgba(255, 255, 255, 0.3));
-}
-
-/* Responsive: full-screen modal on small viewports */
+/* Responsive: full-screen token lightbox on small viewports (the base dialog
+   already goes full-screen; this restores the icon-free padding + resets the
+   fixed height). */
 @media (max-width: 640px) {
-  .lightbox__content {
+  #lightbox .dialog__content {
     width: 100%;
     max-width: 100%;
     height: 100vh;
@@ -1643,20 +1134,12 @@ body {
     border-radius: 0;
   }
 
-  .lightbox__header {
+  #lightbox .dialog__header,
+  #lightbox .dialog__body {
     padding: var(--space-md, 0.75rem) var(--space-lg, 1rem);
   }
 
-  .lightbox__body {
-    padding: var(--space-md, 0.75rem) var(--space-lg, 1rem);
-  }
-
-  .lightbox__footer {
-    padding: var(--space-md, 0.75rem) var(--space-lg, 1rem);
-    padding-bottom: calc(var(--space-md, 0.75rem) + env(safe-area-inset-bottom, 0px));
-  }
-
-  .lightbox__body .text-input {
+  .dialog__body .form__textarea {
     min-height: 200px;
   }
 
@@ -1866,12 +1349,12 @@ body {
 }
 
 /* Lightbox-specific markdown gets more room to breathe */
-.lightbox__body .markdown-content {
+.dialog__body .markdown-content {
   font-size: var(--font-size-base, 1rem);
   line-height: var(--line-height-relaxed, 1.7);
 }
 
-.lightbox__body .card__description {
+.dialog__body .card__description {
   font-size: var(--font-size-base, 1rem);
   line-height: var(--line-height-relaxed, 1.7);
   color: var(--text, #fff);
@@ -2918,24 +2401,9 @@ body {
   color: var(--primary, var(--text, #fff));
 }
 
-/* The connect (pairing) lightbox is a small form -- override the generic
-   content box (960px / 80vh) so it fits its content instead of filling the
-   screen. */
-.cuevault-pair .lightbox__content {
-  width: 92%;
-  max-width: 420px;
-  height: auto;
-  min-height: 0;
-  max-height: 90vh;
-}
-
-.cuevault-pair .lightbox__header {
-  padding: var(--space-lg, 1.25rem) var(--space-xl, 1.5rem) var(--space-md, 1rem);
-}
-
-.cuevault-pair .lightbox__body {
-  padding: var(--space-lg, 1rem) var(--space-xl, 1.5rem);
-}
+/* The connect (pairing) lightbox is a small form. It rides the Haberdash
+   dialog --compact variant (420px) for its box; only the field-level styling
+   below is maestro-specific. */
 
 .cuevault-pair__hint {
   margin: 0 0 var(--space-md, 0.75rem);

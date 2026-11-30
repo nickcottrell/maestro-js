@@ -53,6 +53,11 @@ let lastTopic = null;
 // persona pass to decide whether the house voice is welcome on this turn.
 let lastUserText = null;
 let replyMeta = { kind: "chat", tool: null };
+// The non-verbal layer: per-reply metadata shown small + shorthand, NEVER spoken.
+// Each reply path fills it (paired: model/tools · local: via/route/rating/tags).
+// metaMode switches what shows: "both" (default) | "verbal" | "meta".
+let lastReplyMeta = null;
+let metaMode = "both";
 
 import {
   initTTS,
@@ -598,9 +603,29 @@ function appendLinkified(parent, text) {
   if (last < s.length) parent.appendChild(document.createTextNode(s.slice(last)));
 }
 
-function appendCard(role, text) {
+// Compact the non-verbal metadata into one shorthand line. Paired: model · tools.
+// Local: via · route · r{rating} · #tags. Returns "" when there's nothing to show.
+function shortModel(s) {
+  return String(s || "").replace("qwen2.5:", "q").replace("llama3.2:", "l")
+    .replace("mistral-nemo:", "nemo").replace(":latest", "").replace("-instruct", "");
+}
+function fmtMeta(m) {
+  if (!m) return "";
+  const p = [];
+  if (m.model) p.push(shortModel(m.model));
+  if (m.via) p.push(m.via);
+  if (m.route) p.push(m.route);
+  if (typeof m.r === "number") p.push("r" + m.r);
+  if (m.tool) p.push("⚙" + m.tool);
+  if (m.tools && m.tools.length) p.push("⚙" + m.tools.join("·"));
+  if (m.tags && m.tags.length) p.push("#" + m.tags.join("·"));
+  return p.join("  ·  ");
+}
+
+function appendCard(role, text, meta) {
   const conv = document.getElementById("conversation");
   if (!conv) return;
+  if (!/mode-(both|verbal|meta)/.test(conv.className)) conv.classList.add("mode-" + metaMode);
   const card = document.createElement("article");
   card.className = "card " + role;
   card.dataset.timestamp = String(Date.now());
@@ -625,10 +650,71 @@ function appendCard(role, text) {
   appendLinkified(p, text);
   body.appendChild(p);
 
+  // The non-verbal layer: a small shorthand metadata line. Shown but never spoken
+  // (it's a separate DOM node; TTS only ever gets the verbal `text`). The switch
+  // (metaMode) hides verbal or meta via a class on #conversation.
+  const metaLine = role === "assistant" ? fmtMeta(meta) : "";
+  if (metaLine) {
+    const m = document.createElement("div");
+    m.className = "card__meta";
+    m.textContent = metaLine;
+    body.appendChild(m);
+  }
+
   card.appendChild(header);
   card.appendChild(body);
   conv.appendChild(card);
   conv.scrollTop = conv.scrollHeight;
+}
+
+// ---------- verbal / non-verbal switch ----------
+// One class on #conversation drives it: mode-both (default) shows the spoken
+// prose + the small meta line; mode-verbal hides meta; mode-meta hides prose.
+function applyMetaMode() {
+  const conv = document.getElementById("conversation");
+  if (!conv) return;
+  conv.classList.remove("mode-both", "mode-verbal", "mode-meta");
+  conv.classList.add("mode-" + metaMode);
+  const tog = document.getElementById("meta-switch");
+  if (tog) tog.textContent = metaMode === "both" ? "both" : (metaMode === "verbal" ? "spoken" : "meta");
+}
+function setMetaMode(mode) {
+  const order = ["both", "verbal", "meta"];
+  if (order.indexOf(mode) < 0) mode = order[(order.indexOf(metaMode) + 1) % order.length]; // no/invalid arg -> cycle
+  metaMode = mode;
+  applyMetaMode();
+  return metaMode;
+}
+function injectMetaUI() {
+  if (!document.getElementById("meta-switch-style")) {
+    const st = document.createElement("style");
+    st.id = "meta-switch-style";
+    st.textContent =
+      ".card__meta{margin-top:.4rem;font-size:.7rem;line-height:1.35;opacity:.42;" +
+      "font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em;}" +
+      "#conversation.mode-verbal .card__meta{display:none;}" +
+      "#conversation.mode-meta .card__body>p{display:none;}" +
+      "#meta-switch{position:fixed;top:.5rem;right:.5rem;z-index:50;" +
+      "font:600 .62rem ui-monospace,Menlo,monospace;padding:.2rem .55rem;border-radius:999px;" +
+      "border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.35);" +
+      "color:rgba(255,255,255,.6);cursor:pointer;user-select:none;}";
+    (document.head || document.documentElement).appendChild(st);
+  }
+  if (!document.getElementById("meta-switch")) {
+    const b = document.createElement("div");
+    b.id = "meta-switch";
+    b.title = "verbal / metadata — click to switch";
+    b.textContent = "both";
+    b.addEventListener("click", function () { setMetaMode(); });
+    (document.body || document.documentElement).appendChild(b);
+  }
+  applyMetaMode();
+}
+if (typeof window !== "undefined") {
+  window.LineOneChat = window.LineOneChat || {};
+  window.LineOneChat.metaMode = setMetaMode;   // console/programmatic switch
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", injectMetaUI);
+  else injectMetaUI();
 }
 
 // Speak-and-render one assistant line through the SAME tail as a normal reply —
@@ -1360,7 +1446,7 @@ function setState(state) {
     // presence signal during inference, the same beat real cue-vox uses.
     // We only silence the looping sounds AFTER a reply lands (in sendText).
   } else {
-    const stateDot = document.querySelector(".state-dot__inner");
+    const stateDot = document.querySelector(".state-dot");
     const drawerStatusDot = document.getElementById("drawerStatusDot");
     if (stateDot) stateDot.setAttribute("data-state", state);
     if (drawerStatusDot) drawerStatusDot.setAttribute("data-state", state);
@@ -2084,8 +2170,7 @@ function registerTools() {
       const token = cuevaultCap();
       if (!token) {
         cuevaultStatus("unpaired", "Not connected — pair to unlock deep_infer.");
-        cuevaultOpenPair();
-        return { text: "Not connected yet — opening the connect panel. Paste the code your broker printed.", data: { ok: false, paired: false } };
+        return { text: "The big model is operator-only — pair first (the Connect pill) to unlock it.", data: { ok: false, paired: false } };
       }
       try {
         // A card-hosted model streams off the SD card -- the first reply can take
@@ -2103,10 +2188,9 @@ function registerTools() {
         });
         if (r.status === 401) {
           cuevaultSetCap("");
-          cuevaultStatus("rejected", "Pairing rejected (401) — re-pair needed.");
-          cuevaultOpenPair();
+          cuevaultStatus("rejected", "Pairing expired — re-pair to unlock deep_infer.");
           const b = await r.json().catch(() => ({}));
-          return { text: "The door rejected the pairing (" + ((b && b.error) || "401") + ") — opening the connect panel to re-pair.", data: { ok: false, paired: false } };
+          return { text: "The pairing expired (" + ((b && b.error) || "401") + ") — re-pair with the Connect pill to unlock the big model.", data: { ok: false, paired: false } };
         }
         const body = await r.json().catch(() => ({}));
         if (!r.ok || !body || typeof body.reply !== "string") {
@@ -2118,12 +2202,13 @@ function registerTools() {
         // Surface any C2D2 tools the model called, hottest-first, as a dim lead
         // line so the agent loop is visible, not hidden behind the prose.
         const names = (body.tools_used || []).map(function (t) { return t && t.name; }).filter(Boolean);
-        const head = names.length ? "_→ " + names.join(" · ") + "_\n\n" : "";
-        const tail = body.saved ? "\n\n_landed in vault as " + body.saved + "_" : "";
-        return { text: head + body.reply + tail, data: { ok: true, model: body.model, saved: body.saved, tools_used: body.tools_used } };
+        // Tools + model are NON-VERBAL: they move to the metadata layer, out of the
+        // spoken reply. No "landed in vault" tail (paired replies aren't persisted
+        // as raw takes anymore — the summary-token pool is the memory).
+        lastReplyMeta = { kind: "paired", model: body.model || "", tools: names };
+        return { text: body.reply, data: { ok: true, model: body.model, tools_used: body.tools_used } };
       } catch (e) {
         cuevaultStatus("unreachable", "Can't reach your model at " + cuevaultBroker().replace(/^https?:\/\//, "") + ".");
-        cuevaultOpenPair();
         return {
           text: "Couldn't reach the local model at " + cuevaultBroker().replace(/^https?:\/\//, "") + ". Start it on your machine, then connect.",
           data: { ok: false, connected: false },
@@ -2391,6 +2476,7 @@ async function generateReply(userText) {
   // to "system" (form acks) or "tool" (grounded data) so the persona pass can
   // read the room. Reset first so a prior turn's kind never leaks forward.
   replyMeta = { kind: "chat", tool: null };
+  lastReplyMeta = null;   // non-verbal layer, refilled per path below
 
   // Onboarding state machine still takes priority — it's a one-shot beat, not
   // a routed tool.
@@ -2595,6 +2681,9 @@ async function generateReply(userText) {
     if (!r0.followup && (d.via === "0.5b" || d.via === "fallback") && d.canonical) lastTopic = d.canonical;
     // A grounded tool result is data — persona keeps its hands off it.
     if (d.tool) replyMeta = { kind: "tool", tool: d.tool };
+    // Non-verbal layer for the local path: the decision's shorthand trace.
+    lastReplyMeta = { kind: "local", via: d.via, route: d.route, r: d.rating,
+                      tags: (d.tags || []).slice(0, 4), tool: d.tool };
     if (res.reply && res.reply.trim()) return res.reply;
     log.warn("pipeline returned empty — scripted fallback");
   } catch (e) {
@@ -2609,8 +2698,13 @@ async function generateReply(userText) {
 // current userText so arg-parsing tools still get their context.
 function pipelineTools(userText) {
   const map = {};
+  const paired = !!cuevaultCap();
   for (const t of listTools()) {
     if (t.name === "converse") continue;
+    // Front desk (chill zero-trust): the big-model door is operator-only.
+    // Unpaired public never gets it offered — the receptionist floor just
+    // answers, and no pairing panel is ever shoved at a visitor.
+    if (t.name === "deep_infer" && !paired) continue;
     map[t.name] = async (args) => {
       const r = await callTool(t.name, args || {}, { userText: userText });
       return r && r.ok && r.result && r.result.text != null ? r.result.text : "";
@@ -3437,7 +3531,7 @@ async function sendText(text) {
       suppressed: !!((settingsState().instructions || {}).text),
     });
 
-    appendCard("assistant", reply);
+    appendCard("assistant", reply, lastReplyMeta);
   }
   silenceLoops();
   log.info("reply rendered · " + reply.length + " chars");
@@ -3855,7 +3949,7 @@ function enableVoiceFeatures() {
   let _warmupTimer = null;
 
   function setDotOnly(state) {
-    const stateDot = document.querySelector(".state-dot__inner");
+    const stateDot = document.querySelector(".state-dot");
     const drawerStatusDot = document.getElementById("drawerStatusDot");
     if (stateDot) stateDot.setAttribute("data-state", state);
     if (drawerStatusDot) drawerStatusDot.setAttribute("data-state", state);

@@ -13,14 +13,15 @@
 import * as engine from "./engine.js?v=v0.6.56";
 import * as db from "./db.js";
 import * as codec from "./codec.js";
+import * as vpool from "./vpool.js";
 import { make as makeLog } from "../log.js";
 const log = makeLog("summary");
 
 const CFG = {
-  // Observable in the capsule; the voice design's durability line is ~5 min —
-  // bump INTERVAL_MS to 5*60*1000 for that. The summary consolidates whatever
+  // The hot tier's beat: the virtual pool mints a token every cycle, so keep it
+  // in the 30–60s range (the live working set). The summary consolidates whatever
   // has accrued since the last beat regardless of the rate.
-  INTERVAL_MS: 90 * 1000,
+  INTERVAL_MS: 30 * 1000,
   MIN_ENTRIES: 2, // don't summarize a single turn
 };
 export function configure(opts = {}) { for (const k in opts) if (k in CFG) CFG[k] = opts[k]; }
@@ -58,6 +59,11 @@ async function rollup() {
 
   lastTs = Date.now();
   const rec = db.write({ kind: "summary", service: "summary", canonical: "rollup", tags: ["summary"], content: text, volatile: false });
+  // Virtual pool: redact + mint a tagged summary token and narrate it to the
+  // console wire (what the Jeff-side tokenizer consumes). Summary only — the raw
+  // turns stay transient in the browser and are never minted or logged.
+  try { await vpool.mint(text, { tags: ["rollup"], entries: since.length }); }
+  catch (e) { log.warn("vpool mint failed", e); }
   log.beat("rollup · consolidated " + since.length + " entries → summary (" + text.length + " chars)");
   if (typeof onRollup === "function") { try { onRollup(rec, since.length); } catch (e) { /* ignore */ } }
   return rec;

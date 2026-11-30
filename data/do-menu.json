@@ -178,10 +178,11 @@
       "parent": null,
       "description": "An interdimensional menagerie.",
       "surfaces": [
-        "local"
+        "local",
+        "public"
       ],
       "url_local": "http://127.0.0.1:8777/cloud.html",
-      "url_public": null,
+      "url_public": "https://nickcottrell.github.io/unfold/cloud.html",
       "panel": {
         "width": 900,
         "height": 820

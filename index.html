@@ -17,7 +17,7 @@
          If the console's first line doesn't show this number, you're on stale
          code — hard-reload or open a fresh tab. -->
     <script>
-      window.MAESTRO_JS = { version: "v0.6.71", built: "2026-11-05" };
+      window.MAESTRO_JS = { version: "v0.7.0", built: "2026-11-29" };
       console.log(
         "%c BUILD " + window.MAESTRO_JS.version +
         " %c " + window.MAESTRO_JS.built + " ",
@@ -28,8 +28,13 @@
       );
     </script>
 
-    <!-- Haberdash CSS (base components + default tokens) -->
-    <link rel="stylesheet" href="https://nickcottrell.github.io/haberdash/haberdash.css">
+    <!-- Haberdash CSS (base components + default tokens).
+         LOCAL VENDORED BUNDLE while the elevated components (dialog, gallery,
+         chat-card, slider, token-chip, activity-stream, presence-dot, menu,
+         pill-toggle, drop-zone, structured-question, state-dot) ride a branch
+         not yet on the CDN. Rebuild in own-opensource-haberdash and re-copy to
+         refresh; swap back to the CDN once the branch is published. -->
+    <link rel="stylesheet" href="static/css/haberdash.local.css?v=v0.7.0">
 
     <!-- Spectra Theme (live tokens injected here at runtime) -->
     <style id="vrgb-tokens">/* Tokens injected here by the Spectra Theme Loader */</style>
@@ -48,26 +53,10 @@
     <!-- Gallery strip + lightbox (portfolio slideshows, ported from cue-vox) -->
     <link rel="stylesheet" href="static/css/gallery.css?v=v0.6.34">
 
-    <!-- maestro-js state dot extensions: loading (amber) + ready (green) -->
+    <!-- maestro-js surface extensions. State-dot states (loading/ready/error)
+         now come from the Haberdash state-dot component (data-state on the
+         .state-dot block), so the former inner-element overrides are gone. -->
     <style>
-      .state-dot__inner[data-state="loading"],
-      .status-dot[data-state="loading"] {
-        background: var(--state-transcribing, #ffa500);
-        animation: spectra-pulse 1.2s ease-in-out infinite;
-      }
-      .state-dot__inner[data-state="ready"],
-      .status-dot[data-state="ready"] {
-        background: var(--state-speaking, #00d27a);
-        border: 2px solid color-mix(in srgb, var(--state-speaking, #00d27a) 60%, white);
-      }
-      .state-dot__inner[data-state="error"],
-      .status-dot[data-state="error"] {
-        background: #d6452f;
-      }
-      @keyframes spectra-pulse {
-        0%, 100% { opacity: 1; transform: scale(1); }
-        50%      { opacity: 0.55; transform: scale(0.9); }
-      }
       /* Engine-mode chip: shown only when WebGPU is missing (e.g. Safari), so the
          limited/scripted state is visible up front instead of only on Discuss. */
       .engine-chip {
@@ -94,9 +83,9 @@
     <script type="module" src="static/js/webllm-loader.js?v=v0.6.22"></script>
 </head>
 <body>
-    <!-- Drop Viewer Overlay -->
-    <div class="drop-overlay" id="dropOverlay">
-        <span class="drop-overlay__label">drop to view</span>
+    <!-- Drop Viewer Overlay (Haberdash drop-zone) -->
+    <div class="drop-zone" id="dropOverlay">
+        <span class="drop-zone__label">drop to view</span>
     </div>
 
     <!-- Drawer Toggle -->
@@ -114,7 +103,7 @@
 
         <!-- Status Indicator -->
         <div class="drawer-status">
-            <span class="status-dot" id="drawerStatusDot" data-state="idle"></span>
+            <span class="state-dot state-dot--sm" id="drawerStatusDot" data-state="idle"><span class="state-dot__inner"></span></span>
             <span class="status-text" id="drawerStatusText">idle</span>
             <a href="#" class="drawer-status__stop-link" id="drawerStopLink" style="display: none;">stop audio</a>
             <span class="cuevault-pills" id="cuevaultPills"></span>
@@ -167,8 +156,8 @@
         </section>
 
         <!-- State Indicator Dot -->
-        <div class="state-dot" id="stateDot" role="status" aria-label="System state">
-            <div class="state-dot__inner" data-state="idle"></div>
+        <div class="state-dot" id="stateDot" data-state="idle" role="status" aria-label="System state">
+            <div class="state-dot__inner"></div>
         </div>
 
         <!-- Stop Audio Button (only visible when speaking) -->
@@ -201,16 +190,16 @@
         </div>
     </main>
 
-    <!-- Lightbox Modal -->
-    <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" style="display: none;">
-        <div class="lightbox__backdrop" id="lightboxBackdrop"></div>
-        <article class="lightbox__content" id="lightboxContent">
-            <header class="lightbox__header">
-                <h3 class="lightbox__title" id="lightboxTitle"></h3>
-                <button class="lightbox__close" id="lightboxClose" aria-label="Close">&times;</button>
+    <!-- Lightbox Modal (Haberdash dialog) -->
+    <div class="dialog" id="lightbox" role="dialog" aria-modal="true" style="display: none;">
+        <div class="dialog__backdrop" id="lightboxBackdrop"></div>
+        <article class="dialog__content" id="lightboxContent">
+            <header class="dialog__header">
+                <h3 class="dialog__title" id="lightboxTitle"></h3>
+                <button class="dialog__close" id="lightboxClose" aria-label="Close">&times;</button>
             </header>
-            <div class="lightbox__body" id="lightboxBody"></div>
-            <footer class="lightbox__footer" id="lightboxFooter">
+            <div class="dialog__body" id="lightboxBody"></div>
+            <footer class="dialog__footer" id="lightboxFooter">
                 <button class="btn btn--secondary" id="lightboxUnpinBtn">Let Go</button>
                 <button class="btn btn--primary" id="lightboxEditBtn">Change</button>
                 <button class="btn btn--secondary" id="lightboxCancelBtn" style="display:none;">Cancel</button>
@@ -250,21 +239,21 @@
          face reaches a local broker; you paste the code the broker printed, and
          the model/data never leave that machine. Reuses the Haberdash lightbox
          component; logic lives in drawer-chat.js (where the capability lives). -->
-    <div class="lightbox cuevault-pair" id="pairLightbox" role="dialog" aria-modal="true" aria-labelledby="pairTitle" style="display: none;">
-        <div class="lightbox__backdrop" id="pairBackdrop"></div>
-        <article class="lightbox__content">
-            <header class="lightbox__header">
-                <h3 class="lightbox__title" id="pairTitle">Connect to your local model</h3>
-                <button class="lightbox__close" id="pairClose" aria-label="Close">&times;</button>
+    <div class="dialog dialog--compact cuevault-pair" id="pairLightbox" role="dialog" aria-modal="true" aria-labelledby="pairTitle" style="display: none;">
+        <div class="dialog__backdrop" id="pairBackdrop"></div>
+        <article class="dialog__content">
+            <header class="dialog__header">
+                <h3 class="dialog__title" id="pairTitle">Connect to your local model</h3>
+                <button class="dialog__close" id="pairClose" aria-label="Close">&times;</button>
             </header>
-            <div class="lightbox__body">
+            <div class="dialog__body">
                 <p class="cuevault-pair__hint">Your model and your data stay on this computer. Type your code to connect.</p>
                 <label class="cuevault-pair__label" for="pairCode">Code</label>
                 <input class="form__input cuevault-pair__field" id="pairCode" type="text" placeholder="XXXX" spellcheck="false" autocapitalize="characters" autocomplete="off">
                 <p class="cuevault-pair__endpoint">connecting to localhost:8675</p>
                 <p class="cuevault-pair__status" id="pairStatus" data-kind="" aria-live="polite"></p>
             </div>
-            <footer class="lightbox__footer">
+            <footer class="dialog__footer">
                 <button class="btn btn--secondary" id="pairCancelBtn">Cancel</button>
                 <button class="btn btn--primary" id="pairSubmitBtn">Connect</button>
             </footer>
@@ -302,6 +291,6 @@
     <!-- Drawer chat wiring (Ninja B owns; binds drawer to substrate-stub + WebLLM + voice).
          voice.js (TTS + push-to-talk) loads once as a module import of this file, so
          window.SpectraVoice and the drawer share a single instance/state. -->
-    <script type="module" src="static/js/drawer-chat.js?v=v0.6.71"></script>
+    <script type="module" src="static/js/drawer-chat.js?v=v0.7.0"></script>
 </body>
 </html>
