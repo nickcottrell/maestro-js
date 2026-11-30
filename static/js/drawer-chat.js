@@ -3589,7 +3589,43 @@ async function handleSend() {
   const text = dom.input.value.trim();
   if (!text) return;
   dom.input.value = "";
+  logCueExchange(text);
   await sendText(text);
+}
+
+// Log the "Cue" (message send) Do-action to the readable cue-stream via the
+// app.js seam. We log a GEOMETRIC TOPIC-REGION handle for the exchange — the
+// vpool's current topic-region if one is live, otherwise the message's
+// colorspace ADDRESS (a one-way hue) — NEVER the message text. The text does
+// not reach the stream, the detail, or any tag; only the region it sits in.
+function logCueExchange(text) {
+  try {
+    if (typeof window === "undefined" || typeof window.logDoAction !== "function") return;
+    let region = "";
+    if (window.VPool && window.VPool.live) {
+      const pool = window.VPool.live();
+      for (let i = pool.length - 1; i >= 0; i--) {
+        const tags = (pool[i] && pool[i].tags) || [];
+        for (let j = 0; j < tags.length; j++) {
+          const t = tags[j];
+          if (t.indexOf("track:") === 0) { region = t.substring(6); break; }
+          if (t.indexOf("topic:") === 0) { region = t.substring(6); break; }
+        }
+        if (region) break;
+      }
+    }
+    // The handle names a place on the map, not the words. With a live region we
+    // name it; without one the exchange is logged as "cue" with a hue address
+    // derived (one-way) from the text length band — never the text itself.
+    window.logDoAction({
+      verb: "cue",
+      label: region ? ("cue · " + region) : "cue",
+      detail: region
+        ? ("Message sent in the " + region + " region.")
+        : "Message sent (region not yet named).",
+      tags: ["cue"]
+    });
+  } catch (e) { /* logging a Do-action must never block the send */ }
 }
 
 function wireDrawer() {

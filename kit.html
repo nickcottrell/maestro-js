@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Line One — UI Kit</title>
+    <link rel="icon" href="data:,">
+
+    <!-- Same theming spine as index.html, so the kit is re-themed live by the
+         VRGB / Spectra node exactly like the app. Layout-only CSS is in kit.css;
+         zero bespoke component CSS lives on this page. -->
+
+    <!-- Haberdash CSS (base components + elevated set + default tokens) -->
+    <link rel="stylesheet" href="static/css/haberdash.local.css">
+
+    <!-- Spectra Theme (live VRGB tokens injected here at runtime) -->
+    <style id="vrgb-tokens">/* Tokens injected here by the Spectra Theme Loader */</style>
+
+    <!-- Spectra Theme Loader — live VRGB theme, same source of truth as the app -->
+    <script src="static/js/spectra-theme-loader.js"></script>
+
+    <!-- Shared icon glyphs -->
+    <link rel="stylesheet" href="static/css/vx-glyphs.css">
+
+    <!-- Line-One layout classes it reuses (theme dock, comfort slider skin, …) -->
+    <link rel="stylesheet" href="static/css/style.css">
+
+    <!-- Kit page layout (layout only — captions, sections, preview scaffolds) -->
+    <link rel="stylesheet" href="static/css/kit.css">
+</head>
+<body>
+
+<div class="kit-page">
+
+  <!-- ================= HEADER ================= -->
+  <header class="kit-header">
+    <h1>Line One — UI Kit</h1>
+    <p class="kit-header__lede">
+      Every Haberdash component, rendered in Line One's skin and re-themed live
+      by the VRGB node. The living showcase from COMPONENTS.md: each piece is
+      captioned with its class so the markup teaches itself.
+    </p>
+  </header>
+
+  <!-- ================= TYPOGRAPHY ================= -->
+  <section class="kit-category">
+    <h2 class="kit-category__label">Typography</h2>
+
+    <div class="kit-block">
+      <span class="kit-caption">base type scale · h1–h6, p, a, strong, em, code</span>
+      <div class="kit-stage">
+        <h1>Heading 1</h1>
+        <h2>Heading 2</h2>
+        <h3>Heading 3</h3>
+        <h4>Heading 4</h4>
+        <h5>Heading 5</h5>
+        <h6>Heading 6</h6>
+        <p>This is a paragraph with <a href="#">a link</a>, <strong>bold text</strong>, <em>italic text</em>, and <code>inline code</code>.</p>
+        <p class="text--gradient">Gradient text (styled by theme layer)</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FEEDBACK ================= -->
+  <section class="kit-category">
+    <h2 class="kit-category__label">Feedback</h2>
+
+    <!-- state-dot: the hero. All states, sizes, particle layer. -->
+    <div class="kit-block">
+      <span class="kit-caption">.state-dot — hero, all states · the signature indicator</span>
+      <div class="kit-stage">
+        <div class="flex flex--col gap-xl">
+
+          <!-- Hero dot with live particle layer (JS spawns .p while "speaking"). -->
+          <div class="flex items-center gap-lg">
+            <div class="state-dot" id="heroDot" data-state="speaking" role="status" aria-label="Speaking">
+              <div class="state-dot__inner"></div>
+              <div class="state-dot__particles" id="heroParticles"></div>
+            </div>
+            <span class="text-secondary">hero dot — <code>data-state="speaking"</code>, live particle emitter</span>
+          </div>
+
+          <!-- Every state at --sm. -->
+          <div class="flex flex--col gap-sm">
+            <span class="flex items-center gap-sm"><span class="state-dot state-dot--sm" data-state="idle"><span class="state-dot__inner"></span></span> idle</span>
+            <span class="flex items-center gap-sm"><span class="state-dot state-dot--sm" data-state="recording"><span class="state-dot__inner"></span></span> recording</span>
+            <span class="flex items-center gap-sm"><span class="state-dot state-dot--sm" data-state="transcribing"><span class="state-dot__inner"></span></span> transcribing</span>
+            <span class="flex items-center gap-sm"><span class="state-dot state-dot--sm" data-state="thinking"><span class="state-dot__inner"></span></span> thinking</span>
+            <span class="flex items-center gap-sm"><span class="state-dot state-dot--sm" data-state="speaking"><span class="state-dot__inner"></span></span> speaking</span>
+            <span class="flex items-center gap-sm"><span class="state-dot state-dot--sm" data-state="synthing"><span class="state-dot__inner"></span></span> synthing (pulses)</span>
+            <span class="flex items-center gap-sm"><span class="state-dot state-dot--sm" data-state="holding"><span class="state-dot__inner"></span></span> holding (pulses)</span>
+            <span class="flex items-center gap-sm"><span class="state-dot state-dot--sm" data-state="loading"><span class="state-dot__inner"></span></span> loading</span>
+            <span class="flex items-center gap-sm"><span class="state-dot state-dot--sm" data-state="ready"><span class="state-dot__inner"></span></span> ready</span>
+            <span class="flex items-center gap-sm"><span class="state-dot state-dot--sm" data-state="error"><span class="state-dot__inner"></span></span> error</span>
+          </div>
+
+          <!-- Medium step. -->
+          <div class="flex items-center gap-lg">
+            <span class="state-dot state-dot--md" data-state="loading"><span class="state-dot__inner"></span></span>
+            <span class="state-dot state-dot--md" data-state="ready"><span class="state-dot__inner"></span></span>
+            <span class="state-dot state-dot--md" data-state="error"><span class="state-dot__inner"></span></span>
+            <span class="text-secondary">--md · loading · ready · error</span>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- presence-dot -->
+    <div class="kit-block">
+      <span class="kit-caption">.presence-dot — active / away / idle · multi-source · large marker</span>
+      <div class="kit-stage">
+        <div class="flex flex--col gap-xl">
+          <div class="flex flex--col gap-sm">
+            <span class="presence-dot" data-presence="active" role="status" aria-label="Active, here now">
+              <span class="presence-dot__inner"></span>
+              <span class="presence-dot__label">active — here now (pulses)</span>
+            </span>
+            <span class="presence-dot" data-presence="away" role="status" aria-label="Away">
+              <span class="presence-dot__inner"></span>
+              <span class="presence-dot__label">away — stepped off</span>
+            </span>
+            <span class="presence-dot" data-presence="idle" role="status" aria-label="Idle">
+              <span class="presence-dot__inner"></span>
+              <span class="presence-dot__label">idle — quiet</span>
+            </span>
+          </div>
+          <div class="flex items-center gap-lg">
+            <span class="presence-dot presence-dot--md" data-presence="active" style="--presence-dot-color: var(--info)">
+              <span class="presence-dot__inner"></span>
+              <span class="presence-dot__label">Nick</span>
+            </span>
+            <span class="presence-dot presence-dot--md" data-presence="active">
+              <span class="presence-dot__inner"></span>
+              <span class="presence-dot__label">cue-vox</span>
+            </span>
+            <span class="presence-dot presence-dot--md" data-presence="active" style="--presence-dot-color: var(--primary)">
+              <span class="presence-dot__inner"></span>
+              <span class="presence-dot__label">C2D2</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- badge -->
+    <div class="kit-block">
+      <span class="kit-caption">.badge — standard variants + rank badges</span>
+      <div class="kit-stage">
+        <div class="flex gap-sm flex--wrap mb-lg">
+          <span class="badge">Default</span>
+          <span class="badge badge--primary">Primary</span>
+          <span class="badge badge--success">Success</span>
+          <span class="badge badge--warning">Warning</span>
+          <span class="badge badge--error">Error</span>
+          <span class="badge badge--info">Info</span>
+          <span class="badge badge--neutral">Neutral</span>
+        </div>
+        <div class="flex gap-sm flex--wrap">
+          <span class="badge badge--rank">1</span>
+          <span class="badge badge--rank">2</span>
+          <span class="badge badge--rank">3</span>
+          <span class="badge badge--rank">4</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- progress -->
+    <div class="kit-block">
+      <span class="kit-caption">.spinner · .progress — spinners + themed progress bars</span>
+      <div class="kit-stage">
+        <div class="flex gap-md items-center mb-lg">
+          <div class="spinner spinner--sm"></div>
+          <div class="spinner"></div>
+          <div class="spinner spinner--lg"></div>
+        </div>
+        <div class="mb-md">
+          <div class="progress"><div class="progress__bar progress__bar--75"></div></div>
+        </div>
+        <div class="mb-md">
+          <div class="progress progress--success"><div class="progress__bar w-full"></div></div>
+        </div>
+        <div>
+          <div class="progress progress--warning"><div class="progress__bar progress__bar--45"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- toast -->
+    <div class="kit-block">
+      <span class="kit-caption">.toast — success / warning / error (shown in-flow for the kit)</span>
+      <div class="kit-stage">
+        <div class="toast-container">
+          <div class="toast toast--success">
+            <div class="toast__icon">✓</div>
+            <div class="toast__content">
+              <p class="toast__title">Success!</p>
+              <p class="toast__message">Your changes have been saved.</p>
+            </div>
+            <button class="toast__close">&times;</button>
+          </div>
+          <div class="toast toast--warning">
+            <div class="toast__icon">⚠</div>
+            <div class="toast__content">
+              <p class="toast__title">Warning</p>
+              <p class="toast__message">Please review your settings.</p>
+            </div>
+            <button class="toast__close">&times;</button>
+          </div>
+          <div class="toast toast--error">
+            <div class="toast__icon">✕</div>
+            <div class="toast__content">
+              <p class="toast__title">Error</p>
+              <p class="toast__message">Something went wrong.</p>
+            </div>
+            <button class="toast__close">&times;</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= INPUTS ================= -->
+  <section class="kit-category">
+    <h2 class="kit-category__label">Inputs</h2>
+
+    <!-- button -->
+    <div class="kit-block">
+      <span class="kit-caption">.btn — variants + sizes</span>
+      <div class="kit-stage">
+        <div class="flex gap-sm flex--wrap mb-lg">
+          <button class="btn">Default</button>
+          <button class="btn btn--primary">Primary</button>
+          <button class="btn btn--secondary">Secondary</button>
+          <button class="btn btn--success">Success</button>
+          <button class="btn btn--warning">Warning</button>
+          <button class="btn btn--error">Error</button>
+        </div>
+        <div class="flex items-center gap-sm">
+          <button class="btn btn--primary btn--sm">Small</button>
+          <button class="btn btn--primary">Medium</button>
+          <button class="btn btn--primary btn--lg">Large</button>
+          <button class="btn btn--primary btn--xl">Extra Large</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- toggle -->
+    <div class="kit-block">
+      <span class="kit-caption">.toggle — light/dark + on/off switches</span>
+      <div class="kit-stage">
+        <div class="flex flex--col gap-md">
+          <label class="toggle">
+            <input type="checkbox" class="toggle__input" id="kit-toggle-1">
+            <span class="toggle__track"><span class="toggle__thumb"></span></span>
+            <span class="toggle__label">Enable notifications</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" class="toggle__input" id="kit-toggle-2" checked>
+            <span class="toggle__track"><span class="toggle__thumb"></span></span>
+            <span class="toggle__label">Dark mode (checked)</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- pill-toggle -->
+    <div class="kit-block">
+      <span class="kit-caption">.pill-toggle — mode badges (Expressive / Live / Captions)</span>
+      <div class="kit-stage">
+        <div class="flex gap-xs items-center">
+          <button type="button" class="pill-toggle" data-on="true" aria-pressed="true">
+            <span class="pill-toggle__dot"></span>
+            <span class="pill-toggle__label">Expressive</span>
+          </button>
+          <button type="button" class="pill-toggle pill-toggle--live" data-on="false" aria-pressed="false">
+            <span class="pill-toggle__dot"></span>
+            <span class="pill-toggle__label">Live</span>
+          </button>
+          <button type="button" class="pill-toggle" data-on="false" aria-pressed="false">
+            <span class="pill-toggle__label">Captions</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- slider trilogy -->
+    <div class="kit-block">
+      <span class="kit-caption">.slider — base · labelled · inline · log · vertical (one component, many modes)</span>
+      <div class="kit-stage">
+        <div class="flex flex--col gap-xl">
+
+          <div class="slider">
+            <div class="slider__label">
+              <label for="kit-volume">Volume</label>
+              <span class="slider__value">75</span>
+            </div>
+            <div class="slider__track">
+              <input type="range" id="kit-volume" class="slider__input" min="0" max="100" value="75">
+            </div>
+          </div>
+
+          <div class="slider">
+            <div class="slider__label">
+              <label for="kit-brightness">Brightness</label>
+              <span class="slider__value">50</span>
+            </div>
+            <div class="slider__track">
+              <input type="range" id="kit-brightness" class="slider__input" min="0" max="100" value="50">
+            </div>
+            <div class="slider__labels">
+              <span class="slider__end slider__end--low">Dim</span>
+              <span class="slider__end slider__end--high">Bright</span>
+            </div>
+          </div>
+
+          <div class="slider slider--inline">
+            <label for="kit-comfort" class="text-secondary font-sm">Aa</label>
+            <input type="range" id="kit-comfort" class="slider__input" min="0" max="100" value="60">
+            <span class="slider__value">60</span>
+          </div>
+
+          <div class="slider">
+            <div class="slider__label">
+              <label for="kit-freq">Frequency</label>
+              <span class="slider__value">1&#8201;kHz</span>
+            </div>
+            <div class="slider__track">
+              <input type="range" id="kit-freq" class="slider__input" min="20" max="20000" value="1000" data-scale="log">
+            </div>
+            <div class="slider__labels">
+              <span class="slider__end slider__end--low">20&#8201;Hz</span>
+              <span class="slider__end slider__end--high">20&#8201;kHz</span>
+            </div>
+          </div>
+
+          <div class="flex gap-2xl items-start">
+            <div class="slider slider--vertical">
+              <span class="slider__value">80</span>
+              <div class="slider__track">
+                <input type="range" id="kit-aperture" class="slider__input" min="0" max="100" value="80">
+              </div>
+              <div class="slider__labels">
+                <span class="slider__end slider__end--low">Brief</span>
+                <span class="slider__end slider__end--high">Reflective</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- text-comfort inline variant (Line One's own skin) -->
+    <div class="kit-block">
+      <span class="kit-caption">.slider.slider--inline.text-comfort — Line One text-size comfort slider (A … A)</span>
+      <div class="kit-stage">
+        <div class="slider slider--inline text-comfort" aria-label="Text size">
+          <span class="slider__end--low text-comfort__cue" aria-hidden="true">A</span>
+          <input class="slider__input" type="range" min="0" max="100" value="62" data-scale="log" aria-label="Text size">
+          <span class="slider__end--high text-comfort__cue" aria-hidden="true">A</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- form -->
+    <div class="kit-block">
+      <span class="kit-caption">.form__* — inputs, select, textarea, fieldsets, choices</span>
+      <div class="kit-stage">
+        <div class="grid grid--2">
+          <div>
+            <div class="form-group">
+              <label for="kit-name" class="form__label">Full Name</label>
+              <input type="text" id="kit-name" class="form__input" placeholder="Enter your name">
+              <span class="form__hint">Your full legal name</span>
+            </div>
+            <div class="form-group">
+              <label for="kit-email" class="form__label">Email Address</label>
+              <input type="email" id="kit-email" class="form__input" placeholder="you@example.com" required>
+            </div>
+            <div class="form-group">
+              <label for="kit-country" class="form__label">Country</label>
+              <select id="kit-country" class="form__select">
+                <option>Choose an option</option>
+                <option>United States</option>
+                <option>Canada</option>
+                <option>United Kingdom</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="kit-msg" class="form__label">Message</label>
+              <textarea id="kit-msg" class="form__textarea" placeholder="Enter your message..."></textarea>
+            </div>
+          </div>
+          <div>
+            <fieldset class="form__fieldset">
+              <legend class="form__legend">Notification Preferences</legend>
+              <label class="form__choice"><input type="checkbox" name="kit-email-notif"><span>Email notifications</span></label>
+              <label class="form__choice"><input type="checkbox" name="kit-sms-notif"><span>SMS notifications</span></label>
+              <label class="form__choice"><input type="checkbox" name="kit-push-notif" checked><span>Push notifications</span></label>
+            </fieldset>
+            <fieldset class="form__fieldset">
+              <legend class="form__legend">Account Type</legend>
+              <label class="form__choice"><input type="radio" name="kit-account" value="free" checked><span>Free Account</span></label>
+              <label class="form__choice"><input type="radio" name="kit-account" value="pro"><span>Pro Account</span></label>
+              <label class="form__choice"><input type="radio" name="kit-account" value="enterprise"><span>Enterprise Account</span></label>
+            </fieldset>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- structured-question -->
+    <div class="kit-block">
+      <span class="kit-caption">.structured-question (+ .approval-gate) — yes/no · scalar · text · gate · destructive</span>
+      <div class="kit-stage">
+        <div class="flex flex--col gap-xl">
+
+          <article class="card">
+            <div class="card__body">
+              <p class="card__description">Should I commit the staged changes?</p>
+              <div class="structured-question">
+                <div class="structured-question__choices" role="group" aria-label="Yes or no">
+                  <button class="btn btn--primary">Yes</button>
+                  <button class="btn btn--secondary">No</button>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__body">
+              <p class="card__description">Should I commit the staged changes?</p>
+              <div class="structured-question">
+                <div class="structured-question__choices" role="group" aria-label="Yes or no">
+                  <button class="btn btn--primary" disabled>Yes</button>
+                  <button class="btn btn--secondary" disabled>No</button>
+                </div>
+                <span class="structured-question__indicator">You chose <strong>Yes</strong></span>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__body">
+              <p class="card__description">How aggressive should the cleanup be?</p>
+              <div class="structured-question">
+                <div class="slider">
+                  <div class="slider__track">
+                    <input type="range" class="slider__input" min="0" max="10" value="6" aria-label="Cleanup aggressiveness">
+                  </div>
+                  <div class="slider__labels">
+                    <span class="slider__end slider__end--low text-secondary">Gentle</span>
+                    <span class="slider__value">6</span>
+                    <span class="slider__end slider__end--high text-secondary">Aggressive</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__body">
+              <p class="card__description">What should the commit message say?</p>
+              <div class="structured-question">
+                <div class="form-group">
+                  <textarea class="form__textarea" rows="3" placeholder="Type your answer…"></textarea>
+                </div>
+                <div class="structured-question__choices">
+                  <button class="btn btn--primary">Submit</button>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__body">
+              <div class="structured-question approval-gate">
+                <p class="card__description approval-gate__title">Write the proposed changes?</p>
+                <p class="card__description approval-gate__target">core/broker/session.py</p>
+                <div class="approval-gate__preview">
+                  <pre class="approval-gate__preview-text">@@ -12,7 +12,9 @@ def open_channel(session):
+-    name = "maestro-inference"
++    name = "maestro-inference:" + session.hex
+     ch = BroadcastChannel(name)
+     ch.on_message(route)
++    # stray sessions land on a different channel name — inaudible
++    log.debug("channel keyed to %s", name)
+     return ch</pre>
+                </div>
+                <div class="structured-question__choices" role="group" aria-label="Confirm or reject">
+                  <button class="btn btn--success">Confirm</button>
+                  <button class="btn btn--error">Reject</button>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card__body">
+              <div class="structured-question approval-gate approval-gate--danger">
+                <p class="card__description approval-gate__title">Delete the untracked build artifacts?</p>
+                <p class="card__description approval-gate__target">dist/ — 48 files</p>
+                <div class="structured-question__choices" role="group" aria-label="Confirm or reject">
+                  <button class="btn btn--error">Delete</button>
+                  <button class="btn btn--secondary">Cancel</button>
+                </div>
+              </div>
+            </div>
+          </article>
+
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SURFACES ================= -->
+  <section class="kit-category">
+    <h2 class="kit-category__label">Surfaces</h2>
+
+    <!-- card -->
+    <div class="kit-block">
+      <span class="kit-caption">.card.card--dashboard — icon + title + body + actions</span>
+      <div class="kit-stage">
+        <div class="grid grid--3">
+          <article class="card card--dashboard">
+            <header class="card__header">
+              <div class="card__icon" aria-hidden="true">📊</div>
+              <h3 class="card__title">Analytics</h3>
+            </header>
+            <div class="card__body"><p class="card__description">View comprehensive analytics and insights.</p></div>
+            <footer class="card__actions"><a href="#" class="btn btn--primary">Open</a></footer>
+          </article>
+          <article class="card card--dashboard">
+            <header class="card__header">
+              <div class="card__icon" aria-hidden="true">⚙️</div>
+              <h3 class="card__title">Settings</h3>
+            </header>
+            <div class="card__body"><p class="card__description">Configure your preferences and system settings.</p></div>
+            <footer class="card__actions"><a href="#" class="btn btn--secondary">Manage</a></footer>
+          </article>
+          <article class="card card--dashboard">
+            <header class="card__header">
+              <div class="card__icon" aria-hidden="true">👥</div>
+              <h3 class="card__title">Team</h3>
+            </header>
+            <div class="card__body"><p class="card__description">Add members, assign roles, manage permissions.</p></div>
+            <footer class="card__actions"><a href="#" class="btn btn--primary">Manage</a></footer>
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <!-- result-card -->
+    <div class="kit-block">
+      <span class="kit-caption">.result-card — title/subtitle + metric grid + footer actions</span>
+      <div class="kit-stage">
+        <div class="result-card">
+          <div class="result-card__header">
+            <h3 class="result-card__title">Analysis Results</h3>
+            <p class="result-card__subtitle">Processing completed on Dec 5, 2025</p>
+          </div>
+          <div class="result-card__metrics">
+            <div class="result-card__metric"><span class="result-card__metric-label">Total Items</span><span class="result-card__metric-value">1,247</span></div>
+            <div class="result-card__metric"><span class="result-card__metric-label">Success Rate</span><span class="result-card__metric-value">98.5%</span></div>
+            <div class="result-card__metric"><span class="result-card__metric-label">Processing Time</span><span class="result-card__metric-value">3.2s</span></div>
+            <div class="result-card__metric"><span class="result-card__metric-label">Status</span><span class="result-card__metric-value">✓ Done</span></div>
+          </div>
+          <div class="result-card__footer">
+            <button class="btn btn--primary">View Details</button>
+            <button class="btn">Export</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- list-card -->
+    <div class="kit-block">
+      <span class="kit-caption">.list-card — header + items with status meta</span>
+      <div class="kit-stage">
+        <div class="list-card">
+          <div class="list-card__header"><h3 class="list-card__title">Recent Reports</h3></div>
+          <ul class="list-card__list">
+            <li class="list-card__item">
+              <div class="list-card__item-content">
+                <p class="list-card__item-title">Q4 2025 Performance Report</p>
+                <p class="list-card__item-subtitle">Updated 2 hours ago</p>
+              </div>
+              <div class="list-card__item-meta"><span class="list-card__item-status list-card__item-status--success">Complete</span></div>
+            </li>
+            <li class="list-card__item">
+              <div class="list-card__item-content">
+                <p class="list-card__item-title">User Engagement Analysis</p>
+                <p class="list-card__item-subtitle">Updated 5 hours ago</p>
+              </div>
+              <div class="list-card__item-meta"><span class="list-card__item-status list-card__item-status--warning">Pending</span></div>
+            </li>
+            <li class="list-card__item">
+              <div class="list-card__item-content">
+                <p class="list-card__item-title">Security Audit</p>
+                <p class="list-card__item-subtitle">Updated 3 days ago</p>
+              </div>
+              <div class="list-card__item-meta"><span class="list-card__item-status list-card__item-status--error">Failed</span></div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- menu -->
+    <div class="kit-block">
+      <span class="kit-caption">.list-card.menu — the "Do" cue-sheet launcher (composed on .list-card)</span>
+      <div class="kit-stage">
+        <div class="list-card menu" role="menu" aria-label="What would you like to do?">
+          <header class="list-card__header menu__header">
+            <h3 class="list-card__title menu__title">What would you like to do?</h3>
+            <button class="menu__close" type="button" aria-label="Close">&times;</button>
+          </header>
+          <ul class="list-card__list menu__list">
+            <li class="list-card__item menu__item" role="menuitem" tabindex="0">
+              <span class="menu__icon" aria-hidden="true">🎙️</span>
+              <span class="list-card__item-content">
+                <strong class="list-card__item-title menu__item-title">Start a voice note</strong>
+                <span class="list-card__item-subtitle menu__item-subtitle">Record and transcribe on the spot</span>
+              </span>
+            </li>
+            <li class="list-card__item menu__item" role="menuitem" tabindex="0">
+              <span class="menu__icon" aria-hidden="true">📌</span>
+              <span class="list-card__item-content">
+                <strong class="list-card__item-title menu__item-title">Pin the current settings</strong>
+                <span class="list-card__item-subtitle menu__item-subtitle">Hold this state for the next turn</span>
+              </span>
+            </li>
+            <li class="list-card__item menu__item" role="menuitem" tabindex="0">
+              <span class="menu__icon" aria-hidden="true">📸</span>
+              <span class="list-card__item-content">
+                <strong class="list-card__item-title menu__item-title">Push a take</strong>
+                <span class="list-card__item-subtitle menu__item-subtitle">Capture the surface as a citable edition</span>
+              </span>
+            </li>
+            <li class="list-card__item menu__item" role="menuitem" tabindex="0">
+              <span class="menu__icon" aria-hidden="true">🧹</span>
+              <span class="list-card__item-content">
+                <strong class="list-card__item-title menu__item-title">Clear the screen</strong>
+                <span class="list-card__item-subtitle menu__item-subtitle">Sweep the view — your memory stays</span>
+              </span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- dialog -->
+    <div class="kit-block">
+      <span class="kit-caption">.dialog (+ --yes-no · --compact · --gallery) — shown open, in-flow for the kit</span>
+      <div class="kit-stage">
+
+        <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="kitDlgTitle" data-open="true">
+          <div class="dialog__backdrop"></div>
+          <article class="dialog__content">
+            <header class="dialog__header">
+              <h3 class="dialog__title" id="kitDlgTitle">Connect to your local model</h3>
+              <button class="dialog__close" aria-label="Close">&times;</button>
+            </header>
+            <div class="dialog__body">
+              <p class="text-secondary mb-md">Your model and your data stay on this computer. Type the code the broker printed to connect.</p>
+              <div class="form-group">
+                <label class="form__label" for="kitDlgCode">Code</label>
+                <input class="form__input" id="kitDlgCode" type="text" placeholder="XXXX" spellcheck="false" autocomplete="off">
+              </div>
+            </div>
+            <footer class="dialog__footer">
+              <button class="btn btn--secondary">Cancel</button>
+              <button class="btn btn--primary">Connect</button>
+            </footer>
+          </article>
+        </div>
+
+        <div class="dialog dialog--yes-no" role="dialog" aria-modal="true" aria-labelledby="kitDlgQ" data-open="true">
+          <div class="dialog__backdrop"></div>
+          <article class="dialog__content">
+            <h3 class="dialog__question" id="kitDlgQ">Push this take to the shared surface?</h3>
+            <footer class="dialog__footer">
+              <button class="btn btn--secondary">No</button>
+              <button class="btn btn--primary">Yes</button>
+            </footer>
+          </article>
+        </div>
+
+        <div class="dialog dialog--compact" role="dialog" aria-modal="true" aria-labelledby="kitDlgCompact" data-open="true">
+          <div class="dialog__backdrop"></div>
+          <article class="dialog__content">
+            <header class="dialog__header">
+              <h3 class="dialog__title" id="kitDlgCompact">Let go of this pin?</h3>
+              <button class="dialog__close" aria-label="Close">&times;</button>
+            </header>
+            <div class="dialog__body"><p class="text-secondary">It will decay on the normal schedule once released.</p></div>
+            <footer class="dialog__footer">
+              <button class="btn btn--secondary">Keep</button>
+              <button class="btn btn--error">Let Go</button>
+            </footer>
+          </article>
+        </div>
+
+        <div class="dialog dialog--gallery" role="dialog" aria-modal="true" aria-label="Media gallery" data-open="true">
+          <div class="dialog__backdrop"></div>
+          <div class="dialog__content">
+            <header class="dialog__header">
+              <h3 class="dialog__title">deployed.svg</h3>
+              <span class="dialog__counter">3 / 12</span>
+              <button class="dialog__close" aria-label="Close gallery">&times;</button>
+            </header>
+            <figure class="dialog__stage">
+              <button class="dialog__nav dialog__nav--prev" aria-label="Previous">&#8249;</button>
+              <img class="dialog__image" src="https://picsum.photos/900/600" alt="Gallery item">
+              <button class="dialog__nav dialog__nav--next" aria-label="Next">&#8250;</button>
+            </figure>
+            <footer class="dialog__footer">
+              <p class="dialog__caption">A voice card rendered to SVG, three of twelve.</p>
+            </footer>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- token-chip (all data-types) -->
+    <div class="kit-block">
+      <span class="kit-caption">.token-chip[data-type] — scalar · yes_no · text · approval · dispatch · gallery · receipt</span>
+      <div class="kit-stage">
+        <div class="flex flex--col gap-sm">
+          <article class="token-chip" data-type="scalar" data-token-id="ctx_urgency_123">
+            <span class="token-chip__dot"></span>
+            <div class="token-chip__info">
+              <p class="token-chip__label">Urgency</p>
+              <p class="token-chip__value">high</p>
+              <p class="token-chip__ttl">cools in 42m — tap to renew</p>
+            </div>
+          </article>
+          <article class="token-chip" data-type="yes_no" data-token-id="ctx_deploy_ok">
+            <span class="token-chip__dot"></span>
+            <div class="token-chip__info">
+              <p class="token-chip__label">Deploy approved</p>
+              <p class="token-chip__ttl">cools in 8m</p>
+            </div>
+          </article>
+          <article class="token-chip" data-type="text" data-token-id="ctx_note_long">
+            <span class="token-chip__dot"></span>
+            <div class="token-chip__info">
+              <p class="token-chip__label">Note</p>
+              <p class="token-chip__value">a value far too long for one chip and so it ellipsises</p>
+              <p class="token-chip__ttl">cools in 20m</p>
+            </div>
+          </article>
+          <article class="token-chip" data-type="approval" data-token-id="ctx_approval_9">
+            <span class="token-chip__dot"></span>
+            <div class="token-chip__info">
+              <p class="token-chip__label">Write session.py</p>
+              <p class="token-chip__value">confirmed</p>
+              <p class="token-chip__ttl">cools in 15m</p>
+            </div>
+          </article>
+          <article class="token-chip" data-type="dispatch" data-token-id="ctx_dispatch_3">
+            <span class="token-chip__dot"></span>
+            <div class="token-chip__info">
+              <p class="token-chip__label">Build job</p>
+              <p class="token-chip__value">dispatched</p>
+              <p class="token-chip__ttl">cools in 5m</p>
+            </div>
+          </article>
+          <article class="token-chip" data-type="gallery" data-token-id="ctx_gallery_7">
+            <span class="token-chip__dot"></span>
+            <div class="token-chip__info">
+              <p class="token-chip__label">Render set</p>
+              <p class="token-chip__value">4 images</p>
+              <p class="token-chip__ttl">cools in 1h 12m</p>
+              <button type="button" class="token-chip__view">View in chat</button>
+            </div>
+          </article>
+          <article class="token-chip" data-type="receipt" data-token-id="ctx_receipt_1">
+            <span class="token-chip__dot"></span>
+            <div class="token-chip__info">
+              <p class="token-chip__label">Cue-sheet receipt</p>
+              <p class="token-chip__value">"deploy" ran clean</p>
+              <p class="token-chip__ttl">cools in 30m</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <!-- drop-zone -->
+    <div class="kit-block">
+      <span class="kit-caption">.drop-zone.drop-zone--active — full-viewport capture curtain (bounded for the kit)</span>
+      <div class="kit-stage">
+        <div class="drop-zone drop-zone--active" role="region" aria-label="Drop files to upload">
+          <span class="drop-zone__label">Drop to view</span>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ================= MEDIA ================= -->
+  <section class="kit-category">
+    <h2 class="kit-category__label">Media</h2>
+
+    <!-- gallery: strip / hero / compare -->
+    <div class="kit-block">
+      <span class="kit-caption">.gallery.gallery--strip — 3+ thumbnails, snap-scroll (video badge + error void)</span>
+      <div class="kit-stage">
+        <figure class="gallery gallery--strip" data-gallery-id="shoot-01">
+          <div class="gallery__header">
+            <figcaption class="gallery__title">Spring campaign — contact sheet</figcaption>
+            <span class="text-secondary font-sm">8 images</span>
+          </div>
+          <div class="gallery__track" role="list">
+            <button class="gallery__item" data-index="0" role="listitem">
+              <img class="gallery__thumb" src="https://picsum.photos/id/1015/240/160" alt="River bend from above" loading="lazy">
+              <span class="gallery__caption">River bend</span>
+            </button>
+            <button class="gallery__item" data-index="1" role="listitem">
+              <img class="gallery__thumb" src="https://picsum.photos/id/1016/240/160" alt="Trail flyover" loading="lazy">
+              <span class="gallery__badge" aria-hidden="true"></span>
+              <span class="gallery__caption">Trail flyover</span>
+            </button>
+            <button class="gallery__item" data-index="2" role="listitem">
+              <div class="gallery__thumb gallery__thumb--video"></div>
+              <span class="gallery__badge" aria-hidden="true"></span>
+              <span class="gallery__caption">Timelapse</span>
+            </button>
+            <button class="gallery__item" data-index="3" role="listitem">
+              <img class="gallery__thumb" src="https://picsum.photos/id/1018/240/160" alt="Forest canopy" loading="lazy">
+              <span class="gallery__caption">Canopy</span>
+            </button>
+            <button class="gallery__item gallery__item--error" data-index="4" role="listitem">
+              <img class="gallery__thumb" src="" alt="Image not found">
+            </button>
+          </div>
+          <p class="gallery__count">5 items</p>
+        </figure>
+      </div>
+    </div>
+
+    <div class="kit-block">
+      <span class="kit-caption">.gallery.gallery--hero — single cover frame, full width</span>
+      <div class="kit-stage">
+        <figure class="gallery gallery--hero" data-gallery-id="shoot-02">
+          <div class="gallery__header"><figcaption class="gallery__title">Cover frame</figcaption></div>
+          <div class="gallery__track" role="list">
+            <button class="gallery__item" data-index="0" role="listitem">
+              <img class="gallery__thumb" src="https://picsum.photos/id/1024/960/320" alt="Coastline at dawn" loading="lazy">
+            </button>
+          </div>
+        </figure>
+      </div>
+    </div>
+
+    <div class="kit-block">
+      <span class="kit-caption">.gallery.gallery--compare — two images, side by side</span>
+      <div class="kit-stage">
+        <figure class="gallery gallery--compare" data-gallery-id="shoot-03">
+          <div class="gallery__header"><figcaption class="gallery__title">Before / after</figcaption></div>
+          <div class="gallery__track" role="list">
+            <button class="gallery__item" data-index="0" role="listitem">
+              <img class="gallery__thumb" src="https://picsum.photos/id/1039/480/320" alt="Before — ungraded" loading="lazy">
+            </button>
+            <button class="gallery__item" data-index="1" role="listitem">
+              <img class="gallery__thumb" src="https://picsum.photos/id/1040/480/320" alt="After — graded" loading="lazy">
+            </button>
+          </div>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= CHAT ================= -->
+  <section class="kit-category">
+    <h2 class="kit-category__label">Chat</h2>
+
+    <!-- chat-card -->
+    <div class="kit-block">
+      <span class="kit-caption">.chat-card (--user / --assistant / --muted) — aligned turns, actions, reactions</span>
+      <div class="kit-stage">
+        <div class="flex flex--col gap-lg">
+
+          <article class="card chat-card chat-card--user">
+            <header class="chat-card__header">
+              <h3 class="chat-card__speaker">You</h3>
+              <time class="chat-card__timestamp">just now</time>
+            </header>
+            <ul class="chat-card__actions">
+              <li><button class="chat-card__action" type="button" aria-pressed="false" aria-label="Mute this message" title="mute">&#128263;</button></li>
+              <li><button class="chat-card__action" type="button" aria-pressed="false" aria-label="Pin this message" title="pin">&#128204;</button></li>
+            </ul>
+            <div class="chat-card__body">
+              <p class="tts-speakable">Walk me through how a chat turn should animate in.</p>
+            </div>
+          </article>
+
+          <article class="card chat-card chat-card--assistant">
+            <header class="chat-card__header">
+              <span class="state-dot state-dot--sm" data-state="speaking" role="status" aria-label="Speaking">
+                <span class="state-dot__inner"></span>
+              </span>
+              <h3 class="chat-card__speaker">Assistant</h3>
+              <time class="chat-card__timestamp">just now</time>
+            </header>
+            <div class="chat-card__body">
+              <p class="tts-speakable is-speaking">Each turn settles in from its own side — left for you, right for me.</p>
+              <p class="tts-speakable">Hover any paragraph to preview it; the one being read keeps a calmer highlight.</p>
+            </div>
+            <ul class="chat-card__reactions">
+              <li><button class="chat-card__reaction" type="button" aria-pressed="true" aria-label="Thumbs up">&#128077;</button></li>
+              <li><button class="chat-card__reaction" type="button" aria-pressed="false" aria-label="Heart">&#10084;&#65039;</button></li>
+              <li><button class="chat-card__reaction" type="button" aria-pressed="false" aria-label="Laugh">&#128514;</button></li>
+              <li><button class="chat-card__reaction" type="button" aria-pressed="false" aria-label="Thinking">&#129300;</button></li>
+              <li><button class="chat-card__reaction" type="button" aria-pressed="false" aria-label="Fire">&#128293;</button></li>
+            </ul>
+          </article>
+
+          <article class="card chat-card chat-card--user chat-card--muted">
+            <header class="chat-card__header">
+              <h3 class="chat-card__speaker">You</h3>
+              <time class="chat-card__timestamp">2m ago</time>
+            </header>
+            <div class="chat-card__body">
+              <p class="tts-speakable">This one got muted — kept for the thread, pulled back from attention.</p>
+            </div>
+          </article>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- activity-stream -->
+    <div class="kit-block">
+      <span class="kit-caption">.activity-stream — decaying cue-card ribbon + collapsible pile (in-flow for the kit)</span>
+      <div class="kit-stage">
+        <div class="activity-stream">
+          <div class="cue-card" data-type="yes_no_response">
+            <span class="cue-card__dot"></span>
+            <span class="cue-card__label">Approved deploy</span>
+            <span class="cue-card__age">2s</span>
+          </div>
+          <div class="cue-card" data-type="cue_dispatch">
+            <span class="cue-card__dot"></span>
+            <span class="cue-card__label">Dispatched build job</span>
+            <span class="cue-card__age">14s</span>
+          </div>
+          <div class="cue-card" data-type="text_input">
+            <span class="cue-card__dot"></span>
+            <span class="cue-card__label">Typed a note to self that runs long and truncates</span>
+            <span class="cue-card__age">31s</span>
+          </div>
+          <div class="cue-pile cue-pile--expanded" data-track="markets">
+            <div class="cue-pile__header">
+              <span class="cue-pile__name">markets</span>
+              <span class="cue-pile__count">4</span>
+            </div>
+            <div class="cue-pile__viewport">
+              <div class="cue-card" data-type="model_signal">
+                <span class="cue-card__dot"></span>
+                <span class="cue-card__label">AAPL tick</span>
+                <span class="cue-card__age">1m</span>
+              </div>
+            </div>
+            <div class="cue-pile__members">
+              <div class="cue-card" data-type="model_signal">
+                <span class="cue-card__dot"></span>
+                <span class="cue-card__label">AAPL tick</span>
+                <span class="cue-card__age">1m</span>
+              </div>
+              <div class="cue-card" data-type="model_signal">
+                <span class="cue-card__dot"></span>
+                <span class="cue-card__label">MSFT tick</span>
+                <span class="cue-card__age">1m</span>
+              </div>
+              <div class="cue-card" data-type="timing">
+                <span class="cue-card__dot"></span>
+                <span class="cue-card__label">latency 42ms</span>
+                <span class="cue-card__age">2m</span>
+              </div>
+            </div>
+          </div>
+          <div class="cue-card cue-card--fading" data-type="chip_status">
+            <span class="cue-card__dot"></span>
+            <span class="cue-card__label">Chip resync (leaving)</span>
+            <span class="cue-card__age">3m</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= RUNTIME ================= -->
+  <section class="kit-category">
+    <h2 class="kit-category__label">Runtime</h2>
+
+    <!-- Heartbeat stopwatch: always counting, label changes with state. -->
+    <div class="kit-block">
+      <span class="kit-caption">runtime stopwatch — large always-counting clock, label tracks the live state</span>
+      <div class="kit-stage">
+        <div class="kit-clock">
+          <div class="flex flex--col items-center gap-md">
+            <div class="state-dot state-dot--md" id="kitClockDot" data-state="idle" role="status" aria-label="Runtime state">
+              <div class="state-dot__inner"></div>
+            </div>
+            <div class="kit-clock__time" id="kitClockTime">0s</div>
+            <span class="kit-clock__label" id="kitClockLabel">idle for</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Compact inline clock: session-long elapsed, never resets. -->
+    <div class="kit-block">
+      <span class="kit-caption">inline clock variant — session elapsed (never resets)</span>
+      <div class="kit-stage">
+        <span class="kit-clock__inline">
+          <b id="kitClockInline">0s</b>
+          <span>session</span>
+        </span>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- Self-contained runtime clock (no dependency on app.js or the broker). -->
+<script src="kit.js"></script>
+
+<!-- Particle emitter for the hero state-dot. Spawns .p nodes while "speaking",
+     mirroring what the real app's FFT emitter does; purely cosmetic here. -->
+<script>
+  (function () {
+    var layer = document.getElementById("heroParticles");
+    if (!layer) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    function spawn() {
+      var p = document.createElement("span");
+      p.className = "p";
+      var reach = 60 + Math.random() * 40;      // px
+      var angle = Math.random() * 360;          // deg
+      var size  = 3 + Math.random() * 5;        // px
+      var dur   = 1.1 + Math.random() * 0.8;    // s
+      p.style.setProperty("--reach", reach + "px");
+      p.style.setProperty("--a", angle + "deg");
+      p.style.setProperty("--sz", size + "px");
+      p.style.setProperty("--dur", dur + "s");
+      p.style.setProperty("--op", (0.55 + Math.random() * 0.3).toFixed(2));
+      layer.appendChild(p);
+      setTimeout(function () { p.remove(); }, dur * 1000 + 100);
+    }
+    setInterval(function () { spawn(); if (Math.random() > 0.5) spawn(); }, 180);
+  })();
+</script>
+
+</body>
+</html>

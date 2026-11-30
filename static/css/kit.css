@@ -1,0 +1,139 @@
+/* kit.css — LAYOUT ONLY for the Line One component showcase (kit.html).
+ *
+ * Zero bespoke component CSS. Every component renders from the vendored
+ * Haberdash bundle (haberdash.local.css); this file only arranges the page:
+ * page frame, section rhythm, captions, and the few preview-scaffold hooks a
+ * fixed/overlay component needs to sit in document flow on a static page.
+ *
+ * Colours come from the live VRGB tokens (--background, --surface, --border,
+ * --text-secondary, --primary). Nothing here paints a component. */
+
+/* ---- Page frame ------------------------------------------------------ */
+.kit-page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: var(--space-xl, 2rem) var(--space-lg, 1rem) 6rem;
+}
+
+.kit-header {
+  padding: var(--space-xl, 2rem) 0 var(--space-lg, 1rem);
+  border-bottom: var(--border-width-sm, 1px) solid var(--border);
+  margin-bottom: var(--space-2xl, 3rem);
+}
+
+.kit-header__lede {
+  color: var(--text-secondary);
+  max-width: 62ch;
+}
+
+/* ---- Sections -------------------------------------------------------- */
+.kit-category {
+  margin-bottom: var(--space-2xl, 3rem);
+}
+
+.kit-category__label {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: var(--font-size-sm, 0.85rem);
+  color: var(--text-secondary);
+  margin: 0 0 var(--space-lg, 1rem);
+  padding-bottom: var(--space-xs, 0.4rem);
+  border-bottom: var(--border-width-sm, 1px) solid var(--border);
+}
+
+.kit-block {
+  margin-bottom: var(--space-2xl, 3rem);
+}
+
+/* Caption = the teaching line: the component's Haberdash class name. */
+.kit-caption {
+  display: block;
+  font-family: var(--font-family-mono, ui-monospace, "SF Mono", Menlo, monospace);
+  font-size: var(--font-size-sm, 0.82rem);
+  color: var(--text-secondary);
+  margin: 0 0 var(--space-md, 0.75rem);
+}
+.kit-caption::before { content: "· "; opacity: 0.5; }
+
+/* A quiet frame to hold a component in generous whitespace. Layout only —
+   no shadow/colour that would read as a component surface. */
+.kit-stage {
+  padding: var(--space-lg, 1rem) 0;
+}
+
+/* ---- Preview scaffolds (un-fix / un-overlay for static display) -------
+   Components that are position:fixed or full-viewport overlays in the real
+   app. These rules neutralise ONLY the positioning so they render in flow.
+   They mirror the scaffolds in the canonical Haberdash examples. */
+
+/* drop-zone: full-viewport curtain → bounded tile */
+.kit-stage .drop-zone {
+  position: static;
+  inset: auto;
+  min-height: 150px;
+}
+
+/* toast: top-right fixed stack → in-flow column */
+.kit-stage .toast-container {
+  position: static;
+  width: 100%;
+  max-width: 420px;
+}
+
+/* activity-stream: right-edge fixed rail → in-flow panel */
+.kit-stage .activity-stream {
+  position: static;
+  width: 240px;
+  height: auto;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* dialog: the examples are shown "open" inline rather than as a focus-trapped
+   modal. Un-fix the backdrop so the content sits in the page. */
+.kit-stage .dialog[data-open="true"] {
+  position: static;
+  display: block;
+  background: none;
+}
+.kit-stage .dialog[data-open="true"] .dialog__backdrop { display: none; }
+
+/* menu composes on .list-card; the real app floats it. Keep it in flow. */
+.kit-stage .menu {
+  position: static;
+  max-width: 420px;
+}
+
+/* ---- Runtime clock --------------------------------------------------- */
+.kit-clock {
+  text-align: center;
+  padding: var(--space-xl, 2rem) 0;
+}
+.kit-clock__time {
+  font-family: var(--font-family-mono, ui-monospace, "SF Mono", Menlo, monospace);
+  font-size: clamp(3rem, 12vw, 6rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--text-primary, var(--primary));
+  font-variant-numeric: tabular-nums;
+}
+.kit-clock__label {
+  display: block;
+  margin-top: var(--space-sm, 0.5rem);
+  color: var(--text-secondary);
+  text-transform: lowercase;
+  letter-spacing: 0.08em;
+}
+.kit-clock__inline {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+  font-family: var(--font-family-mono, ui-monospace, "SF Mono", Menlo, monospace);
+  font-variant-numeric: tabular-nums;
+}
+.kit-clock__inline b { font-weight: 700; }
+.kit-clock__inline span { color: var(--text-secondary); font-size: 0.85em; }
+
+/* ---- Small helpers --------------------------------------------------- */
+.kit-row { display: flex; flex-wrap: wrap; gap: var(--space-xl, 2rem); align-items: flex-start; }

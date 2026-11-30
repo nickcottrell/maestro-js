@@ -120,6 +120,18 @@ function stopAllSounds() {
       var on = checkbox.checked;
       localStorage.setItem("cue-vox-theme", on ? "on" : "off");
       applyThemeState(on);
+      // Log the Do-action: a compressed geometric handle, "theme · on/off".
+      // logDoAction is defined later in this same (classic) script; guard the
+      // reference in case a theme change ever fires before app.js finishes.
+      if (typeof logDoAction === "function") {
+        logDoAction({
+          verb: "setting",
+          id: "do_setting_theme",        // stable -> de-dupes across toggles
+          label: "theme · " + (on ? "on" : "off"),
+          detail: "Spectra theme turned " + (on ? "on" : "off") + ".",
+          tags: ["setting"]
+        });
+      }
     });
   }
 })();
@@ -2729,7 +2741,9 @@ function openLightbox(tokenId) {
   var isSystemToken = rawKey.indexOf("cuesheet_session_") === 0
     || rawKey.indexOf("buff_cuesheet_") === 0
     || rawKey.indexOf("mod_") === 0;
-  var isEditable = editableTypes.indexOf(data.type) !== -1 && !isSystemToken;
+  // Do-action log cards are a read-only record of something already done; the
+  // expand view shows detail but never offers an edit control.
+  var isEditable = editableTypes.indexOf(data.type) !== -1 && !isSystemToken && !data.do_action;
   document.getElementById("lightboxEditBtn").style.display = isEditable ? "" : "none";
   document.getElementById("lightboxUnpinBtn").style.display = "";
   document.getElementById("lightboxSaveBtn").style.display = "none";
@@ -2963,6 +2977,11 @@ function buildHexLog(data) {
     hsl = hexToHSL(hex);
     origin = "VRGB encoded from slider position " +
       (data.slider_value != null ? data.slider_value : sliderTag) + "/100";
+  } else if (data.do_action && hexTag && hexTag !== "#000000") {
+    // Do-action log card: the hex tag IS the geometric region the action sat in
+    hex = hexTag;
+    hsl = hexToHSL(hex);
+    origin = "Do-action region (topic-region coord)";
   } else if (data.temperature != null) {
     // Derive from thermal signature -- immutable birth certificate
     var thermal = thermalToHex(
@@ -3624,6 +3643,17 @@ initAudio();
 
         item.addEventListener("click", function() {
           panel.style.display = "none";
+          // Log the Do-action to the readable stream: a geometric handle for the
+          // menu item the user fired (its name), never a paraphrase. The slug is
+          // the deterministic region address.
+          logDoAction({
+            verb: "do-menu",
+            label: (sheet.name || sheet.slug || "op").toLowerCase(),
+            detail: "Do-menu: " + (sheet.name || sheet.slug || "op")
+              + (sheet.description ? " — " + sheet.description : "")
+              + (sheet.path ? " (" + sheet.path + ")" : ""),
+            tags: ["do-menu"]
+          });
           // In-page action items (e.g. Pins) run locally — no panel window, no
           // cuesheet_launch. Pins the held settings via the existing hydration
           // path, then drops the how-to-steer card.
@@ -4761,6 +4791,12 @@ function applyChipDotColor(dot, data) {
   if ((data.type === "chip_op" || data.type === "chip_status") && data.root_color) {
     dot.style.backgroundColor = data.root_color;
   }
+  // Do-action log cards carry a geometric region colour (the VRGB coord the
+  // action sat in) — paint the dot that colour so the stream reads as a map.
+  if (data.do_action && data.root_color) {
+    dot.style.backgroundColor = data.root_color;
+    dot.style.opacity = "0.85";
+  }
 }
 
 function formatStreamAge(createdAt) {
@@ -4856,7 +4892,14 @@ function createIndividualCueCard(tokenId) {
   card.appendChild(age);
 
   card.addEventListener("click", function() {
-    pinFromStream(tokenId);
+    // Do-action cards are a READABLE LOG, not pinnable settings. Clicking one
+    // expands it to full detail in the lightbox (the "what did I just do"
+    // record). Everything else keeps the existing pin-to-shelf behaviour.
+    if (data.do_action) {
+      openLightbox(tokenId);
+    } else {
+      pinFromStream(tokenId);
+    }
   });
 
   // Insert at top
@@ -5139,6 +5182,134 @@ function removeCueCardFromStream(tokenId) {
 }
 
 // ============================================
+// Do-action summary engine (the "what did I just do" record)
+// ============================================
+// logDoAction is the ONE seam the incoming tool-chain calls when the user takes
+// a Do-action. It derives a COMPRESSED, DETERMINISTIC, GEOMETRIC one-line title
+// — a place on the map (a VRGB coord / track-hue region, or a compressed handle
+// like "text size · 112%") — and mints a readable cue-card for it via the same
+// mintSyntheticCueCard write path the settings slider already uses.
+//
+// This engine is a THIN CONSUMER of the vpool. It reads topic-region state from
+// the live pool (window.VPool.live()) to label an action; it does NOT implement
+// or reach into any tool-chain / Do-verb protocol logic. The title is NEVER a
+// paraphrase or quote of the user's words — it reads as a region on the map,
+// never a summary of what was said. Full detail lives behind expand-on-click.
+//
+//   logDoAction({ verb, label, detail, coord }) -> tokenId | null
+//     verb   (string, required) the Do-verb class, e.g. "setting", "pin", "cue"
+//     label  (string)           a compressed handle already geometric/safe to show
+//     detail (string)           full text shown ONLY in the expanded lightbox view
+//     coord  (string)           optional VRGB hex ("#f42584") — the region the
+//                               action sat in; becomes the dot colour + hex log
+//
+// The function is global (app.js is a classic script) and also hung on window so
+// the module-side tool-chain can call window.logDoAction(...).
+
+// A compact, deterministic, non-reversible hue address for an action that has no
+// explicit coord. We hash the handle (never raw user text passed as a quote) to
+// a hue so repeated identical actions map to the same place on the map. This is
+// a colorspace ADDRESS, not a summary — the input text is not recoverable.
+function doActionHueFromString(s) {
+  var str = String(s || "");
+  var h = 2166136261;                         // FNV-1a basis
+  for (var i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = (h * 16777619) >>> 0;
+  }
+  var hue = h % 360;
+  // Stable saturation/lightness so the dot reads as a band position, not noise.
+  return hslToHex(hue, 62, 55);
+}
+
+function hslToHex(h, s, l) {
+  s /= 100; l /= 100;
+  var c = (1 - Math.abs(2 * l - 1)) * s;
+  var x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  var m = l - c / 2;
+  var r = 0, g = 0, b = 0;
+  if (h < 60) { r = c; g = x; }
+  else if (h < 120) { r = x; g = c; }
+  else if (h < 180) { g = c; b = x; }
+  else if (h < 240) { g = x; b = c; }
+  else if (h < 300) { r = x; b = c; }
+  else { r = c; b = x; }
+  function hx(v) { return ("0" + Math.round((v + m) * 255).toString(16)).slice(-2); }
+  return "#" + hx(r) + hx(g) + hx(b);
+}
+
+// Read the current topic-region from the live vpool (thin consumer). Returns the
+// first track:/topic:/region: tag found on a live summary token, or "". Never
+// returns summary CONTENT — only the geometric tag that names the region.
+function doActionTopicRegion() {
+  try {
+    if (typeof window === "undefined" || !window.VPool || !window.VPool.live) return "";
+    var pool = window.VPool.live();
+    for (var i = pool.length - 1; i >= 0; i--) {   // most-recent first
+      var tags = (pool[i] && pool[i].tags) || [];
+      for (var j = 0; j < tags.length; j++) {
+        var t = tags[j];
+        if (t.indexOf("track:") === 0) return t.substring(6);
+        if (t.indexOf("topic:") === 0) return t.substring(6);
+        if (t.indexOf("region:") === 0) return t.substring(7);
+      }
+    }
+  } catch (e) { /* vpool optional — never block the log */ }
+  return "";
+}
+
+// Derive the geometric one-line title. Deterministic at write time. Precedence:
+//   1. explicit label (caller already compressed it to a geometric handle)
+//   2. verb + live topic-region from the vpool  ("cue · badscifi")
+//   3. verb + coord region                      ("cue · #f42584")
+//   4. verb alone
+function deriveDoActionTitle(verb, label, coord) {
+  var v = String(verb || "do").trim();
+  if (label) return String(label).trim();
+  var region = doActionTopicRegion();
+  if (region) return v + " · " + region;
+  if (coord) return v + " · " + coord;
+  return v;
+}
+
+var _doActionSeq = 0;
+function logDoAction(opts) {
+  opts = opts || {};
+  var verb = opts.verb || "do";
+  var title = deriveDoActionTitle(verb, opts.label, opts.coord);
+
+  // The region address: an explicit coord wins; otherwise hash the geometric
+  // TITLE (not any raw user text) into a stable hue so the dot marks a place.
+  var coord = opts.coord || doActionHueFromString(title);
+
+  // Stable id when the caller marks this action idempotent (e.g. a settings
+  // value that should update one card across repeats); otherwise unique so the
+  // log never collapses distinct actions. This is the READABLE LOG — no
+  // auto-clear, no voice-gate, cards simply accumulate.
+  var id = opts.id || ("do_" + verb + "_" + (Date.now().toString(36)) + "_" + (_doActionSeq++));
+
+  // Detail lives behind expand-on-click; the stream shows only the geometric
+  // title. If no detail was handed in, the expanded view just shows the title.
+  var detail = (opts.detail != null && String(opts.detail).length)
+    ? String(opts.detail)
+    : title;
+
+  mintSyntheticCueCard({
+    id: id,
+    type: opts.type || "text_input",   // blue "thinking" dot; markdown detail on expand
+    label: title,                      // the geometric one-line title (stream + lightbox title)
+    value: detail,                     // full detail, rendered in the expanded view only
+    root_color: coord,                 // drives the dot colour + hex-log region
+    tags: (opts.tags || []).concat(["do:" + verb, "hex:" + coord]),
+    do_action: true                    // routes stream-card click -> expand, not pin
+  });
+
+  return id;
+}
+
+if (typeof window !== "undefined") window.logDoAction = logDoAction;
+
+// ============================================
 // Synthetic cue-card feeder (real-activity → stream)
 // ============================================
 // Mint a lightweight cue-card for a REAL user action without faking a backend
@@ -5168,6 +5339,8 @@ function mintSyntheticCueCard(opts) {
     slider_value: opts.slider_value,
     key: opts.key || "",
     tags: opts.tags || [],
+    root_color: opts.root_color || "",   // geometric region colour (Do-action coord)
+    do_action: !!opts.do_action,         // read-only log card -> expand on click
     temperature: opts.temperature != null ? opts.temperature : 70,
     base_temp: opts.temperature != null ? opts.temperature : 70,
     cooling_rate: opts.cooling_rate != null ? opts.cooling_rate : 12.0,
@@ -5478,13 +5651,15 @@ function pinFromStream(tokenId) {
   function seedStream() {
     var value = parseInt(slider.value, 10);
     var pct = Math.round(scaleFor(value) * 100);
-    mintSyntheticCueCard({
-      id: "setting_comfort",            // stable id -> de-dupes across drags
-      type: "scalar_param",             // reuses the gold scalar dot colour
+    // Route through the Do-action seam so the settings log is consistent with
+    // every other Do-action. Stable id de-dupes across drags; the geometric
+    // title "text size · NNN%" is the place on the map, detail holds the rest.
+    logDoAction({
+      verb: "setting",
+      id: "do_setting_comfort",          // stable -> de-dupes across drags
       label: "text size · " + pct + "%",
-      value: pct + "%",
-      slider_value: value,
-      key: "text_comfort",
+      detail: "Text comfort set to " + pct + "% (slider " + value + "/100).",
+      coord: hslToHex(210 - (Math.min(Math.max(value, 0), 100) / 100) * 180, 70, 55), // comfort hue -> region
       tags: ["setting"]
     });
   }
