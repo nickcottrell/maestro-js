@@ -13,6 +13,14 @@
   box-sizing: border-box;
 }
 
+/* The root scale the text-comfort slider drives. rem-based UI breathes with
+   it. Unset -> 1 -> 100%, so the control is inert until the user moves it.
+   Session-only: initTextComfort() sets --cue-font-scale fresh on every load,
+   it is never persisted. */
+:root {
+  font-size: calc(100% * var(--cue-font-scale, 1));
+}
+
 body {
   height: 100vh;
   overflow: hidden;
@@ -2384,6 +2392,23 @@ body {
   font-size: var(--font-size-sm, 0.875rem);
   color: var(--text-secondary, #888);
 }
+
+/* Text-comfort slider in the theme dock. Layout only: the Haberdash slider
+   (.slider--inline) owns the control presentation; this just reserves a fixed
+   track width in the dock row and sizes the small/large "A" end captions. The
+   thumb colour rides --slider-thumb-color, set per value by initTextComfort(). */
+.text-comfort {
+  width: 140px;
+  margin-bottom: 0;
+}
+.text-comfort__cue {
+  color: var(--text-secondary, #888);
+  line-height: 1;
+  user-select: none;
+  flex-shrink: 0;
+}
+.slider__end--low.text-comfort__cue  { font-size: 0.7rem; }
+.slider__end--high.text-comfort__cue { font-size: 1.15rem; }
 
 /* ----------------------------------------------------------------------------
    CueVault pairing lightbox — single-line fields (not the 280px editor textarea

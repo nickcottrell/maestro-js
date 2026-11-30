@@ -5138,6 +5138,47 @@ function removeCueCardFromStream(tokenId) {
   delete streamCards[tokenId];
 }
 
+// ============================================
+// Synthetic cue-card feeder (real-activity → stream)
+// ============================================
+// Mint a lightweight cue-card for a REAL user action without faking a backend
+// token. We register a minimal entry in tokenRegistry (reusing a type that
+// already maps to a cue-card dot colour, e.g. "scalar_param"), then hand it to
+// the same addCueCardToStream path the socket "token_created" handler uses.
+// This is how the stream graduates from the Pins demo into a standing feature:
+// settings and other real activity feed it directly.
+function mintSyntheticCueCard(opts) {
+  var id = opts.id;
+  if (!id) return;
+
+  // De-dupe: if this synthetic card already exists, replace it so repeated
+  // settling (e.g. dragging a slider) updates one card instead of stacking.
+  if (streamCards[id]) {
+    removeCueCardFromStream(id);
+    delete tokenRegistry[id];
+  }
+
+  var now = new Date().toISOString();
+  tokenRegistry[id] = {
+    token_id: id,
+    type: opts.type || "scalar_param",
+    label: opts.label || id,
+    value: opts.value != null ? opts.value : "",
+    question: "",
+    slider_value: opts.slider_value,
+    key: opts.key || "",
+    tags: opts.tags || [],
+    temperature: opts.temperature != null ? opts.temperature : 70,
+    base_temp: opts.temperature != null ? opts.temperature : 70,
+    cooling_rate: opts.cooling_rate != null ? opts.cooling_rate : 12.0,
+    visibility: "shared",
+    created_at: now,
+    last_accessed: now
+  };
+
+  addCueCardToStream(id);
+}
+
 function pinFromStream(tokenId) {
   // Keep card in stream, additionally pin to shelf
   playSound("affirmative");
@@ -5375,6 +5416,84 @@ function pinFromStream(tokenId) {
       })(k);
     }
   });
+})();
+
+// ============================================
+// TEXT-RESIZE COMFORT SLIDER (first-class)
+// ============================================
+// Ported from cue-vox. Drives the document root font-size on a logarithmic
+// scale (0 -> 0.8x, 50 -> 1.0x, 100 -> 1.25x) and tints the Haberdash slider
+// thumb on a cool->warm VRGB ramp. Session-only: resets to the resting default
+// on every load, never persisted. Settling on a value seeds the cue-stream.
+(function initTextComfort() {
+  var slider = document.getElementById("textComfortSlider");
+  if (!slider) return;
+
+  // Fixed comfort default, applied on every load -- the slider does not
+  // remember the last session; 62 is the resting position.
+  var DEFAULT_COMFORT = 62;
+  // Logarithmic font-scale range, geometric-centred on 1.0 so the midpoint
+  // (50) is the author's default size (SCALE_MIN * SCALE_MAX === 1).
+  var SCALE_MIN = 0.8;   // smaller
+  var SCALE_MAX = 1.25;  // larger
+
+  function clamp(value) {
+    return Math.max(0, Math.min(100, value));
+  }
+
+  function scaleFor(value) {
+    var t = clamp(value) / 100;
+    return SCALE_MIN * Math.pow(SCALE_MAX / SCALE_MIN, t);
+  }
+
+  // VRGB scalar encoding: the comfort value rides a cool->warm hue ramp
+  // (smaller = cooler blue, larger = warmer amber). The hsl() is the scalar's
+  // VRGB expression and tints the Haberdash slider thumb via its exposed hook.
+  function comfortHsl(value) {
+    var t = clamp(value) / 100;
+    var hue = 210 - (t * 180); // 210 cool blue -> 30 warm amber
+    return "hsl(" + hue.toFixed(0) + ", 70%, 55%)";
+  }
+
+  function applyComfort(value) {
+    var root = document.documentElement;
+    root.style.setProperty("--cue-font-scale", scaleFor(value).toFixed(4));
+    // Drive the Haberdash slider's exposed thumb-colour hook on the block.
+    slider.style.setProperty("--slider-thumb-color", comfortHsl(value));
+    slider.value = value;
+  }
+
+  applyComfort(DEFAULT_COMFORT);
+
+  // Font scaling is real-time on every input, no debounce.
+  slider.addEventListener("input", function() {
+    applyComfort(parseInt(slider.value, 10));
+  });
+
+  // Seed the cue-stream when the user SETTLES on a value. Debounced so a drag
+  // updates one card rather than stacking dozens (mintSyntheticCueCard
+  // de-dupes on the stable id). This is the stream's first real-activity feed.
+  var SETTLE_MS = 600;
+  var settleTimer = null;
+  function seedStream() {
+    var value = parseInt(slider.value, 10);
+    var pct = Math.round(scaleFor(value) * 100);
+    mintSyntheticCueCard({
+      id: "setting_comfort",            // stable id -> de-dupes across drags
+      type: "scalar_param",             // reuses the gold scalar dot colour
+      label: "text size · " + pct + "%",
+      value: pct + "%",
+      slider_value: value,
+      key: "text_comfort",
+      tags: ["setting"]
+    });
+  }
+  function scheduleSeed() {
+    if (settleTimer) clearTimeout(settleTimer);
+    settleTimer = setTimeout(seedStream, SETTLE_MS);
+  }
+  slider.addEventListener("input", scheduleSeed);
+  slider.addEventListener("change", scheduleSeed);
 })();
 
 console.log('CUE-VOX V2 initialized');

@@ -17,7 +17,7 @@
          If the console's first line doesn't show this number, you're on stale
          code — hard-reload or open a fresh tab. -->
     <script>
-      window.MAESTRO_JS = { version: "v0.7.1", built: "2026-11-29" };
+      window.MAESTRO_JS = { version: "v0.8.0", built: "2026-11-29" };
       console.log(
         "%c BUILD " + window.MAESTRO_JS.version +
         " %c " + window.MAESTRO_JS.built + " ",
@@ -48,7 +48,7 @@
     <link rel="stylesheet" href="static/css/vx-glyphs.css?v=v0.6.22">
 
     <!-- Layout/Structure (cue-vox-specific) -->
-    <link rel="stylesheet" href="static/css/style.css?v=v0.6.57">
+    <link rel="stylesheet" href="static/css/style.css?v=v0.8.0">
 
     <!-- Gallery strip + lightbox (portfolio slideshows, ported from cue-vox) -->
     <link rel="stylesheet" href="static/css/gallery.css?v=v0.6.34">
@@ -129,8 +129,21 @@
 
     </aside>
 
-    <!-- Theme dock: the light/dark switch + a link to the VRGB color-picker / UI Kit -->
+    <!-- Theme dock: the light/dark switch, a text-size comfort slider, and a
+         link to the VRGB color-picker / UI Kit -->
     <div class="theme-dock">
+        <!-- Text-resize comfort slider (Haberdash slider, inline shape). The
+             end labels are a small/large "A" per the slider's end-label
+             convention. Session-only: resets to the resting default on reload.
+             --slider-thumb-color is driven per value on a cool→warm VRGB ramp
+             by initTextComfort() in app.js. -->
+        <div class="slider slider--inline text-comfort" aria-label="Text size">
+            <span class="slider__end--low text-comfort__cue" aria-hidden="true">A</span>
+            <input class="slider__input" type="range" id="textComfortSlider"
+                   min="0" max="100" value="62" data-scale="log"
+                   aria-label="Text size">
+            <span class="slider__end--high text-comfort__cue" aria-hidden="true">A</span>
+        </div>
         <label class="toggle theme-toggle" id="themeToggle">
             <input class="toggle__input" type="checkbox" id="themeToggleInput" checked>
             <span class="toggle__track"><span class="toggle__thumb"></span></span>
@@ -286,7 +299,7 @@
     <script src="static/js/gallery.js?v=v0.6.39"></script>
 
     <!-- Application Script -->
-    <script src="static/js/app.js?v=v0.6.34"></script>
+    <script src="static/js/app.js?v=v0.8.0"></script>
 
     <!-- Drawer chat wiring (Ninja B owns; binds drawer to substrate-stub + WebLLM + voice).
          voice.js (TTS + push-to-talk) loads once as a module import of this file, so
