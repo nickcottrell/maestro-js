@@ -17,15 +17,28 @@
          If the console's first line doesn't show this number, you're on stale
          code — hard-reload or open a fresh tab. -->
     <script>
-      window.MAESTRO_JS = { version: "v0.10.0", built: "2026-11-30" };
-      console.log(
-        "%c BUILD " + window.MAESTRO_JS.version +
-        " %c " + window.MAESTRO_JS.built + " ",
-        "background:#7d2fb4;color:#fff;font-weight:700;font-size:13px;" +
-        "padding:4px 10px;border-radius:4px 0 0 4px;font-family:ui-monospace,monospace;",
-        "background:#143a4d;color:#9bb;padding:4px 10px;" +
-        "border-radius:0 4px 4px 0;font-family:ui-monospace,monospace;"
-      );
+      window.MAESTRO_JS = { version: "v0.10.1", built: "2026-11-30" };
+      (function () {
+        // Version color-hash: the version string hashed (FNV-1a) to ONE point in
+        // VRGB's 16.1M-address space (#rrggbb). The banner prints in that colour
+        // AND shows the hex — so a build is matchable by eye (the colour) or by
+        // value (the address). Same primitive as the SNR dot and the window-lock
+        // swatch: a value → a VRGB coordinate. Auto-contrast ink keeps it legible.
+        var v = window.MAESTRO_JS.version, h = 2166136261;
+        for (var i = 0; i < v.length; i++) { h ^= v.charCodeAt(i); h = Math.imul(h, 16777619); }
+        var rgb = (h >>> 0) & 0xFFFFFF;
+        var hex = "#" + ("000000" + rgb.toString(16)).slice(-6);
+        window.MAESTRO_JS.vrgb = hex;
+        var r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+        var ink = (0.299 * r + 0.587 * g + 0.114 * b) > 140 ? "#000" : "#fff";
+        console.log(
+          "%c BUILD " + v + "  " + hex + " %c " + window.MAESTRO_JS.built + " ",
+          "background:" + hex + ";color:" + ink + ";font-weight:700;font-size:13px;" +
+          "padding:4px 10px;border-radius:4px 0 0 4px;font-family:ui-monospace,monospace;",
+          "background:#143a4d;color:#9bb;padding:4px 10px;" +
+          "border-radius:0 4px 4px 0;font-family:ui-monospace,monospace;"
+        );
+      })();
     </script>
 
     <!-- Haberdash CSS (base components + default tokens).
