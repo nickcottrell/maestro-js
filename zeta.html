@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VRGB · ζ — domain coloring of the Riemann zeta function</title>
+<meta property="og:title" content="VRGB · ζ — the Riemann zeta function in color">
+<meta property="og:description" content="Three orthogonal phase axes. 0 is magenta. The zeros of ζ, rendered as a VRGB color field, computed live in your browser.">
+<style>
+  :root{color-scheme:dark;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:#0b0c10;color:#cfd6e4;
+       font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;
+       padding:clamp(12px,3vw,28px);}
+  h1{font-size:clamp(16px,4vw,22px);font-weight:700;margin:0 0 .2rem;letter-spacing:.01em;}
+  h1 small{color:#7f8aa3;font-weight:400;}
+  .sub{color:#8b95ad;margin:0 0 1rem;max-width:62ch;}
+  .wrap{max-width:900px;margin:0 auto;}
+  canvas{width:100%;height:auto;display:block;border-radius:8px;
+         background:#000;image-rendering:auto;box-shadow:0 1px 30px rgba(0,0,0,.6);}
+  .bar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin:.8rem 0;}
+  button{font:inherit;color:#dfe6f2;background:#171a22;border:1px solid #2a2f3b;
+         border-radius:999px;padding:.35rem .8rem;cursor:pointer;}
+  button:hover{border-color:#3d57c9;}
+  button[aria-pressed="true"]{background:#2b3bcc;border-color:#2b3bcc;color:#fff;}
+  .status{color:#7f8aa3;min-height:1.2em;}
+  .axes{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
+        gap:.5rem;margin:1rem 0;}
+  .axes div{background:#12141c;border:1px solid #20242e;border-radius:8px;padding:.6rem .8rem;}
+  .axes b{color:#e7ecf6;}
+  .dot{display:inline-block;width:.8em;height:.8em;border-radius:50%;vertical-align:-1px;margin-right:.3em;}
+  .foot{color:#6c768e;margin-top:1.2rem;font-size:12px;}
+  a{color:#7fa0ff;}
+  code{color:#c9b3ff;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>VRGB · ζ <small>— a Spectral Binding of the Riemann zeta function</small></h1>
+  <p class="sub">The zeta function in color, computed live in your browser. Standard domain
+  coloring uses one hue wheel; <b>VRGB uses three orthogonal phase axes</b>. Where ζ=0, green
+  is forced to 0 — the color falls onto the <b style="color:#ff6bff">magenta</b> face of the
+  cube. <b>0 is magenta.</b> That isn't a choice; it falls out of the algebra. The magenta
+  specks across the critical line are the nontrivial zeros.</p>
+
+  <div class="bar">
+    <span style="color:#8b95ad">view:</span>
+    <button data-view="wide" aria-pressed="true">critical strip · t 10–35</button>
+    <button data-view="z1">zero 1 · 14.13</button>
+    <button data-view="z2">zero 2 · 21.02</button>
+    <button data-view="z3">zero 3 · 25.01</button>
+    <span style="color:#8b95ad;margin-left:.6rem">green =</span>
+    <button data-g="sat" aria-pressed="true">|ζ| saturating</button>
+    <button data-g="log">|ζ| log <span style="color:#8b95ad">(Option A)</span></button>
+  </div>
+  <canvas id="c" width="760" height="240" aria-label="VRGB color field of the Riemann zeta function"></canvas>
+  <p class="status" id="st">rendering…</p>
+
+  <div class="axes">
+    <div><b><span class="dot" style="background:#ff4d4d"></span>R</b> = ½(cos&nbsp;arg&nbsp;ζ(s) + 1) — phase of ζ</div>
+    <div><b><span class="dot" style="background:#4dff88"></span>G</b> = |ζ(s)| (saturating or log) — magnitude</div>
+    <div><b><span class="dot" style="background:#5d7bff"></span>B</b> = ½(cos&nbsp;arg&nbsp;ζ′(s) + 1) — phase of ζ′, continuous through a simple zero, so each zero gets its own magenta tint</div>
+  </div>
+
+  <section style="background:#12141c;border:1px solid #20242e;border-left:3px solid #ff6bff;border-radius:8px;padding:.7rem .95rem;margin:1rem 0;line-height:1.55;">
+    <b style="color:#e7ecf6">The latest (Nov 2026).</b> RH is no longer a lonely open problem — and tellingly, the advances came from humans working <i>with</i> Claude:
+    <ul style="margin:.5rem 0 .3rem;padding-left:1.1rem;">
+      <li><b>Aug 2026</b> — Claude raised the proven fraction of ζ-zeros known to lie on the critical line from <b>41.6% → 67.2%</b> — a partial result, not a full proof (<a href="https://www.anthropic.com/research/riemann-zeta" target="_blank" rel="noopener">Anthropic</a>).</li>
+      <li><b>Nov 20, 2026</b> — Levent Alpöge announced a <b>proof of the Riemann Hypothesis</b>, developed with Claude and formalized in ~17M lines of Lean — now undergoing verification.</li>
+    </ul>
+    This piece isn't a proof attempt. It's a <b>way of seeing</b>: VRGB's three orthogonal phase axes turn ζ's zeros into a color field you read by eye. The proving is (apparently) done; the <i>seeing</i> is wide open. No credit claimed here — the point is smaller <i>and</i> bigger than a proof: even the Riemann zeta has a VRGB address. <b>Everything does. That's what makes VRGB a substrate.</b>
+  </section>
+
+  <p class="foot">s = σ + it, swept across the critical strip (σ ∈ [0.3, 0.7]). ζ computed by
+  Cohen–Villegas–Zagier accelerated Dirichlet eta; ζ′ by central difference. Verified against
+  π²/6 and the first four zeros. · Origin: <code>COLD/042226-1-Riemann</code> (Nick · cue-vox ·
+  ninja Claude, 2026-04) — now a live app. VRGB is 3DMATH IP.</p>
+</div>
+
+<script>
+// ---- complex zeta (CVZ accelerated Dirichlet eta) — same math node-verified ----
+function eta(sr, si, n){
+  let D = Math.pow(3 + 2*Math.SQRT2, n); D = (D + 1/D) / 2;
+  let b = -1, c = -D, sRe = 0, sIm = 0;
+  for (let k = 0; k < n; k++){
+    c = b - c;
+    const lnk = Math.log(k + 1);
+    const mag = Math.exp(-sr * lnk), ang = -si * lnk;
+    sRe += c * mag * Math.cos(ang);
+    sIm += c * mag * Math.sin(ang);
+    b = (k + n) * (k - n) * b / ((k + 0.5) * (k + 1));
+  }
+  return [sRe / D, sIm / D];
+}
+function zeta(sr, si, n){
+  n = n || 40;
+  const [er, ei] = eta(sr, si, n);
+  const l2 = Math.LN2, m = Math.exp((1 - sr) * l2), a = -si * l2;
+  const dr = 1 - m * Math.cos(a), di = -m * Math.sin(a);
+  const den = dr*dr + di*di;
+  return [(er*dr + ei*di)/den, (ei*dr - er*di)/den];
+}
+function zetaPrime(sr, si, n){
+  const h = 1e-5;
+  const p = zeta(sr + h, si, n), q = zeta(sr - h, si, n);
+  return [(p[0]-q[0])/(2*h), (p[1]-q[1])/(2*h)];
+}
+
+const cv = document.getElementById("c"), ctx = cv.getContext("2d"), st = document.getElementById("st");
+const W = cv.width, H = cv.height;
+let view = {tMin:10,tMax:35,sMin:0.3,sMax:0.7}, gMode = "sat", renderToken = 0;
+
+function gOf(mag){
+  if (gMode === "log") return Math.min(1, Math.log(1 + 6*mag) / Math.log(1 + 6*12));
+  return mag / (mag + 1);
+}
+
+function render(){
+  const my = ++renderToken;
+  const img = ctx.createImageData(W, H);
+  const data = img.data;
+  const {tMin,tMax,sMin,sMax} = view;
+  const n = (tMax - tMin) < 6 ? 48 : 40;   // more terms when zoomed into high-t detail
+  let y = 0;
+  st.textContent = "rendering…";
+  function row(){
+    if (my !== renderToken) return;           // superseded by a newer render
+    const rowsPerFrame = 4;
+    for (let r = 0; r < rowsPerFrame && y < H; r++, y++){
+      const sigma = sMax - (y / H) * (sMax - sMin);
+      for (let x = 0; x < W; x++){
+        const t = tMin + (x / W) * (tMax - tMin);
+        const z = zeta(sigma, t, n), zp = zetaPrime(sigma, t, n);
+        const mag = Math.hypot(z[0], z[1]);
+        const R = (Math.cos(Math.atan2(z[1], z[0])) + 1) / 2;
+        const G = gOf(mag);
+        const B = (Math.cos(Math.atan2(zp[1], zp[0])) + 1) / 2;
+        const i = (y * W + x) * 4;
+        data[i] = R*255|0; data[i+1] = G*255|0; data[i+2] = B*255|0; data[i+3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    if (y < H){ st.textContent = "rendering… " + Math.round(100*y/H) + "%"; requestAnimationFrame(row); }
+    else st.textContent = "done · σ ∈ ["+sMin+", "+sMax+"],  t ∈ ["+tMin+", "+tMax+"]";
+  }
+  requestAnimationFrame(row);
+}
+
+const VIEWS = {
+  wide:{tMin:10,tMax:35,sMin:0.3,sMax:0.7},
+  z1:{tMin:13.6,tMax:14.7,sMin:0.2,sMax:0.8},
+  z2:{tMin:20.5,tMax:21.6,sMin:0.2,sMax:0.8},
+  z3:{tMin:24.5,tMax:25.6,sMin:0.2,sMax:0.8}
+};
+document.querySelectorAll("[data-view]").forEach(btn => btn.addEventListener("click", () => {
+  document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", b===btn));
+  view = VIEWS[btn.dataset.view]; render();
+}));
+document.querySelectorAll("[data-g]").forEach(btn => btn.addEventListener("click", () => {
+  document.querySelectorAll("[data-g]").forEach(b => b.setAttribute("aria-pressed", b===btn));
+  gMode = btn.dataset.g; render();
+}));
+render();
+</script>
+</body>
+</html>

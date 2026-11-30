@@ -2294,7 +2294,11 @@ function cuevaultOpenPair() {
   const code = document.getElementById("pairCode");
   if (code) code.value = "";
   cuevaultPairStatus("", "");
-  box.style.display = "";
+  // Haberdash .dialog hides via CSS `:not([data-open])` — an empty inline display
+  // does NOT reveal it. Set inline flex (overrides the stale inline:none) AND the
+  // data-open hook (satisfies the contract + runs the enter motion).
+  box.style.display = "flex";
+  box.setAttribute("data-open", "true");
   if (code) setTimeout(() => code.focus(), 60);
 }
 
