@@ -2190,6 +2190,16 @@ function cuevaultCap() { try { return localStorage.getItem(CUEVAULT_CAP_KEY) || 
 function cuevaultSetCap(t) { try { if (t) localStorage.setItem(CUEVAULT_CAP_KEY, t); else localStorage.removeItem(CUEVAULT_CAP_KEY); } catch (e) { /* storage off */ } }
 function cuevaultBroker() { try { return (localStorage.getItem(CUEVAULT_BROKER_KEY) || CUEVAULT_BROKER_DEFAULT).replace(/\/+$/, ""); } catch (e) { return CUEVAULT_BROKER_DEFAULT; } }
 function cuevaultSetBroker(url) { try { if (url) localStorage.setItem(CUEVAULT_BROKER_KEY, url.replace(/\/+$/, "")); } catch (e) { /* storage off */ } }
+// Self-heal a stale broker override: the port is FIXED (8675). Any stored value
+// that isn't the canonical default — e.g. a leftover http://localhost:8000 from an
+// old sandbox session — would silently dial a dead port. Clear it once at load so
+// pairing always falls back to 8675. Guest-proof: no stale cache can trap anyone.
+try {
+  var _staleBroker = localStorage.getItem(CUEVAULT_BROKER_KEY);
+  if (_staleBroker && _staleBroker.replace(/\/+$/, "") !== CUEVAULT_BROKER_DEFAULT) {
+    localStorage.removeItem(CUEVAULT_BROKER_KEY);
+  }
+} catch (e) { /* storage off */ }
 
 // The live cue-mem slice sent with every paired turn (layer 2 of 3: identity /
 // CONTEXT / ask). Heat is the budget -- listTokens already ranks by current
@@ -2294,6 +2304,8 @@ function cuevaultOpenPair() {
   const code = document.getElementById("pairCode");
   if (code) code.value = "";
   cuevaultPairStatus("", "");
+  var _ep = box.querySelector(".cuevault-pair__endpoint");
+  if (_ep) _ep.textContent = "connecting to " + cuevaultBroker().replace(/^https?:\/\//, "");
   // Haberdash .dialog hides via CSS `:not([data-open])` — an empty inline display
   // does NOT reveal it. Set inline flex (overrides the stale inline:none) AND the
   // data-open hook (satisfies the contract + runs the enter motion).
