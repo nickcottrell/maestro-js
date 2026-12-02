@@ -57,14 +57,14 @@ function paired() {
   } catch (e) { return null; }
 }
 
-// Ship a minted virtual token to the broker; the Jeff-side tokenizer validates,
-// encrypts, and bakes it onto the card. Fire-and-forget: a failed ship never
-// blocks the pool (the token still lives in the hot layer).
+// Ship a minted virtual token to the node's durable memory. The node lands it in the
+// rollup ladder (summary.txt -> categories.md, two files forever). Fire-and-forget: a
+// failed ship never blocks the pool (the token still lives in the hot layer).
 async function ship(tok) {
   const p = paired();
   if (!p) return;
   try {
-    await fetch(p.broker + "/api/token", {
+    await fetch(p.broker + "/summary", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + p.cap },
       body: JSON.stringify({ token: tok }),
