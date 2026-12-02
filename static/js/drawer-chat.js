@@ -2184,16 +2184,17 @@ function registerSkills() {
 // local broker lives; same-origin local dev resolves to the same default.
 const CUEVAULT_CAP_KEY = "cuevault:cap";
 const CUEVAULT_BROKER_KEY = "cuevault:broker";
-const CUEVAULT_BROKER_DEFAULT = "http://localhost:8675";  // 867-5(309). Fixed; not a user field.
+const CUEVAULT_BROKER_DEFAULT = "http://localhost:8200";  // the cue node -- the vault port. Fixed; not a user field.
 
 function cuevaultCap() { try { return localStorage.getItem(CUEVAULT_CAP_KEY) || ""; } catch (e) { return ""; } }
 function cuevaultSetCap(t) { try { if (t) localStorage.setItem(CUEVAULT_CAP_KEY, t); else localStorage.removeItem(CUEVAULT_CAP_KEY); } catch (e) { /* storage off */ } }
 function cuevaultBroker() { try { return (localStorage.getItem(CUEVAULT_BROKER_KEY) || CUEVAULT_BROKER_DEFAULT).replace(/\/+$/, ""); } catch (e) { return CUEVAULT_BROKER_DEFAULT; } }
 function cuevaultSetBroker(url) { try { if (url) localStorage.setItem(CUEVAULT_BROKER_KEY, url.replace(/\/+$/, "")); } catch (e) { /* storage off */ } }
-// Self-heal a stale broker override: the port is FIXED (8675). Any stored value
-// that isn't the canonical default — e.g. a leftover http://localhost:8000 from an
-// old sandbox session — would silently dial a dead port. Clear it once at load so
-// pairing always falls back to 8675. Guest-proof: no stale cache can trap anyone.
+// Self-heal a stale broker override: the port is FIXED (8200, the cue node). Any
+// stored value that isn't the canonical default — e.g. a leftover :8675 (the retired
+// broker) or :8000 from an old sandbox session — would silently dial a dead port.
+// Clear it once at load so pairing always falls back to 8200. Guest-proof: no stale
+// cache can trap anyone.
 try {
   var _staleBroker = localStorage.getItem(CUEVAULT_BROKER_KEY);
   if (_staleBroker && _staleBroker.replace(/\/+$/, "") !== CUEVAULT_BROKER_DEFAULT) {
@@ -2223,7 +2224,7 @@ function cueMemContext() {
 // Trade a pairing code for a capability token. Throws on transport failure (no
 // broker reachable); returns {ok:false,error} on a refusal the broker answered.
 async function cuevaultPairRequest(code) {
-  const r = await fetch(cuevaultBroker() + "/api/pair", {
+  const r = await fetch(cuevaultBroker() + "/pair", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code: code }),
@@ -2430,8 +2431,11 @@ function registerTools() {
         // raw prompt for the vault take; cascade composes instructions + context
         // + prompt. Omitted when nothing is warm.
         const context = cueMemContext();
-        const payload = context ? { prompt: prompt, context: context } : { prompt: prompt };
-        const r = await fetch(cuevaultBroker() + "/api/infer", {
+        // front:true -- deep_infer is the big-model escalation, so ask the NODE to
+        // front a model (the cue cascade: Claude when the dial is on, else the hub).
+        // A face that omits front stays browser-local; this one opts in.
+        const payload = context ? { prompt: prompt, context: context, front: true } : { prompt: prompt, front: true };
+        const r = await fetch(cuevaultBroker() + "/answer", {
           method: "POST",
           headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
           body: JSON.stringify(payload),

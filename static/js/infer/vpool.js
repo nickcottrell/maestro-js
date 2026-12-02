@@ -52,7 +52,7 @@ export async function mint(summaryText, { tags = [], entries = 0 } = {}) {
 function paired() {
   try {
     const cap = localStorage.getItem("cuevault:cap") || "";
-    const broker = (localStorage.getItem("cuevault:broker") || "http://localhost:8675").replace(/\/+$/, "");
+    const broker = (localStorage.getItem("cuevault:broker") || "http://localhost:8200").replace(/\/+$/, "");
     return cap ? { cap: cap, broker: broker } : null;
   } catch (e) { return null; }
 }
