@@ -558,64 +558,6 @@ body {
   color: var(--text-secondary, #888);
 }
 
-/* Connection pills (Wander-style): the "Connected" dot-pill (click to disconnect)
-   plus the endpoint it is paired to; a single "Connect your model" pill when
-   unpaired. Rendered by cuevaultRenderPills() into #cuevaultPills. */
-.cuevault-pills {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs, 0.35rem);
-  margin-left: auto;
-}
-.conn-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.2rem 0.6rem;
-  border: 1px solid var(--border, #333);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-secondary, #888);
-  font-size: var(--font-size-sm, 0.8125rem);
-  line-height: 1;
-  cursor: pointer;
-  transition: color 0.2s ease, border-color 0.2s ease;
-}
-.conn-pill__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--state-idle, #888);
-  flex: none;
-}
-.conn-pill--off:hover {
-  color: var(--text-primary, #eee);
-  border-color: var(--text-secondary, #888);
-}
-.conn-pill--on {
-  color: var(--text-primary, #eee);
-  border-color: color-mix(in srgb, var(--state-speaking, #00c853) 45%, var(--border, #333));
-}
-.conn-pill--on .conn-pill__dot {
-  background: var(--state-speaking, #00c853);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--state-speaking, #00c853) 60%, transparent);
-}
-.conn-pill--link {
-  cursor: default;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-}
-.conn-pill--link .conn-pill__dot {
-  display: none;
-}
-.cuevault-pair__endpoint {
-  font-size: var(--font-size-sm, 0.8125rem);
-  color: var(--text-secondary, #888);
-  opacity: 0.7;
-  margin: 0.15rem 0 0;
-  font-variant-numeric: tabular-nums;
-}
-
 /* ============================================
    DRAWER INPUT
    ============================================ */
@@ -1118,7 +1060,7 @@ body {
 }
 
 /* The token lightbox is a document surface — wider and fixed-height, unlike the
-   compact pairing dialog. */
+   compact .dialog--compact variant. */
 #lightbox .dialog__content {
   width: 94%;
   max-width: 960px;
@@ -2425,58 +2367,3 @@ body {
 }
 .slider__end--low.text-comfort__cue  { font-size: 0.7rem; }
 .slider__end--high.text-comfort__cue { font-size: 1.15rem; }
-
-/* ----------------------------------------------------------------------------
-   CueVault pairing lightbox — single-line fields (not the 280px editor textarea
-   the generic .text-input assumes) plus the drawer "connect" affordance.
-   ------------------------------------------------------------------------- */
-.drawer-status__connect-link {
-  margin-left: auto;
-  font-size: var(--font-size-sm, 0.875rem);
-  color: var(--text-secondary, #888);
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.drawer-status__connect-link:hover {
-  color: var(--primary, var(--text, #fff));
-}
-
-/* The connect (pairing) lightbox is a small form. It rides the Haberdash
-   dialog --compact variant (420px) for its box; only the field-level styling
-   below is maestro-specific. */
-
-.cuevault-pair__hint {
-  margin: 0 0 var(--space-md, 0.75rem);
-  font-size: var(--font-size-sm, 0.875rem);
-  line-height: var(--line-height-relaxed, 1.7);
-  color: var(--text-secondary, #888);
-}
-
-.cuevault-pair__label {
-  display: block;
-  margin: var(--space-md, 0.75rem) 0 var(--space-xs, 0.25rem);
-  font-size: var(--font-size-sm, 0.875rem);
-  color: var(--text-secondary, #888);
-}
-
-.cuevault-pair__field.form__input {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 0;
-}
-
-#pairCode.cuevault-pair__field {
-  font-family: ui-monospace, monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.cuevault-pair__status {
-  margin: var(--space-md, 0.75rem) 0 0;
-  min-height: 1.2em;
-  font-size: var(--font-size-sm, 0.875rem);
-}
-
-.cuevault-pair__status[data-kind="ok"] { color: var(--state-speaking, #00d27a); }
-.cuevault-pair__status[data-kind="error"] { color: #d6452f; }

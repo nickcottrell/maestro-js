@@ -478,16 +478,16 @@
             <div class="card__body">
               <div class="structured-question approval-gate">
                 <p class="card__description approval-gate__title">Write the proposed changes?</p>
-                <p class="card__description approval-gate__target">core/broker/session.py</p>
+                <p class="card__description approval-gate__target">static/js/infer/vpool.js</p>
                 <div class="approval-gate__preview">
-                  <pre class="approval-gate__preview-text">@@ -12,7 +12,9 @@ def open_channel(session):
--    name = "maestro-inference"
-+    name = "maestro-inference:" + session.hex
-     ch = BroadcastChannel(name)
-     ch.on_message(route)
-+    # stray sessions land on a different channel name — inaudible
-+    log.debug("channel keyed to %s", name)
-     return ch</pre>
+                  <pre class="approval-gate__preview-text">@@ -75,7 +75,9 @@ function prune() {
+   const now = Date.now();
+   for (let i = POOL.length - 1; i >= 0; i--) {
+-    if (Date.parse(POOL[i].expires_at) <= now) POOL.splice(i, 1);
++    if (Date.parse(POOL[i].expires_at) <= now) { POOL.splice(i, 1); dropped++; }
+   }
++  if (dropped) log.debug("pruned %d expired tokens", dropped);
+ }</pre>
                 </div>
                 <div class="structured-question__choices" role="group" aria-label="Confirm or reject">
                   <button class="btn btn--success">Confirm</button>
@@ -660,19 +660,19 @@
           <div class="dialog__backdrop"></div>
           <article class="dialog__content">
             <header class="dialog__header">
-              <h3 class="dialog__title" id="kitDlgTitle">Connect to your local model</h3>
+              <h3 class="dialog__title" id="kitDlgTitle">Name this take</h3>
               <button class="dialog__close" aria-label="Close">&times;</button>
             </header>
             <div class="dialog__body">
-              <p class="text-secondary mb-md">Your model and your data stay on this computer. Type the code the broker printed to connect.</p>
+              <p class="text-secondary mb-md">Give this snapshot a short name so you can find it again later.</p>
               <div class="form-group">
-                <label class="form__label" for="kitDlgCode">Code</label>
-                <input class="form__input" id="kitDlgCode" type="text" placeholder="XXXX" spellcheck="false" autocomplete="off">
+                <label class="form__label" for="kitDlgCode">Name</label>
+                <input class="form__input" id="kitDlgCode" type="text" placeholder="e.g. launch plan" spellcheck="false" autocomplete="off">
               </div>
             </div>
             <footer class="dialog__footer">
               <button class="btn btn--secondary">Cancel</button>
-              <button class="btn btn--primary">Connect</button>
+              <button class="btn btn--primary">Save</button>
             </footer>
           </article>
         </div>

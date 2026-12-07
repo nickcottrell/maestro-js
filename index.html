@@ -119,7 +119,6 @@
             <span class="state-dot state-dot--sm" id="drawerStatusDot" data-state="idle"><span class="state-dot__inner"></span></span>
             <span class="status-text" id="drawerStatusText">idle</span>
             <a href="#" class="drawer-status__stop-link" id="drawerStopLink" style="display: none;">stop audio</a>
-            <span class="cuevault-pills" id="cuevaultPills"></span>
             <span class="engine-chip" id="engineModeChip" hidden title="The discussion model runs in-browser and needs WebGPU — available in Chrome, or in Safari via Develop › Feature Flags › WebGPU. Without it, replies fall back to scripted mode.">limited · needs Chrome</span>
         </div>
         <script>
@@ -259,31 +258,6 @@
                 <a class="gallery-lightbox__refine" id="galleryRefine" href="#">refine</a>
             </footer>
         </div>
-    </div>
-
-    <!-- CueVault Pairing Lightbox — the bouncer's handshake surface. The public
-         face reaches a local broker; you paste the code the broker printed, and
-         the model/data never leave that machine. Reuses the Haberdash lightbox
-         component; logic lives in drawer-chat.js (where the capability lives). -->
-    <div class="dialog dialog--compact cuevault-pair" id="pairLightbox" role="dialog" aria-modal="true" aria-labelledby="pairTitle" style="display: none;">
-        <div class="dialog__backdrop" id="pairBackdrop"></div>
-        <article class="dialog__content">
-            <header class="dialog__header">
-                <h3 class="dialog__title" id="pairTitle">Connect to your local model</h3>
-                <button class="dialog__close" id="pairClose" aria-label="Close">&times;</button>
-            </header>
-            <div class="dialog__body">
-                <p class="cuevault-pair__hint">Your model and your data stay on this computer. Type your code to connect.</p>
-                <label class="cuevault-pair__label" for="pairCode">Code</label>
-                <input class="form__input cuevault-pair__field" id="pairCode" type="text" placeholder="XXXX" spellcheck="false" autocapitalize="characters" autocomplete="off">
-                <p class="cuevault-pair__endpoint">connecting to localhost:8675</p>
-                <p class="cuevault-pair__status" id="pairStatus" data-kind="" aria-live="polite"></p>
-            </div>
-            <footer class="dialog__footer">
-                <button class="btn btn--secondary" id="pairCancelBtn">Cancel</button>
-                <button class="btn btn--primary" id="pairSubmitBtn">Connect</button>
-            </footer>
-        </article>
     </div>
 
     <!-- Take primitive (window.MaestroTakes): push snapshots shared via

@@ -99,7 +99,7 @@
   var substrateCache = null;
   var cuesheetsCache = null;
   var rawMenuCache = null;   // the do-menu.json ops, kept so the menu can rebuild
-                             // with current paired state (url_local vs url_public)
+                             // from source each open (public showcase URLs)
   var substrateReady = false;
   var readyCallbacks = [];
 
@@ -115,12 +115,8 @@
         var s = { slug: o.id, name: o.label, icon: o.icon, order: o.order,
                   description: o.description };
         if (o.cuesheet_path) { s.path = o.cuesheet_path; }
-        // Paired -> open the REAL local surface (the pipeline op's url_local is
-        // the live dashboard on localhost:5050); unpaired -> the public demo URL.
-        // Pairing flips every op that has a local twin to the real thing.
-        var paired = false;
-        try { paired = !!localStorage.getItem('cuevault:cap'); } catch (e) {}
-        var url = (paired && o.url_local) ? o.url_local : o.url_public;
+        // Line One is a public showcase: every op opens its public demo URL.
+        var url = o.url_public;
         if (url) {
           var p = o.panel || {};
           s.panel = { url: url, width: p.width || 600,
@@ -296,9 +292,6 @@
 
         case 'cuesheet_list':
           onSubstrateReady(function() {
-            // Rebuild from the raw menu each open so paired state is CURRENT:
-            // pairing after page load must flip Pipeline to the real dashboard
-            // (url_local) without a reload.
             var built = rawMenuCache ? doMenuToSheets(rawMenuCache) : cuesheetsCache;
             var sheets = (built && built.cuesheets) || [];
             dispatch('cuesheet_list_result', { sheets: sheets });
@@ -446,14 +439,6 @@
     var path = url;
     var apiIdx = path.indexOf('/api/');
     path = path.slice(apiIdx);
-
-    // CueVault broker endpoints are REAL even on the same origin: in local dev
-    // the broker serves BOTH the page AND /api/pair, /api/infer, so the
-    // cross-origin test above won't catch them. Never stub these -- let them
-    // reach the broker, or pairing/inference silently 404s against the stub.
-    if (path.indexOf('/api/pair') === 0 || path.indexOf('/api/infer') === 0) {
-      return realFetch(input, init);
-    }
 
     // Route table -- exact and prefix matches.
     if (path === '/api/gallery' || path.indexOf('/api/gallery?') === 0) {

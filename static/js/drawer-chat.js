@@ -54,7 +54,7 @@ let lastTopic = null;
 let lastUserText = null;
 let replyMeta = { kind: "chat", tool: null };
 // The non-verbal layer: per-reply metadata shown small + shorthand, NEVER spoken.
-// Each reply path fills it (paired: model/tools · local: via/route/rating/tags).
+// Each reply path fills it (local: via/route/rating/tags).
 // metaMode switches what shows: "both" (default) | "verbal" | "meta".
 let lastReplyMeta = null;
 let metaMode = "both";
@@ -62,14 +62,13 @@ let metaMode = "both";
 // ---------- SNR: one honest rank per reply, one hex, one source ----------
 // Every reply carries a Signal-to-Noise RANK derived from the model/engine tier
 // that actually produced it — NOT theater, a real ladder: scripted floor <
-// local 0.5B fast lane < local 1.5B realtime < paired (Claude / the big model).
+// local 0.5B fast lane < local 1.5B realtime.
 // snrForReply reads lastReplyMeta (the per-path trace) and returns 0..1.
 // snrHex maps that single rank through ONE documented ramp to a hex. Both the
 // post-meta swatch, the user-bubble .snr-dot, and the cue-stream card's
 // root_color draw from this same value — look identical because they ARE one source.
 function snrForReply(meta) {
   if (!meta) return 0.15;                 // scripted / no-meta floor — lowest signal
-  if (meta.kind === "paired") return 0.95; // paired big model (Claude) — highest signal
   if (meta.kind === "local") {
     if (meta.via === "fallback" || meta.via === "smalltalk") return 0.35; // classifier floor
     if (meta.route === "realtime") return 0.80; // local 1.5B grounded answer
@@ -161,23 +160,17 @@ log.boot("module loaded · BUILD " + BUILD);
 // ---------- Inference panel feed (new pipeline → runtime-lab repo / Monitor) ----------
 // The panel is a pure monitor; the chat is the source of truth. We push a few
 // message kinds over a BroadcastChannel (same-origin, works across the popped
-// panel window): per-reply "served" events, per-paired-turn "paired" events,
+// panel window): per-reply "served" events
 // and a periodic "snapshot" of the Virtual DB + counters. The panel renders
 // whatever arrives. This NEVER touches the reply path — broadcasting failures
 // are swallowed.
 const PANEL_CHANNEL_BASE = "maestro-inference";
-let panelBus = null;            // (re)opened by openPanelBus — keyed by the session hex when paired
+let panelBus = null;            // (re)opened by openPanelBus
 let panelChannelName = "";
-let _sessionHex = "";           // the live pairing-session fingerprint (its own color + the channel key)
-const panelMetrics = { queries: 0, db: 0, fresh: 0, tool: 0, paired: 0 };
+const panelMetrics = { queries: 0, db: 0, fresh: 0, tool: 0 };
 
 function panelEmit(msg) { if (panelBus) { try { panelBus.postMessage(msg); } catch (e) { /* closed */ } } }
 
-// The panel channel is KEYED BY THE SESSION HEX when paired, so a window on one
-// paired session physically cannot hear another session's traffic — the lock is
-// the namespace, not just a compared field. The hex is the broker's rotating
-// fingerprint (GET /health); unpaired/unreachable falls back to the base name so
-// the public no-broker demo still works. Reopened whenever the hex rotates.
 function onPanelBusMessage(e) {
   const m = e.data || {};
   if (m.kind === "panel-hello") panelSnapshot();
@@ -193,33 +186,13 @@ function openPanelBus(name) {
   log.info("panel channel · " + name);
 }
 
-// Resolve the session hex from the broker, (re)key the channel to it, and repaint
-// the swatch. Only a PAIRED window joins the hex channel; unpaired stays on base
-// (and never pokes localhost, so the public demo is quiet). Best-effort: any
-// failure keeps the base channel + clears the hex.
-async function syncSessionChannel() {
-  let hex = "";
-  if (cuevaultCap()) {
-    try {
-      const r = await fetch(cuevaultBroker() + "/health", { cache: "no-store" });
-      const b = await r.json();
-      if (b && b.slot_armed && b.session) hex = String(b.session);
-    } catch (e) { /* broker unreachable → base channel */ }
-  }
-  _sessionHex = hex;
-  openPanelBus(hex ? PANEL_CHANNEL_BASE + ":" + hex : PANEL_CHANNEL_BASE);
-  if (typeof cuevaultRenderPills === "function") cuevaultRenderPills();
-}
-
 // Bootstrap the channel at MODULE LOAD — NOT behind engine-load — so the reverse
-// channel (Monitor's Run Test) and paired-turn feed work even while the model is
-// still downloading or has degraded to scripted. Reopens on the 10s rotation poll.
+// channel (Monitor's Run Test) works even while the model is still downloading or
+// has degraded to scripted.
 openPanelBus(PANEL_CHANNEL_BASE);
-syncSessionChannel();
-setInterval(syncSessionChannel, 10000);
 
 function panelSnapshot() {
-  panelEmit({ kind: "snapshot", db: inferDB.snapshot(), metrics: Object.assign({}, panelMetrics), engine: inferEngine.isReady(), embed: inferEmbed.status(), steer: inferEmbed.steerReady(), pairing: { paired: !!cuevaultCap(), broker: cuevaultBroker() } });
+  panelEmit({ kind: "snapshot", db: inferDB.snapshot(), metrics: Object.assign({}, panelMetrics), engine: inferEngine.isReady(), embed: inferEmbed.status(), steer: inferEmbed.steerReady() });
 }
 
 // Record one reply's outcome + push it to the panel.
@@ -238,25 +211,6 @@ function panelServed(res) {
     spectral: d.spectral || null,
     risk: d.risk || null,
     hits: (res.hits || []).map((h) => ({ canonical: h.record.canonical, why: h.why, score: h.score })),
-  });
-  panelSnapshot();
-}
-
-// A paired turn bypasses the local infer pipeline entirely — it goes straight
-// to the local model via /api/infer, so it never reaches panelServed and the
-// Monitor would sit frozen while paired. Emit a distinct "paired" event (its
-// own counter, kept OUT of the db/fresh/tool triple so those rates stay honest
-// about the LOCAL pipeline) plus a refreshed snapshot so the paired count rides
-// along. data = deep_infer's { ok, model, saved, tools_used }.
-function panelPaired(prompt, data) {
-  const d = data || {};
-  panelMetrics.paired++;
-  panelEmit({
-    kind: "paired",
-    prompt: String(prompt || "").slice(0, 160),
-    model: d.model || "",
-    tools: (d.tools_used || []).map((t) => t && t.name).filter(Boolean),
-    saved: d.saved || "",
   });
   panelSnapshot();
 }
@@ -283,8 +237,7 @@ const SUITE = [
   { q: "what does Nick do?", label: "cache · repeat hit", check: (r) => r.source === "db" },
 ];
 
-// LOCAL suite: exercises the in-browser infer pipeline (routes + cache). Runs
-// when unpaired. When paired, runSuite dispatches to runPairedSuite instead.
+// LOCAL suite: exercises the in-browser infer pipeline (routes + cache).
 async function runLocalSuite() {
   log.beat("run-suite · LOCAL · " + SUITE.length + " checks");
   panelEmit({ kind: "suite-start", total: SUITE.length, mode: "local" });
@@ -295,9 +248,8 @@ async function runLocalSuite() {
     let res;
     const t0 = (typeof performance !== "undefined") ? performance.now() : Date.now();
     // Race each check against a timeout: a model-dependent check (#6/#7) can hang
-    // on the in-browser engine while it is still downloading (or in paired mode,
-    // when the local model may never have been loaded). Without this cap the loop
-    // stalls and suite-done never fires — the Monitor sits at "running…" forever.
+    // on the in-browser engine while it is still downloading. Without this cap the
+    // loop stalls and suite-done never fires — the Monitor sits at "running…" forever.
     try {
       res = await Promise.race([
         pipeline.run(r0.text, { tools: pipelineTools(r0.text), regexRoute: routeToTool, systemPreamble: lineOnePreamble() }),
@@ -323,58 +275,14 @@ async function runLocalSuite() {
   return passed;
 }
 
-// PAIRED suite: when a local model is connected, the bench runs against THAT
-// model through the broker (deep_infer → /api/infer → cascade + the C2D2 MCP
-// shelf), not the in-browser pipeline. Checks are lenient — the paired model is
-// a real 14B doing non-deterministic tool-calling, so we assert "answered" and
-// "a tool fired", not an exact route. Each check is capped (the card-hosted
-// model can take a minute on a cold first reply) so the suite always completes.
-const PAIRED_SUITE = [
-  { q: "In one short sentence, say hello.", label: "round-trip · model answers", check: (r) => !!(r.ok && r.text) },
-  { q: "Use your tools to report the current git branch of this repo.", label: "mcp · a tool fires", check: (r) => (r.tools || []).length > 0 },
-  { q: "Use a tool to tell me today's date.", label: "mcp · tool fires again", check: (r) => (r.tools || []).length > 0 },
-];
-
-async function runPairedSuite() {
-  log.beat("run-suite · PAIRED · " + PAIRED_SUITE.length + " checks");
-  panelEmit({ kind: "suite-start", total: PAIRED_SUITE.length, mode: "paired" });
-  let passed = 0;
-  for (let i = 0; i < PAIRED_SUITE.length; i++) {
-    const c = PAIRED_SUITE[i];
-    const t0 = (typeof performance !== "undefined") ? performance.now() : Date.now();
-    let r = { ok: false, text: "", tools: [], model: "" };
-    try {
-      const res = await Promise.race([
-        callTool("deep_infer", { prompt: c.q }, { userText: c.q }),
-        new Promise((_, rej) => setTimeout(() => rej(new Error("paired check timed out")), 120000)),
-      ]);
-      const d = (res && res.ok && res.result) ? (res.result.data || {}) : {};
-      r = { ok: !!(res && res.ok && d.ok), text: (res && res.result && res.result.text) || "",
-            tools: (d.tools_used || []).map((t) => t && t.name).filter(Boolean), model: d.model || "" };
-    } catch (e) { /* r stays failed */ }
-    const ms = Math.round(((typeof performance !== "undefined") ? performance.now() : Date.now()) - t0);
-    let pass = false; try { pass = !!c.check(r); } catch (e) { pass = false; }
-    if (pass) passed++;
-    const source = r.model || "paired";
-    console.log("%c[suite·paired] " + (pass ? "✓" : "✗") + " " + c.label + " → " + source + " " + ms + "ms"
-      + (r.tools.length ? " ⟨" + r.tools.join(",") + "⟩" : ""), "color:" + (pass ? "#2f9e5f" : "#b4452f") + ";font-weight:600");
-    panelEmit({ kind: "suite-step", i: i, label: c.label, q: c.q, pass: pass, source: source, ms: ms });
-    // Feed the Monitor's paired log + counter exactly like a real paired turn.
-    panelPaired(c.q, { ok: r.ok, model: r.model, saved: null, tools_used: r.tools.map((n) => ({ name: n })) });
-  }
-  panelEmit({ kind: "suite-done", passed: passed, total: PAIRED_SUITE.length, mode: "paired" });
-  log.info("paired suite · " + passed + "/" + PAIRED_SUITE.length);
-  return passed;
-}
-
-// Dispatcher: paired → bench the connected local model; else the in-browser pipeline.
+// The bench runs the in-browser pipeline.
 async function runSuite() {
-  return cuevaultCap() ? runPairedSuite() : runLocalSuite();
+  return runLocalSuite();
 }
 if (typeof window !== "undefined") window.InferSuite = { run: runSuite };
 
 // The panel says hello when it opens (→ snapshot) and can trigger the suite.
-// The handler is onPanelBusMessage, (re)attached by openPanelBus on each rekey.
+// The handler is onPanelBusMessage, (re)attached by openPanelBus.
 
 // ---------- tool steer descriptors (the op-package analog) ----------
 // Each tool ships a short, HONEST description of what it's for. Embedded into
@@ -660,7 +568,7 @@ function appendLinkified(parent, text) {
   if (last < s.length) parent.appendChild(document.createTextNode(s.slice(last)));
 }
 
-// Compact the non-verbal metadata into one shorthand line. Paired: model · tools.
+// Compact the non-verbal metadata into one shorthand line.
 // Local: via · route · r{rating} · #tags. Returns "" when there's nothing to show.
 function shortModel(s) {
   return String(s || "").replace("qwen2.5:", "q").replace("llama3.2:", "l")
@@ -2176,193 +2084,6 @@ function registerSkills() {
   });
 }
 
-// ---------- CueVault capability + broker (the bouncer's client half) ----------
-// The capability token minted at pair time, kept per-origin in localStorage and
-// presented as a Bearer on every /api call. Cleared on unpair or on a 401
-// (expired / revoked / origin mismatch), which forces a re-pair. The broker URL
-// is configurable because the public github.io face must be TOLD where its
-// local broker lives; same-origin local dev resolves to the same default.
-const CUEVAULT_CAP_KEY = "cuevault:cap";
-const CUEVAULT_BROKER_KEY = "cuevault:broker";
-const CUEVAULT_BROKER_DEFAULT = "http://localhost:8200";  // the cue node -- the vault port. Fixed; not a user field.
-
-function cuevaultCap() { try { return localStorage.getItem(CUEVAULT_CAP_KEY) || ""; } catch (e) { return ""; } }
-function cuevaultSetCap(t) { try { if (t) localStorage.setItem(CUEVAULT_CAP_KEY, t); else localStorage.removeItem(CUEVAULT_CAP_KEY); } catch (e) { /* storage off */ } }
-function cuevaultBroker() { try { return (localStorage.getItem(CUEVAULT_BROKER_KEY) || CUEVAULT_BROKER_DEFAULT).replace(/\/+$/, ""); } catch (e) { return CUEVAULT_BROKER_DEFAULT; } }
-function cuevaultSetBroker(url) { try { if (url) localStorage.setItem(CUEVAULT_BROKER_KEY, url.replace(/\/+$/, "")); } catch (e) { /* storage off */ } }
-// Self-heal a stale broker override: the port is FIXED (8200, the cue node). Any
-// stored value that isn't the canonical default — e.g. a leftover :8675 (the retired
-// broker) or :8000 from an old sandbox session — would silently dial a dead port.
-// Clear it once at load so pairing always falls back to 8200. Guest-proof: no stale
-// cache can trap anyone.
-try {
-  var _staleBroker = localStorage.getItem(CUEVAULT_BROKER_KEY);
-  if (_staleBroker && _staleBroker.replace(/\/+$/, "") !== CUEVAULT_BROKER_DEFAULT) {
-    localStorage.removeItem(CUEVAULT_BROKER_KEY);
-  }
-} catch (e) { /* storage off */ }
-
-// The live cue-mem slice sent with every paired turn (layer 2 of 3: identity /
-// CONTEXT / ask). Heat is the budget -- listTokens already ranks by current
-// temperature, so we take the hottest warm+ tokens, cap the count, and format a
-// compact block the model reads. Empty string when nothing is warm, so cascade
-// simply skips the layer. Serialized here, composed server-side in cascade.py.
-const CUEMEM_MIN_TEMP = 40;   // warm floor -- cold tokens are noise, not context
-const CUEMEM_MAX_ITEMS = 12;  // a budget, not the whole DB
-function cueMemContext() {
-  let hot;
-  try { hot = listTokens({ min_temp: CUEMEM_MIN_TEMP }); } catch (e) { return ""; }
-  if (!hot || !hot.length) return "";
-  const lines = hot.slice(0, CUEMEM_MAX_ITEMS).map(function (t) {
-    const temp = Math.round(t.current_temperature || 0);
-    const val = (t.value == null || t.value === "") ? "" : (": " + String(t.value));
-    return "[" + temp + "°] " + (t.label || t.token_id) + val;
-  });
-  return "Live working context (hottest first; thermal heat = relevance):\n" + lines.join("\n");
-}
-
-// Trade a pairing code for a capability token. Throws on transport failure (no
-// broker reachable); returns {ok:false,error} on a refusal the broker answered.
-async function cuevaultPairRequest(code) {
-  const r = await fetch(cuevaultBroker() + "/pair", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code: code }),
-  });
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok || !body || !body.token) {
-    return { ok: false, error: (body && body.error) ? body.error : ("status " + r.status) };
-  }
-  cuevaultSetCap(body.token);
-  return { ok: true, ttl: body.ttl || 0 };
-}
-
-// ---------- pairing lightbox (reuses the Haberdash #pairLightbox markup) ------
-function cuevaultPairStatus(text, kind) {
-  const s = document.getElementById("pairStatus");
-  if (s) { s.textContent = text || ""; s.dataset.kind = kind || ""; }
-}
-
-// Pairing status — drives BOTH the lightbox text AND the Monitor panel, so the
-// Monitor reflects every step of the pairing experience live. `state` is one of:
-// idle | pairing | connected | failed | unreachable | rejected | unpaired.
-function cuevaultStatus(state, text) {
-  const kind = state === "connected" ? "ok"
-    : (state === "pairing" || state === "idle") ? "" : "error";
-  cuevaultPairStatus(text, kind);
-  cuevaultRenderPills();
-  panelEmit({ kind: "pairing", state: state, text: text || "", paired: !!cuevaultCap(), broker: cuevaultBroker() });
-  syncSessionChannel();  // pair/unpair rotates relevance of the hex → rekey the channel + repaint the swatch
-}
-
-// Connection pills in the drawer status row (Wander-style): a live "Connected"
-// dot-pill you can click to disconnect, plus the endpoint it is paired to. When
-// unpaired, a single "Connect your model" pill opens the dialog. Paired state is
-// the capability token in localStorage, so it survives a refresh.
-function cuevaultRenderPills() {
-  const host = document.getElementById("cuevaultPills");
-  if (!host) return;
-  const endpoint = cuevaultBroker().replace(/^https?:\/\//, "");
-  if (cuevaultCap()) {
-    // The session swatch: the hex IS a color, so same-color across windows = same
-    // locked network, at a glance. Shown only once the broker's fingerprint lands.
-    const swatch = _sessionHex
-      ? '<span class="conn-pill conn-pill--link" title="Secure session fingerprint — match this across windows">'
-        + '<span class="conn-pill__dot" style="background:#' + _sessionHex + '"></span>#' + _sessionHex + '</span>'
-      : "";
-    host.innerHTML =
-      '<button type="button" class="conn-pill conn-pill--on" id="cuevaultDisconnect" title="Disconnect from your local model">'
-      + '<span class="conn-pill__dot"></span>Connected</button>'
-      + '<span class="conn-pill conn-pill--link" title="Paired to your local model">' + endpoint + '</span>'
-      + swatch;
-    const dc = document.getElementById("cuevaultDisconnect");
-    if (dc) dc.addEventListener("click", cuevaultUnpair);
-  } else {
-    host.innerHTML =
-      '<button type="button" class="conn-pill conn-pill--off" id="cuevaultConnectPill">'
-      + '<span class="conn-pill__dot"></span>Connect your model</button>';
-    const c = document.getElementById("cuevaultConnectPill");
-    if (c) c.addEventListener("click", (ev) => { ev.preventDefault(); cuevaultOpenPair(); });
-  }
-}
-
-function cuevaultUnpair() {
-  cuevaultSetCap("");
-  cuevaultStatus("unpaired", "Disconnected.");
-}
-
-function cuevaultOpenPair() {
-  // Safari / no-WebGPU: full paired mode wants WebGPU, so Dot hands off to Chrome
-  // rather than open a pairing dialog that can't deliver the full experience. The
-  // front desk (scripted floor) keeps working right here regardless. "For now" —
-  // Safari pairing can be revisited once the full paired surface is WebGPU-free.
-  if (typeof navigator !== "undefined" && !navigator.gpu) {
-    cuevaultChromeHandoff();
-    return;
-  }
-  const box = document.getElementById("pairLightbox");
-  if (!box) return;
-  const code = document.getElementById("pairCode");
-  if (code) code.value = "";
-  cuevaultPairStatus("", "");
-  var _ep = box.querySelector(".cuevault-pair__endpoint");
-  if (_ep) _ep.textContent = "connecting to " + cuevaultBroker().replace(/^https?:\/\//, "");
-  // Haberdash .dialog hides via CSS `:not([data-open])` — an empty inline display
-  // does NOT reveal it. Set inline flex (overrides the stale inline:none) AND the
-  // data-open hook (satisfies the contract + runs the enter motion).
-  box.style.display = "flex";
-  box.setAttribute("data-open", "true");
-  if (code) setTimeout(() => code.focus(), 60);
-}
-
-// Graceful Chrome hand-off for browsers without WebGPU (Safari). Dot stays in
-// character — staff telling you where the full service lives — and best-effort
-// copies the page link. Reuses the chat card + sound/voice path; no dialog.
-function cuevaultChromeHandoff() {
-  try { if (navigator.clipboard && location && location.href) navigator.clipboard.writeText(location.href); } catch (e) { /* best-effort */ }
-  const url = (typeof location !== "undefined" && location.href) ? location.href : "this page";
-  const msg = "Pairing runs in Chrome. Full mode needs WebGPU, and Safari isn't wired for it yet — "
-    + "so I'll hold the front desk right here. Open Line One in Chrome or Edge to connect:\n" + url;
-  appendCard("assistant", msg, null);
-  try { chime("ping"); } catch (e) {}
-  try { setState("ready"); } catch (e) {}
-}
-
-function cuevaultClosePair() {
-  const box = document.getElementById("pairLightbox");
-  if (box) box.style.display = "none";
-}
-
-async function cuevaultSubmitPair() {
-  const codeEl = document.getElementById("pairCode");
-  const code = (codeEl && codeEl.value || "").trim();
-  if (!code) { cuevaultPairStatus("Enter your code.", "error"); return; }
-  cuevaultStatus("pairing", "Connecting…");
-  try {
-    const res = await cuevaultPairRequest(code);
-    if (res.ok) { cuevaultStatus("connected", "Connected."); setTimeout(cuevaultClosePair, 750); }
-    else { cuevaultStatus("failed", res.error || "Wrong code."); }
-  } catch (err) {
-    cuevaultStatus("unreachable", "Can't reach your model at " + cuevaultBroker().replace(/^https?:\/\//, "") + " — is it running?");
-  }
-}
-
-function cuevaultWirePair() {
-  cuevaultRenderPills();  // initial render reflecting the stored capability token
-  const box = document.getElementById("pairLightbox");
-  if (!box) return;
-  const submit = document.getElementById("pairSubmitBtn");
-  const cancel = document.getElementById("pairCancelBtn");
-  const close = document.getElementById("pairClose");
-  const backdrop = document.getElementById("pairBackdrop");
-  if (submit) submit.addEventListener("click", cuevaultSubmitPair);
-  [cancel, close, backdrop].forEach((el) => { if (el) el.addEventListener("click", cuevaultClosePair); });
-  box.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter") { ev.preventDefault(); cuevaultSubmitPair(); }
-    else if (ev.key === "Escape") { cuevaultClosePair(); }
-  });
-}
-
 function registerTools() {
   for (const name in SIMPLE_TOOLS) {
     defineTool(name, {
@@ -2371,107 +2092,6 @@ function registerTools() {
       handler: () => ({ text: responseFor(name), data: {} }),
     });
   }
-
-  // pair — the bouncer's handshake. Takes the code printed in the broker console
-  // and trades it for a capability token, which the broker binds to THIS origin.
-  // The code is the disposable that travels; the model and vault never do.
-  defineTool("pair", {
-    description: "pair this web face with the local CueVault broker using the code printed in the broker console (unlocks deep_infer)",
-    inputSchema: {
-      type: "object",
-      properties: { code: { type: "string", description: "the pairing code, e.g. ABCD-EFGH" } },
-      required: ["code"],
-    },
-    handler: async (args) => {
-      const code = String((args && args.code) || "").trim();
-      if (!code) return { text: "Paste the pairing code from the broker console: pair: XXXX-XXXX", data: { ok: false } };
-      try {
-        const res = await cuevaultPairRequest(code);
-        if (!res.ok) return { text: "Pairing failed — " + res.error + ".", data: { ok: false } };
-        const hrs = Math.round((res.ttl || 0) / 3600);
-        return { text: "Paired with the local broker — the big model is unlocked for ~" + hrs + "h. Try: deep: <your prompt>", data: { ok: true } };
-      } catch (e) {
-        return { text: "No broker to pair with. Start the CueVault broker on this machine first.", data: { ok: false, connected: false } };
-      }
-    },
-  });
-
-  // unpair — forget the capability on this device. The broker keeps its copy
-  // until it expires, but this face can no longer present it.
-  defineTool("unpair", {
-    description: "forget the local CueVault pairing on this device (locks deep_infer)",
-    inputSchema: NO_ARGS,
-    handler: () => { cuevaultSetCap(""); cuevaultStatus("unpaired", "Unpaired."); return { text: "Unpaired. deep_infer is locked until you pair again.", data: { ok: true } }; },
-  });
-
-  // deep_infer — the CueVault door, now gated by the bouncer. Presents the
-  // capability token; on 401 it drops the token and asks for a re-pair. Only
-  // works when the local broker is running; on public Pages the fetch fails and
-  // we say so plainly rather than fake a reply (source-fidelity).
-  defineTool("deep_infer", {
-    description: "send a prompt to the bigger local model (Qwen via the local CueVault broker) for heavyweight reasoning or long-form writing; the exchange is saved to the local vault. Requires pairing first.",
-    inputSchema: {
-      type: "object",
-      properties: { prompt: { type: "string", description: "the full prompt for the big model" } },
-      required: ["prompt"],
-    },
-    handler: async (args) => {
-      const prompt = String((args && args.prompt) || "").trim();
-      if (!prompt) return { text: "Give me a prompt for the big model.", data: { ok: false } };
-      const token = cuevaultCap();
-      if (!token) {
-        cuevaultStatus("unpaired", "Not connected — pair to unlock deep_infer.");
-        return { text: "The big model is operator-only — pair first (the Connect pill) to unlock it.", data: { ok: false, paired: false } };
-      }
-      try {
-        // A card-hosted model streams off the SD card -- the first reply can take
-        // minutes. Say so on the drawer status so the wait never looks like a hang.
-        setModelLabel("warming up the local model…");
-        // Push the live cue-mem slice alongside the ask. The broker keeps the
-        // raw prompt for the vault take; cascade composes instructions + context
-        // + prompt. Omitted when nothing is warm.
-        const context = cueMemContext();
-        // front:true -- deep_infer is the big-model escalation, so ask the NODE to
-        // front a model (the cue cascade: Claude when the dial is on, else the hub).
-        // A face that omits front stays browser-local; this one opts in.
-        const payload = context ? { prompt: prompt, context: context, front: true } : { prompt: prompt, front: true };
-        const r = await fetch(cuevaultBroker() + "/answer", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-          body: JSON.stringify(payload),
-        });
-        if (r.status === 401) {
-          cuevaultSetCap("");
-          cuevaultStatus("rejected", "Pairing expired — re-pair to unlock deep_infer.");
-          const b = await r.json().catch(() => ({}));
-          return { text: "The pairing expired (" + ((b && b.error) || "401") + ") — re-pair with the Connect pill to unlock the big model.", data: { ok: false, paired: false } };
-        }
-        const body = await r.json().catch(() => ({}));
-        if (!r.ok || !body || typeof body.reply !== "string") {
-          const why = (body && body.error) ? body.error : ("status " + r.status);
-          return { text: "The big model didn't answer — " + why + ".", data: { ok: false } };
-        }
-        // A successful round-trip confirms the pairing is live.
-        cuevaultStatus("connected", "Connected · deep_infer answered.");
-        // Surface any C2D2 tools the model called, hottest-first, as a dim lead
-        // line so the agent loop is visible, not hidden behind the prose.
-        const names = (body.tools_used || []).map(function (t) { return t && t.name; }).filter(Boolean);
-        // Tools + model are NON-VERBAL: they move to the metadata layer, out of the
-        // spoken reply. No "landed in vault" tail (paired replies aren't persisted
-        // as raw takes anymore — the summary-token pool is the memory).
-        lastReplyMeta = { kind: "paired", model: body.model || "", tools: names };
-        return { text: body.reply, data: { ok: true, model: body.model, tools_used: body.tools_used } };
-      } catch (e) {
-        cuevaultStatus("unreachable", "Can't reach your model at " + cuevaultBroker().replace(/^https?:\/\//, "") + ".");
-        return {
-          text: "Couldn't reach the local model at " + cuevaultBroker().replace(/^https?:\/\//, "") + ". Start it on your machine, then connect.",
-          data: { ok: false, connected: false },
-        };
-      } finally {
-        clearModelLabel();
-      }
-    },
-  });
 
   defineTool("status_on", {
     description: "full status of one track (project) or routine by name",
@@ -2578,17 +2198,6 @@ function registerTools() {
 // Map a user message to a tool call: the deterministic router picks the tool
 // and fills its args; anything unrecognized routes to `converse`.
 function routeToTool(text) {
-  // CueVault bouncer + door, deterministic so they fire every time:
-  //   "pair: <code>"   trades the broker's code for a capability token
-  //   "unpair"         forgets the capability on this device
-  //   "deep: <prompt>" routes to the bigger local model (gated by the capability)
-  // deep_infer / pair / unpair are also real tools the in-browser model can pick.
-  const pairM = /^\s*pair:\s*([\s\S]+)$/i.exec(text || "");
-  if (pairM && pairM[1].trim()) return { tool: "pair", args: { code: pairM[1].trim() } };
-  if (/^\s*unpair\s*$/i.test(text || "")) return { tool: "unpair", args: {} };
-  const deepM = /^\s*deep:\s*([\s\S]+)$/i.exec(text || "");
-  if (deepM && deepM[1].trim()) return { tool: "deep_infer", args: { prompt: deepM[1].trim() } };
-
   // Soften the opener first so politeness ("please", "can you …") never blocks a
   // tool. The original text still reaches the model in the converse fallback.
   const t = stripPolitePrefix(text);
@@ -2955,13 +2564,8 @@ async function generateReply(userText) {
 // current userText so arg-parsing tools still get their context.
 function pipelineTools(userText) {
   const map = {};
-  const paired = !!cuevaultCap();
   for (const t of listTools()) {
     if (t.name === "converse") continue;
-    // Front desk (chill zero-trust): the big-model door is operator-only.
-    // Unpaired public never gets it offered — the receptionist floor just
-    // answers, and no pairing panel is ever shoved at a visitor.
-    if (t.name === "deep_infer" && !paired) continue;
     map[t.name] = async (args) => {
       const r = await callTool(t.name, args || {}, { userText: userText });
       return r && r.ok && r.result && r.result.text != null ? r.result.text : "";
@@ -3679,50 +3283,6 @@ async function sendText(text) {
   appendCard("user", text);
   chime("affirmative");
 
-  // PAIRED = a full switch. The moment a local model is paired, the deterministic
-  // chassis below (tape deck, demo deck, intents, scripted fallback, WebLLM) is
-  // bypassed entirely: every turn goes straight to the selected local model via
-  // /api/infer, which prepends the terminal-managed instruction layer. Here the
-  // INSTRUCTIONS are the surface, not the JS. Unpaired keeps the funnel below,
-  // untouched. deep_infer owns the round-trip (401 re-pair, unreachable, vault
-  // tail) so this reuses it rather than duplicating the door.
-  if (cuevaultCap()) {
-    setState("thinking");
-    let out = "";
-    try {
-      // callTool wraps the handler return: { ok, result } | { ok:false, error }.
-      const res = await callTool("deep_infer", { prompt: text }, { userText: text });
-      out = (res && res.ok && res.result && typeof res.result.text === "string")
-        ? res.result.text
-        : ("Local model error: " + ((res && res.error) || "no reply") + ".");
-      // Reflect the paired turn on the Monitor (the local infer pipeline is
-      // bypassed, so this is the only signal it gets while paired).
-      const data = res && res.ok && res.result ? res.result.data : null;
-      if (data && data.ok) panelPaired(text, data);
-    } catch (e) {
-      log.error("paired deep_infer threw", e);
-      out = "Something went sideways reaching the local model.";
-    }
-    resolveSnrHex(lastReplyMeta);   // one hex for this paired reply
-    appendCard("assistant", out, lastReplyMeta);
-    markUserBubbleSnr(lastReplyMeta && lastReplyMeta.snrHex);
-    lastUserText = text;
-    silenceLoops();
-    // Speak the reply on the same TTS path the unpaired flow uses, so paired mode
-    // isn't mute. On end (or when TTS is off/unavailable) fall back to ready+ping.
-    if (out && isTTSEnabled() && typeof window !== "undefined" && window.speechSynthesis) {
-      setState("speaking");
-      await ttsSpeak(out);
-      setState("ready");
-    } else {
-      setState("ready");
-      chime("ping");
-    }
-    log.info("paired · routed straight to the local model (deterministic chassis bypassed)");
-    log.groupEnd();
-    return;
-  }
-
   // Tape Deck comment capture: this turn IS the note. Record it back to the
   // deck, ack, and stop — no model turn.
   if (_tapeDeck && _tapeDeck.mode === "comment") {
@@ -4085,7 +3645,6 @@ async function main() {
   wireTakeListener(); // live-adopt future pushes from the pipeline window
   registerTools(); // MCP-shaped registry; handlers read substrate at call-time
   loadAnchorRegistry(); // L2 anchor layer — fire-and-forget; grounding reconciles once it lands
-  cuevaultWirePair(); // bind the "connect" link + pairing lightbox to the broker
   log.info("fixtures loaded · scripted-fallback + substrate ("
     + (substrate ? (substrate.projects ? substrate.projects.length : 0) : "?")
     + " projects, "

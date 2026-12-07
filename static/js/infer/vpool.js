@@ -7,7 +7,7 @@
 //   4. NARRATE it to the console      (the wire the Jeff tokenizer consumes)
 //
 // Step 4 is the whole point of the console: one stable, grep-able line per token
-// is the serialization that crosses the pairing port. Zero transcript reaches
+// is the serialization the Jeff tokenizer consumes. Zero transcript reaches
 // here — only summaries. Raw turns never enter this pool.
 
 import { mintToken } from "./token-schema.js";
@@ -43,33 +43,7 @@ export async function mint(summaryText, { tags = [], entries = 0 } = {}) {
   console.log(WIRE + " " + JSON.stringify(tok));
   log.beat("virtual · " + tok.content_hash.slice(7, 19) + " · " + tok.content.length + " chars"
     + (red.hits.length ? " · scrubbed " + red.hits.join(",") : ""));
-  ship(tok);   // fire-and-forget: the Jeff tokenizer bakes it to the card
   return tok;
-}
-
-// Read the pairing cap straight from localStorage (same keys drawer-chat uses),
-// so shipping stays decoupled from the chat wiring. Unpaired -> null -> no-op.
-function paired() {
-  try {
-    const cap = localStorage.getItem("cuevault:cap") || "";
-    const broker = (localStorage.getItem("cuevault:broker") || "http://localhost:8200").replace(/\/+$/, "");
-    return cap ? { cap: cap, broker: broker } : null;
-  } catch (e) { return null; }
-}
-
-// Ship a minted virtual token to the node's durable memory. The node lands it in the
-// rollup ladder (summary.txt -> categories.md, two files forever). Fire-and-forget: a
-// failed ship never blocks the pool (the token still lives in the hot layer).
-async function ship(tok) {
-  const p = paired();
-  if (!p) return;
-  try {
-    await fetch(p.broker + "/summary", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + p.cap },
-      body: JSON.stringify({ token: tok }),
-    });
-  } catch (e) { log.warn("ship failed (token stays hot)", e); }
 }
 
 function prune() {
