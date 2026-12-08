@@ -4,24 +4,6 @@
   "count": 12,
   "ops": [
     {
-      "id": "zeta",
-      "label": "VRGB · ζ",
-      "icon": "🌀",
-      "order": 3,
-      "description": "A Spectral Binding of the Riemann zeta function — every zero a VRGB address.",
-      "surfaces": [
-        "public"
-      ],
-      "url_public": "zeta.html",
-      "url_local": null,
-      "panel": {
-        "width": 920,
-        "height": 860
-      },
-      "cuesheet_path": null,
-      "parent": null
-    },
-    {
       "id": "cube",
       "label": "Palette",
       "icon": "🖌",
@@ -224,6 +206,24 @@
         "height": 1000
       },
       "cuesheet_path": null
+    },
+    {
+      "id": "zeta",
+      "label": "VRGB · ζ",
+      "icon": "🌀",
+      "order": 24,
+      "description": "A Spectral Binding of the Riemann zeta function — every zero a VRGB address.",
+      "surfaces": [
+        "public"
+      ],
+      "url_public": "zeta.html",
+      "url_local": null,
+      "panel": {
+        "width": 920,
+        "height": 860
+      },
+      "cuesheet_path": null,
+      "parent": null
     }
   ]
 }
